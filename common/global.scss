@@ -4,7 +4,7 @@
  */
 
 /* ===== CSS 变量定义 ===== */
-:root {
+@mixin theme-tokens {
 	/* 主色系 */
 	--color-primary: #42b983;
 	--color-primary-light: #5fd89f;
@@ -111,114 +111,11 @@
 	--transition-slow: all 0.35s ease;
 }
 
-/* ===== 小程序兼容：在 page 上也定义 CSS 变量 ===== */
-/* #ifdef MP */
-page {
-	/* 主色系 */
-	--color-primary: #42b983;
-	--color-primary-light: #5fd89f;
-	--color-primary-lighter: #7de3b3;
-	--color-primary-dark: #359568;
-	--color-primary-darker: #2a7a53;
-
-	/* 辅助色 */
-	--color-secondary: #35495e;
-	--color-secondary-light: #4a5f7a;
-	--color-secondary-dark: #2c3e50;
-
-	/* 功能色 */
-	--color-success: #42b983;
-	--color-warning: #f39c12;
-	--color-danger: #e74c3c;
-	--color-info: #3498db;
-
-	/* 中性色 */
-	--color-white: #ffffff;
-	--color-black: #000000;
-	--color-gray-1: #f7f8fa;
-	--color-gray-2: #e9ecef;
-	--color-gray-3: #dee2e6;
-	--color-gray-4: #ced4da;
-	--color-gray-5: #adb5bd;
-	--color-gray-6: #6c757d;
-	--color-gray-7: #495057;
-	--color-gray-8: #343a40;
-	--color-gray-9: #212529;
-
-	/* 文字颜色 */
-	--color-text-primary: #2c3e50;
-	--color-text-secondary: #6c757d;
-	--color-text-tertiary: #adb5bd;
-	--color-text-disabled: #ced4da;
-
-	/* 背景色 */
-	--color-bg-page: #f7f8fa;
-	--color-bg-card: #ffffff;
-	--color-bg-hover: #f0fdf7;
-	--color-bg-active: #e6fcf5;
-	--color-bg-disabled: #e9ecef;
-
-	/* 边框色 */
-	--color-border: #e9ecef;
-	--color-border-light: #f7f8fa;
-	--color-border-dark: #dee2e6;
-
-	/* 间距 */
-	--spacing-xs: 4px;
-	--spacing-sm: 8px;
-	--spacing-md: 12px;
-	--spacing-base: 16px;
-	--spacing-lg: 20px;
-	--spacing-xl: 24px;
-	--spacing-xxl: 32px;
-	--spacing-xxxl: 48px;
-
-	/* 字体大小 */
-	--font-size-xs: 12px;
-	--font-size-sm: 13px;
-	--font-size-base: 14px;
-	--font-size-md: 15px;
-	--font-size-lg: 16px;
-	--font-size-xl: 18px;
-	--font-size-xxl: 20px;
-	--font-size-xxxl: 24px;
-	--font-size-huge: 32px;
-
-	/* 字重 */
-	--font-weight-light: 300;
-	--font-weight-normal: 400;
-	--font-weight-medium: 500;
-	--font-weight-semibold: 600;
-	--font-weight-bold: 700;
-
-	/* 行高 */
-	--line-height-tight: 1.2;
-	--line-height-normal: 1.5;
-	--line-height-relaxed: 1.75;
-	--line-height-loose: 2;
-
-	/* 圆角 */
-	--radius-sm: 4px;
-	--radius-base: 6px;
-	--radius-md: 8px;
-	--radius-lg: 12px;
-	--radius-xl: 16px;
-	--radius-full: 9999px;
-
-	/* 阴影 */
-	--shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-	--shadow-base: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
-	--shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-	--shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-	--shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-	--shadow-primary: 0 4px 14px 0 rgba(66, 185, 131, 0.2);
-	--shadow-primary-lg: 0 8px 24px 0 rgba(66, 185, 131, 0.25);
-
-	/* 过渡 */
-	--transition-fast: all 0.15s ease;
-	--transition-base: all 0.25s ease;
-	--transition-slow: all 0.35s ease;
-}
+/* #ifdef WEB */
+:root { @include theme-tokens; }
+/* #endif */
+/* #ifndef WEB */
+page { @include theme-tokens; }
 /* #endif */
 
 /* ===== 全局样式重置 ===== */
@@ -295,7 +192,9 @@ page {
 .items-end { align-items: flex-end !important; }
 
 /* 其他 */
+/* #ifndef APP */
 .cursor-pointer { cursor: pointer !important; }
+/* #endif */
 .text-center { text-align: center !important; }
 .text-left { text-align: left !important; }
 .text-right { text-align: right !important; }
@@ -306,16 +205,29 @@ page {
 	border-radius: var(--radius-md);
 	box-shadow: var(--shadow-sm);
 	padding: var(--spacing-base);
+	/* #ifndef APP */
 	transition: var(--transition-base);
+	/* #endif */
 }
 
+/* #ifndef APP */
 .card:hover {
 	box-shadow: var(--shadow-md);
 }
+/* #endif */
 
 /* ===== 按钮样式 ===== */
-.btn {
+@mixin inline-row {
+	/* #ifdef APP */
+	display: flex;
+	flex-direction: row;
+	/* #endif */
+	/* #ifndef APP */
 	display: inline-flex;
+	/* #endif */
+}
+.btn {
+	@include inline-row;
 	align-items: center;
 	justify-content: center;
 	padding: var(--spacing-sm) var(--spacing-base);
@@ -323,20 +235,25 @@ page {
 	font-weight: var(--font-weight-medium);
 	border-radius: var(--radius-base);
 	border: none;
+	/* #ifndef APP */
 	cursor: pointer;
 	transition: var(--transition-base);
+	/* #endif */
 	white-space: nowrap;
 }
 
+/* #ifndef APP */
 .btn:active {
 	transform: translateY(1px);
 }
+/* #endif */
 
 .btn-primary {
 	background-color: var(--color-primary);
 	color: var(--color-white);
 }
 
+/* #ifndef APP */
 .btn-primary:hover {
 	background-color: var(--color-primary-dark);
 	box-shadow: var(--shadow-primary);
@@ -345,15 +262,18 @@ page {
 .btn-primary:active {
 	background-color: var(--color-primary-darker);
 }
+/* #endif */
 
 .btn-secondary {
 	background-color: var(--color-gray-2);
 	color: var(--color-text-primary);
 }
 
+/* #ifndef APP */
 .btn-secondary:hover {
 	background-color: var(--color-gray-3);
 }
+/* #endif */
 
 .btn-outline {
 	background-color: transparent;
@@ -361,9 +281,11 @@ page {
 	border: 1px solid var(--color-primary);
 }
 
+/* #ifndef APP */
 .btn-outline:hover {
 	background-color: var(--color-bg-hover);
 }
+/* #endif */
 
 .btn-sm {
 	padding: var(--spacing-xs) var(--spacing-sm);
@@ -377,7 +299,7 @@ page {
 
 /* ===== 徽章 ===== */
 .badge {
-	display: inline-flex;
+	@include inline-row;
 	align-items: center;
 	padding: 2px 8px;
 	font-size: var(--font-size-xs);
@@ -415,9 +337,12 @@ page {
 	background-color: var(--color-white);
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-base);
+	/* #ifndef APP */
 	transition: var(--transition-base);
+	/* #endif */
 }
 
+/* #ifndef APP */
 .input:focus {
 	outline: none;
 	border-color: var(--color-primary);
@@ -427,6 +352,7 @@ page {
 .input::placeholder {
 	color: var(--color-text-tertiary);
 }
+/* #endif */
 
 /* ===== 分割线 ===== */
 .divider {
@@ -437,6 +363,7 @@ page {
 
 /* ===== uni-app 组件全局样式覆盖 ===== */
 
+/* #ifndef APP */
 /* uni-input 焦点样式 */
 .uni-input:focus,
 input:focus,
@@ -540,15 +467,10 @@ switch {
 	color: var(--color-primary) !important;
 }
 /* #endif */
+/* #endif */
 
 /* ===== 移动端响应式变量 ===== */
-:root {
-	/* 安全区域 */
-	--safe-area-top: env(safe-area-inset-top, 0px);
-	--safe-area-bottom: env(safe-area-inset-bottom, 0px);
-	--safe-area-left: env(safe-area-inset-left, 0px);
-	--safe-area-right: env(safe-area-inset-right, 0px);
-
+@mixin mobile-sizes {
 	/* 触控友好的最小尺寸 */
 	--touch-target-min: 44px;
 	--touch-target-comfortable: 48px;
@@ -566,6 +488,23 @@ switch {
 	--font-size-mobile-subtitle: 14px;
 	--font-size-mobile-body: 15px;
 	--font-size-mobile-caption: 12px;
+}
+
+/* #ifdef APP */
+page {
+	/* 自定义顶栏自行预留状态栏。这里沿用页面原有的额外安全区回退值。 */
+	--safe-area-top: 0px;
+	--safe-area-bottom: 0px;
+	@include mobile-sizes;
+}
+/* #endif */
+/* #ifndef APP */
+:root {
+	--safe-area-top: env(safe-area-inset-top, 0px);
+	--safe-area-bottom: env(safe-area-inset-bottom, 0px);
+	--safe-area-left: env(safe-area-inset-left, 0px);
+	--safe-area-right: env(safe-area-inset-right, 0px);
+	@include mobile-sizes;
 }
 
 /* ===== 移动端工具类 ===== */
@@ -625,6 +564,7 @@ switch {
 		padding: var(--spacing-sm) !important;
 	}
 }
+/* #endif */
 
 /* ===== H5 端 TabBar 响应式控制 ===== */
 /* #ifdef H5 */

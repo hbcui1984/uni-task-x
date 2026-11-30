@@ -136,7 +136,7 @@
 	}
 </script>
 
-<style lang="scss" >
+<style lang="scss">
 	.uni-load-more {
 		/* #ifndef APP-NVUE */
 		display: flex;

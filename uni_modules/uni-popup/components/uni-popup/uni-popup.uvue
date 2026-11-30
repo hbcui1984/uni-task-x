@@ -1,90 +1,105 @@
 <template>
-  <view class="popup-root" v-if="isOpen" v-show="isShow" @click="clickMask">
-    <view @click.stop>
-      <slot></slot>
+  <view v-if="state !== 'closed'" v-show="state === 'open'" class="popup-root" :class="'popup-' + position">
+    <view v-if="maskVisible" class="popup-mask" :style="{ backgroundColor: maskBackgroundColor }" @click="onMaskClick" />
+    <view class="popup-content" :style="contentStyle" @click.stop>
+      <slot />
     </view>
   </view>
 </template>
 
-<script lang="uts">
-  type CloseCallBack = ()=> void;
-  let closeCallBack:CloseCallBack = () :void => {};
-  export default {
-    emits:["close","clickMask"],
-    data() {
-      return {
-        isShow:false,
-        isOpen:false
-      }
-    },
-    props: {
-      maskClick: {
-        type: Boolean,
-        default: true
-      },
-    },
-    watch: {
-      // 设置show = true 时，如果没有 open 需要设置为 open
-      isShow:{
-        handler(isShow) {
-          // console.log("isShow",isShow)
-          if(isShow && this.isOpen == false){
-            this.isOpen = true
-          }
-        },
-        immediate:true
-      },
-      // 设置isOpen = true 时，如果没有 isShow 需要设置为 isShow
-      isOpen:{
-        handler(isOpen) {
-          // console.log("isOpen",isOpen)
-          if(isOpen && this.isShow == false){
-            this.isShow = true
-          }
-        },
-        immediate:true
-      }
-    },
-    methods:{
-      open(){
-        // ...funs : CloseCallBack[]
-        // if(funs.length > 0){
-        //   closeCallBack = funs[0]
-        // }
-        this.isOpen = true;
-      },
-      clickMask(){
-        if(this.maskClick == true){
-          this.$emit('clickMask')
-          this.close()
-        }
-      },
-      close(): void{
-        this.isOpen = false;
-        this.$emit('close')
-        closeCallBack()
-      },
-      hiden(){
-        this.isShow = false
-      },
-      show(){
-        this.isShow = true
-      }
-    }
+<script setup lang="js">
+  defineOptions({ name: 'uniPopup' })
+  const props = defineProps({
+    type: { type: String, default: 'center' },
+    maskClick: { type: Boolean, default: true },
+    isMaskClick: { type: Boolean, default: null },
+    backgroundColor: { type: String, default: 'transparent' },
+    maskBackgroundColor: { type: String, default: 'rgba(0, 0, 0, 0.3)' },
+    borderRadius: { type: String, default: '0px' }
+  })
+  const emit = defineEmits(['change', 'close', 'maskClick', 'clickMask'])
+  const state = ref('closed')
+  const direction = ref('')
+  const maskVisible = ref(true)
+  const maskDisabled = ref(false)
+  const type = computed(() => direction.value || props.type)
+  const position = computed(() => ({ dialog: 'center', message: 'top', share: 'bottom' })[type.value] || type.value)
+  const contentStyle = computed(() => ({
+    backgroundColor: props.backgroundColor === 'none' ? 'transparent' : props.backgroundColor,
+    borderRadius: props.borderRadius
+  }))
+
+  function open(placement) {
+    if (state.value === 'open') return
+    direction.value = typeof placement === 'string' ? placement : ''
+    state.value = 'open'
+    emit('change', { show: true, type: type.value })
   }
+
+  function close() {
+    if (state.value === 'closed') return
+    state.value = 'closed'
+    emit('change', { show: false, type: type.value })
+    emit('close')
+  }
+
+  function onMaskClick() {
+    if (state.value !== 'open') return
+    emit('maskClick')
+    if (maskDisabled.value || !(props.isMaskClick ?? props.maskClick)) return
+    emit('clickMask')
+    close()
+  }
+
+  function hiden() {
+    if (state.value === 'open') state.value = 'hidden'
+  }
+
+  function show() {
+    if (state.value === 'hidden') state.value = 'open'
+    else open()
+  }
+
+  function disableMask() { maskDisabled.value = true }
+  function closeMask() { maskVisible.value = false }
+
+  // #ifdef WEB
+  watch(() => state.value === 'open' && maskVisible.value, (visible, _, onCleanup) => {
+    if (!visible) return
+    function onKey(event) {
+      if (event.key === 'Escape' || event.key === 'Esc') onMaskClick()
+    }
+    document.addEventListener('keyup', onKey)
+    onCleanup(() => document.removeEventListener('keyup', onKey))
+  })
+  // #endif
+
+  defineExpose({ open, close, hiden, show, disableMask, closeMask })
 </script>
 
-<style>
-.popup-root {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 750rpx;
-  height: 100%;
-  flex: 1;
-  background-color: rgba(0, 0, 0, 0.3);
-  justify-content: center;
-  align-items: center;
-  z-index: 99;
-}
+<style scoped>
+  .popup-root {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 99;
+  }
+  .popup-mask {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+  .popup-content { position: relative; }
+  .popup-top { align-items: stretch; justify-content: flex-start; }
+  .popup-bottom { align-items: stretch; justify-content: flex-end; }
+  .popup-left { flex-direction: row; align-items: stretch; justify-content: flex-start; }
+  .popup-right { flex-direction: row; align-items: stretch; justify-content: flex-end; }
 </style>

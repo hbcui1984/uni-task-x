@@ -1,5 +1,6 @@
 /* 全局公共样式 */
 
+/* #ifndef APP */
 body,
 html {
 	-webkit-user-select: auto;
@@ -87,11 +88,15 @@ uni-page-head .uni-btn-icon {
 	padding: 15px;
 	box-sizing: border-box;
 }
+/* #endif */
 
 /* 标题栏 */
 .uni-header {
 	padding: 0 15px;
 	display: flex;
+	/* #ifdef APP */
+	flex-direction: row;
+	/* #endif */
 	min-height: 55px;
 	align-items: center;
 	justify-content: space-between;
@@ -112,6 +117,7 @@ uni-page-head .uni-btn-icon {
 	color: #999;
 }
 
+/* #ifndef APP */
 .uni-link {
 	color: #3a8ee6;
 	cursor: pointer;
@@ -133,6 +139,7 @@ uni-page-head .uni-btn-icon {
 	align-items: center;
 	justify-content: center;
 }
+/* #endif */
 
 .uni-button {
 	padding: 10px 20px;
@@ -141,9 +148,12 @@ uni-page-head .uni-btn-icon {
 	line-height: 1;
 	margin: 0;
 	box-sizing: border-box;
+	/* #ifndef APP */
 	overflow: initial;
+	/* #endif */
 }
 
+/* #ifndef APP */
 .uni-group .uni-button {
 	margin: 10px;
 }
@@ -164,6 +174,7 @@ uni-page-head .uni-btn-icon {
 .uni-button:active {
 	opacity: 1;
 }
+/* #endif */
 
 .uni-button-full {
 	width: 100%;
@@ -231,6 +242,7 @@ uni-page-head .uni-btn-icon {
 	color: #42b983;
 }
 
+/* #ifndef APP */
 .uni-tabs__header {
 	position: relative;
 	background-color: #f5f7fa;
@@ -437,6 +449,7 @@ button:after {
 	box-shadow: -1px -1px 5px 0 rgba(0, 0, 0, 0.1);
 	margin-bottom: 15px;
 }
+/* #endif */
 
 .flex {
 	display: flex;
@@ -452,6 +465,7 @@ button:after {
 	margin-right: 5px;
 }
 
+/* #ifndef APP */
 .uni-stat-edit--x {
 	display: flex;
 	justify-content: space-between;
@@ -598,3 +612,4 @@ button:after {
 	height: calc(100% - 60px);
 	background: #f8f8f8;
 }
+/* #endif */

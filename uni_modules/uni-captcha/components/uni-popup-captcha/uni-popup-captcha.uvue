@@ -1,129 +1,120 @@
 <template>
-  <uni-popup ref="popup" @clickMask="cancel">
+  <CaptchaPopup ref="popup" @close="onPopupClose">
     <view class="popup-captcha">
       <view class="content">
         <text class="title">{{title}}</text>
-        <uni-captcha ref="captcha" :focus="focus" :scene="scene" v-model="val" :cursorSpacing="150"></uni-captcha>
+        <UniCaptcha v-if="session" :key="session.id" :focus="true" :scene="scene" :model-value="val"
+          :cursor-spacing="150" @update:modelValue="onCaptchaInput" />
       </view>
       <view class="button-box">
-        <text @click="cancel" class="btn cancel">取消</text>
+        <text @click="popup.close()" class="btn cancel">取消</text>
         <text @click="confirm" class="btn confirm">确认</text>
       </view>
     </view>
-  </uni-popup>
+  </CaptchaPopup>
 </template>
 
-<script lang="uts">
-  let confirmCallBack = ():void=>console.log('未传入回调函数')
-  export default {
-    emits:["modelValue","confirm","cancel","update:modelValue"],
-    data() {
-      return {
-        focus: false,
-        val:""
-      }
-    },
-    props: {
-      modelValue: {
-        type: String,
-        default: ""
-      },
-      value: {
-        type: String,
-        default: ""
-      },
-      scene: {
-        type: String,
-        default: ""
-      },
-      title: {
-        type: String,
-        default: "默认标题"
-      }
-    },
-    watch: {
-      val(val:string) {
-        // console.log(val);
-        // TODO 兼容 vue2
-        // #ifdef VUE2
-        this.$emit('input', val);
-        // #endif
-        
-        // TODO　兼容　vue3
-        // #ifdef VUE3
-        this.$emit('update:modelValue', val)
-        // #endif
-        
-        if(val.length == 4){
-          this.confirm()
-        }
-      }
-    },
-    mounted() {},
-    methods: {
-      open(callback: () => void) {
-        // console.log('callback',callback);
-        confirmCallBack = callback;
-        this.focus = true
-        this.val = "";
-        (this.$refs['popup'] as ComponentPublicInstance).$callMethod("open");
-        this.$nextTick(()=>{
-          (this.$refs['captcha'] as ComponentPublicInstance).$callMethod("getImageCaptcha",true);
-        })
-      },
-      close() {
-        this.focus = false;
-        (this.$refs['popup'] as ComponentPublicInstance).$callMethod("close");
-      },
-      cancel(){
-        this.close()
-        this.$emit("cancel")
-      },
-      confirm() {
-        if (this.val.length != 4) {
-          return uni.showToast({
-            title: '请填写验证码',
-            icon: 'none'
-          });
-        }
-        this.close()
-        this.$emit('confirm')
-        confirmCallBack()
-      }
-    }
+<script setup lang="js">
+  import UniCaptcha from '../uni-captcha/uni-captcha.uvue'
+  import CaptchaPopup from './uni-popup/uni-popup.uvue'
+
+  const props = defineProps({
+    scene: { type: String, default: '' },
+    title: { type: String, default: '默认标题' },
+    modelValue: String,
+    value: String
+  })
+  const emit = defineEmits(['update:modelValue', 'input', 'confirm', 'cancel'])
+  const popup = ref(null)
+  const val = ref('')
+  const session = shallowRef(null)
+  let nextId = 0
+
+  watch(() => props.modelValue ?? props.value ?? '', value => { val.value = value }, { immediate: true })
+
+  function updateValue(value) {
+    if (val.value === value) return
+    val.value = value
+    emit('update:modelValue', value)
+    emit('input', value)
   }
+
+  function open(callback) {
+    session.value = { id: ++nextId, callback }
+    updateValue('')
+    popup.value.open()
+  }
+
+  function close() {
+    session.value = null
+    popup.value.close()
+  }
+
+  function onPopupClose() {
+    if (!session.value) return
+    session.value = null
+    emit('cancel')
+  }
+
+  function confirm() {
+    if (!session.value) return
+    if (val.value.length !== 4) {
+      uni.showToast({ title: '请填写验证码', icon: 'none' })
+      return
+    }
+    const { callback } = session.value
+    close()
+    // x 页面传回调，旧页面订阅 confirm；每次打开只提交一次。
+    if (typeof callback === 'function') callback()
+    else emit('confirm')
+  }
+
+  function onCaptchaInput(value) {
+    if (!session.value) return
+    updateValue(value)
+    if (value.length === 4) confirm()
+  }
+
+  defineExpose({ open, close })
 </script>
 
 <style lang="scss" scoped>
   .popup-captcha {
     background-color: #fff;
+    display: flex;
     flex-direction: column;
     width: 600rpx;
+    max-width: 600px;
     padding:10px 15px;
     border-radius: 10px;
   }
-  .popup-captcha .title {
+  .content {
+    display: flex;
+    flex-direction: column;
+  }
+  .title {
     text-align: center;
     font-weight: 700;
     margin: 5px 0;
   }
-  .popup-captcha .button-box {
+  .button-box {
+    display: flex;
     flex-direction: row;
     justify-content: space-around;
     margin-top: 5px;
   }
-  .popup-captcha .button-box .btn {
+  .btn {
     flex: 1;
     height: 35px;
     line-height: 35px;
     text-align: center;
   }
-  .popup-captcha .button-box .cancel {
+  .cancel {
     border: 1px solid #eee;
     color: #666;
   }
   .confirm {
-    background-color: #0070ff;
+    background-color: $uni-color-primary;
     color: #fff;
     margin-left: 5px;
   }
