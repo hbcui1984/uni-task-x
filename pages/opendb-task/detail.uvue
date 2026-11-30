@@ -52,12 +52,12 @@
 		</view>
 
 		<!-- #ifdef APP -->
-		<scroll-view class="detail-scroll" direction="vertical" :scroll-y="true">
+		<scroll-view class="detail-scroll" direction="vertical">
 		<!-- #endif -->
 		<view class="content-wrapper">
 			<unicloud-db ref="udb" v-slot:default="{data, loading, error}"
 				collection="opendb-task" field="title,content,assignee,deadline,status,priority,attachments,group_id,parent_id"
-				:where="queryWhere" :page-size="1" :manual="true" loadtime="manual" @load="handleLoad">
+				:where="queryWhere" :page-size="1" page-data="replace" :manual="true" loadtime="manual" @load="handleLoad">
 
 				<view v-if="error" class="error-card">
 					<uni-icons type="info" size="24" color="#e74c3c"></uni-icons>
@@ -119,7 +119,7 @@
 													class="assignee-search-input"
 												/>
 											</view>
-											<scroll-view direction="vertical" :scroll-y="true" class="assignee-dropdown-list">
+											<scroll-view direction="vertical" class="assignee-dropdown-list">
 												<!-- 无负责人选项 -->
 												<view
 													class="assignee-option"
@@ -163,11 +163,20 @@
 								</view>
 								<view class="meta-value">
 									<view class="deadline-value-row">
+										<!-- #ifdef APP -->
+										<picker mode="date" :value="deadline" @change="setDeadLine($event.detail.value)">
+											<view class="deadline-picker" :class="{'deadline-overdue': isPastDeadline(deadline)}">
+												<text class="deadline-text" :class="{'deadline-text-overdue': isPastDeadline(deadline)}">{{deadline || '设置日期'}}</text>
+											</view>
+										</picker>
+										<!-- #endif -->
+										<!-- #ifndef APP -->
 										<view class="deadline-picker" :class="{'deadline-overdue': isPastDeadline(deadline)}" @click="pickerOpen = true">
 											<uni-datetime-picker class="task-date-picker" type="date" v-model="deadline" @change="setDeadLine" @maskClick="pickerOpen = false">
 												<text class="deadline-text" :class="{'deadline-text-overdue': isPastDeadline(deadline)}">{{deadline || '设置日期'}}</text>
 											</uni-datetime-picker>
 										</view>
+										<!-- #endif -->
 										<view v-if="deadline" class="deadline-clear-btn" @click.stop="clearDeadline">
 											<uni-icons type="closeempty" size="14" color="#6c757d"></uni-icons>
 										</view>
@@ -221,7 +230,7 @@
 											<uni-icons type="bottom" size="12" color="#9ca3af"></uni-icons>
 										</view>
 										<!-- 分组下拉选择 -->
-										<scroll-view v-if="showGroupDropdown" direction="vertical" :scroll-y="true" class="group-dropdown" @click.stop>
+										<scroll-view v-if="showGroupDropdown" direction="vertical" class="group-dropdown" @click.stop>
 											<!-- 未分组选项 -->
 											<view
 												class="group-option"
@@ -280,7 +289,7 @@
 									<view class="image-overlay">
 										<uni-icons type="eye" size="20" color="#fff"></uni-icons>
 									</view>
-									<view class="image-delete" @click.stop="delFile(item, attachments.indexOf(item))">
+									<view class="image-delete" @click.stop="delFile(item)">
 										<uni-icons type="closeempty" size="14" color="#fff"></uni-icons>
 									</view>
 								</view>
@@ -303,10 +312,10 @@
 										<image v-else class="file-type-icon" src="/static/icons/file.svg" mode="aspectFit"></image>
 									</view>
 									<text class="file-name">{{item.name}}</text>
-									<!-- #ifdef WEB -->
+									<!-- #ifdef APP || WEB -->
 									<view class="file-actions">
-										<text class="file-action" @click="downloadFile(item.url)">下载</text>
-										<text class="file-action file-action--danger" @click="delFile(item, attachments.indexOf(item))">删除</text>
+										<text class="file-action" @click="downloadFile(item)">下载</text>
+										<text class="file-action file-action--danger" @click="delFile(item)">删除</text>
 									</view>
 									<!-- #endif -->
 								</view>
@@ -315,13 +324,14 @@
 								<text class="empty-text">暂无附件</text>
 							</view>
 
-							<uni-file-picker v-model="files" limit="9" file-mediatype="all" return-type="array"
-								@success="uploadSuccess" @select="fileSelect" @delete="fileDel" class="file-picker">
-								<button class="upload-btn">
-									<uni-icons type="plusempty" size="14" color="#42b983"></uni-icons>
-									<text class="upload-text">上传附件</text>
-								</button>
+							<!-- #ifdef APP -->
+							<button class="upload-btn" :disabled="uploading" @click="chooseAttachments">{{ uploading ? '正在上传附件…' : '+ 上传附件' }}</button>
+							<!-- #endif -->
+							<!-- #ifndef APP -->
+							<uni-file-picker v-model="files" limit="9" file-mediatype="all" return-type="array" @success="uploadSuccess" class="file-picker">
+								<button class="upload-btn">+ 上传附件</button>
 							</uni-file-picker>
+							<!-- #endif -->
 						</view>
 					</view>
 				</view>
@@ -395,7 +405,7 @@
 										</view>
 										<!-- 子任务负责人下拉选择 -->
 										<view v-if="openSubTaskAssigneeId === item._id" class="subtask-assignee-dropdown" @click.stop>
-											<scroll-view direction="vertical" :scroll-y="true" class="subtask-assignee-dropdown-list">
+											<scroll-view direction="vertical" class="subtask-assignee-dropdown-list">
 												<!-- 无负责人选项 -->
 												<view
 													class="assignee-option subtask-option"
@@ -512,7 +522,7 @@
 							<view v-if="filteredMembers.length === 0" class="mention-empty">
 								<text class="mention-empty-text">未找到匹配的成员</text>
 							</view>
-							<scroll-view v-else direction="vertical" :scroll-y="true" class="mention-scroll">
+							<scroll-view v-else direction="vertical" class="mention-scroll">
 								<view
 									v-for="member in filteredMembers"
 									:key="member.value"
@@ -593,13 +603,12 @@
 					<text class="popup-title">设置负责人</text>
 				</view>
 				<view class="popup-body popup-body--center">
-					<uni-data-select
+					<TaskOptionPicker
 						class="popup-select"
 						:clear-icon="false"
 						v-model="currentTaskAssignee"
-						:localdata="members"
-						placeholder="选择负责人">
-					</uni-data-select>
+						:options="members"
+						placeholder="选择负责人" />
 				</view>
 				<view class="popup-footer">
 					<button class="popup-btn popup-btn--primary" @click="setAssignee()">确定</button>
@@ -631,7 +640,7 @@
 					<text class="popup-title">选择分组</text>
 				</view>
 				<view class="popup-body">
-					<scroll-view direction="vertical" :scroll-y="true" class="member-grid">
+					<scroll-view direction="vertical" class="member-grid">
 						<!-- 无分组选项 -->
 						<view
 							class="member-option"
@@ -678,7 +687,7 @@
 				<view v-if="filteredMembers.length === 0" class="mp-mention-empty">
 					<text class="mp-mention-empty-text">未找到匹配的成员</text>
 				</view>
-				<scroll-view v-else direction="vertical" :scroll-y="true" class="mp-mention-scroll">
+				<scroll-view v-else direction="vertical" class="mp-mention-scroll">
 					<view
 						v-for="member in filteredMembers"
 						:key="member.value"
@@ -719,6 +728,7 @@
 
 <script setup>
 import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
+import TaskOptionPicker from '@/components/TaskList/TaskOptionPicker.uvue'
 import { priorityOptions } from '@/js_sdk/validator/opendb-task.js'
 import { formatDate } from '@/utils/date.js'
 import { BREAKPOINTS } from '@/utils/responsive.js'
@@ -750,7 +760,13 @@ const assignee = ref('')
 const deadline = ref('')
 const oldDeadline = ref('')
 const attachments = ref([])
+let attachmentWrite = Promise.resolve()
+// #ifdef APP
+const uploading = ref(false)
+// #endif
+// #ifndef APP
 const files = ref([])
+// #endif
 const subTasks = ref([])
 const addSubStatus = ref(false)
 const subTaskForm = ref({
@@ -873,7 +889,7 @@ function schedule(callback, delay) {
 }
 
 function reloadDetail() {
-	if (taskId.value) udb.value?.loadData({ clear: true })
+	if (taskId.value) udb.value?.loadData()
 }
 
 // 返回上一页
@@ -998,17 +1014,7 @@ function handleLoad(rows) {
 	groupId.value = data.group_id ? data.group_id : '';
 	priority.value = data.priority || 0;
 
-	const fileItems = attachments.value.filter(item => item.fileID)
-	if (fileItems.length > 0) {
-		uniCloud.getTempFileURL({ fileList: fileItems.map(item => item.fileID) }).then(res => {
-			res.fileList.forEach((file, index) => {
-				// 下载地址返回时，用户可能已删除附件或刷新详情。
-				if (file.tempFileURL && fileItems[index]) fileItems[index].url = file.tempFileURL
-			})
-		}).catch(e => {
-			console.error('getTempFileURL error', e);
-		})
-	}
+	resolveAttachmentUrls(attachments.value.filter(item => item.fileID))
 
 	// 如果有父任务，加载父任务信息
 	if (data.parent_id) {
@@ -1273,9 +1279,27 @@ function selectSubTaskAssignee(taskId, memberId) {
 	})
 }
 
-function downloadFile(url) {
+function resolveAttachmentUrls(items) {
+	if (!items.length) return
+	uniCloud.getTempFileURL({ fileList: items.map(item => item.fileID) }).then(({ fileList }) => {
+		fileList.forEach((file, index) => {
+			if (file.tempFileURL) items[index].url = file.tempFileURL
+		})
+	}).catch(error => console.error('getTempFileURL error', error))
+}
+
+async function downloadFile(item) {
 	// #ifdef WEB
-	window.open(url)
+	window.open(item.url)
+	// #endif
+	// #ifdef APP
+	try {
+		const { statusCode, tempFilePath } = await uni.downloadFile({ url: item.url })
+		if (statusCode !== 200) throw new Error('附件下载失败')
+		await uni.openDocument({ filePath: tempFilePath, fileType: item.extname || item.name?.split('.').pop() })
+	} catch (error) {
+		uni.showToast({ title: error.errMsg || error.message || '打开附件失败', icon: 'none' })
+	}
 	// #endif
 }
 
@@ -1320,41 +1344,84 @@ function previewImage(url, index) {
 	})
 }
 
-function delFile(item, index) {
-	if (index < 0) return
-	taskObj.deleteAttachment(taskId.value, index, item).then(res => {
-		if (res?.errCode) {
-			uni.showToast({ title: res.errMsg || '删除附件失败', icon: 'none' })
-			return
-		}
+// 上传保存整个数组，删除按下标操作，同页的写入须按顺序执行。
+function queueAttachmentWrite(write) {
+	const pending = attachmentWrite.then(write)
+	attachmentWrite = pending.catch(() => {})
+	return pending
+}
+
+function delFile(item) {
+	return queueAttachmentWrite(async () => {
+		const index = attachments.value.indexOf(item)
+		if (index < 0) return
+		const res = await taskObj.deleteAttachment(taskId.value, index, item)
+		if (res?.errCode) throw new Error(res.errMsg || '删除附件失败')
 		const current = attachments.value.indexOf(item)
 		if (current !== -1) attachments.value.splice(current, 1)
-	}).catch(e => {
-		console.error('deleteAttachment error', e);
+	}).catch(error => {
+		uni.showToast({ title: error.errMsg || error.message || '删除附件失败', icon: 'none' })
 	})
 }
 
-function uploadSuccess(e) {
-	e.tempFiles.forEach(file => {
-		const {extname, name, path, size, fileID} = file;
-		attachments.value.push({
-			extname, name, path, size, fileID,
-			url: file.url
-		})
+function appendAttachments(added) {
+	return queueAttachmentWrite(async () => {
+		const next = [...attachments.value, ...added]
+		await db.collection('opendb-task').doc(taskId.value).update({ attachments: next })
+		attachments.value = next
 	})
-	db.collection('opendb-task').doc(taskId.value).update({
-		'attachments': attachments.value
-	}).then((e) => {
+}
+
+// #ifndef APP
+async function uploadSuccess({ tempFiles }) {
+	try {
+		await appendAttachments(tempFiles.map(({ extname, name, path, size, fileID, url }) => ({ extname, name, path, size, fileID, url })))
 		files.value = []
-	}).catch((e) => {
-	})
+	} catch (error) {
+		uni.showToast({ title: error.errMsg || error.message || '附件保存失败', icon: 'none' })
+	}
 }
+// #endif
 
-function fileDel(e) {
+// #ifdef APP
+async function chooseAttachments() {
+	if (uploading.value) return
+	uploading.value = true
+	try {
+		const { tempFiles, tempFilePaths } = await uni.chooseFile({ type: 'all', count: 9 })
+		// Android 的 count 只控制是否多选，数量上限需在上传前检查。
+		if (tempFiles.length > 9) throw new Error('每次最多选择 9 个附件')
+		const added = []
+		let failed = 0
+		const stamp = Date.now()
+		for (const [index, file] of tempFiles.entries()) {
+			try {
+				const path = file.path || tempFilePaths?.[index]
+				if (!path) throw new Error('未取得附件路径')
+				const name = file.name || path.split('/').pop()
+				const dot = name.lastIndexOf('.')
+				const extname = dot < 0 ? '' : name.slice(dot + 1).toLowerCase()
+				const cloudPath = `${stamp}_${index}_${name.replace(/[\s/\\?<>:*|"]/g, '_')}`
+				const { fileID } = await uniCloud.uploadFile({ filePath: path, cloudPath })
+				added.push({ extname, name, path, size: file.size || 0, fileID, url: fileID })
+			} catch (error) {
+				failed++
+				console.error('上传附件失败', file.name, error)
+			}
+		}
+		if (added.length) {
+			await appendAttachments(added)
+			resolveAttachmentUrls(attachments.value.filter(item => item.url?.startsWith('cloud://')))
+		}
+		if (failed) uni.showToast({ title: `${added.length} 个成功，${failed} 个上传失败`, icon: 'none' })
+	} catch (error) {
+		const message = error.errMsg || error.message || '附件上传失败'
+		if (error.errCode !== 1101001 && !/cancel|取消/i.test(message)) uni.showToast({ title: message, icon: 'none' })
+	} finally {
+		uploading.value = false
+	}
 }
-
-function fileSelect(e) {
-}
+// #endif
 
 function handleUpdate() {
 	uni.navigateTo({
@@ -1583,7 +1650,7 @@ function addSubTask() {
 				success: (res) => {
 					if (res.confirm) {
 						uni.navigateTo({
-							url: '/uni_modules/uni-id-pages/pages/login/login-withpwd'
+							url: '/uni_modules/uni-id-pages-x/pages/login/login'
 						})
 					}
 				}
@@ -1818,7 +1885,11 @@ function setDeadLine(val) {
 			uni.showToast({ title: '截止日期已更新', icon: 'success' })
 			// 数据库触发器会自动记录日志，这里只需刷新动态列表
 			loadTaskLogs()
+			deadline.value = val
 			oldDeadline.value = val
+		}).catch(error => {
+			deadline.value = oldDeadline.value
+			uni.showToast({ title: error.errMsg || error.message || '截止日期更新失败', icon: 'none' })
 		})
 	}
 }
@@ -2830,6 +2901,10 @@ onUnload(() => {
 	transition: all 0.25s ease;
 	cursor: pointer;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+	/* #ifdef APP */
+	height: auto;
+	min-height: 100px;
+	/* #endif */
 }
 
 .file-icon-wrapper {
@@ -2894,7 +2969,6 @@ onUnload(() => {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	line-height: 1.4;
-	max-width: 100%;
 	width: 100%;
 	padding: 0 4px;
 	box-sizing: border-box;
@@ -2972,11 +3046,6 @@ onUnload(() => {
 	font-size: 14px;
 	cursor: pointer;
 	transition: all 0.2s ease;
-}
-
-.upload-text {
-	font-size: 14px;
-	color: #42b983;
 }
 
 /* ===== 空状态占位 ===== */

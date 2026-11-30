@@ -1,0 +1,38 @@
+<template>
+	<!-- #ifdef APP -->
+	<picker mode="selector" :range="options" range-key="text" :value="Math.max(0, selectedIndex)" :disabled="!options.length" @change="selectOption">
+		<view class="picker-field">
+			<text class="picker-label">{{ options[selectedIndex]?.text || placeholder }}</text>
+			<TaskGlyph type="bottom" :size="14" color="#999" />
+		</view>
+	</picker>
+	<!-- #endif -->
+	<!-- #ifndef APP -->
+	<uni-data-select v-model="model" :localdata="options" :placeholder="placeholder" />
+	<!-- #endif -->
+</template>
+
+<script setup>
+// #ifdef APP
+import TaskGlyph from './TaskGlyph.uvue'
+// #endif
+
+const props = defineProps({
+	options: { type: Array, required: true },
+	placeholder: { type: String, default: '请选择' }
+})
+const model = defineModel({ type: [String, Number], default: '' })
+
+// #ifdef APP
+const selectedIndex = computed(() => props.options.findIndex(option => option.value === model.value))
+function selectOption(event) {
+	const option = props.options[event.detail.value]
+	if (option) model.value = option.value
+}
+// #endif
+</script>
+
+<style scoped>
+.picker-field { display: flex; flex-direction: row; align-items: center; min-height: 38px; padding: 0 10px; border: 1px solid #dfe6e3; border-radius: 6px; }
+.picker-label { flex: 1; margin-right: 8px; color: #2c3e50; font-size: 14px; }
+</style>

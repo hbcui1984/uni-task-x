@@ -171,8 +171,8 @@ defineExpose({ openPriorityEditor, closePriorityPopup, openDeadlineEditor, close
 <style lang="scss" scoped>
 @import '@/common/_priority.scss';
 .editor-mask { position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 1001; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: rgba(0, 0, 0, 0.4); }
-.editor-panel { display: flex; flex-direction: column; width: 300px; max-width: 92%; background-color: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); }
-.priority-panel { width: 280px; }
+.editor-panel { display: flex; flex-direction: column; width: 92%; max-width: 300px; background-color: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); }
+.priority-panel { max-width: 280px; }
 .editor-header { padding: 16px; align-items: center; border-bottom: 1px solid #f1f3f5; }
 .editor-title { font-size: 16px; font-weight: 600; color: #2c3e50; text-align: center; }
 .priority-options { display: flex; flex-direction: column; padding: 8px 16px; }

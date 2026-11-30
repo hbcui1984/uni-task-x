@@ -1,0 +1,31 @@
+<template>
+	<!-- #ifdef APP -->
+	<view>
+		<text class="field-label">分组名称</text>
+		<input v-model="name" class="field-input" placeholder="请输入分组名称" />
+		<text class="field-label order-label">排序</text>
+		<input v-model="order" type="number" class="field-input" placeholder="请输入排序号" />
+	</view>
+	<!-- #endif -->
+	<!-- #ifndef APP -->
+	<uni-forms>
+		<uni-forms-item label="分组名称">
+			<uni-easyinput v-model="name" placeholder="请输入分组名称" />
+		</uni-forms-item>
+		<uni-forms-item label="排序">
+			<uni-easyinput v-model="order" type="number" placeholder="请输入排序号" />
+		</uni-forms-item>
+	</uni-forms>
+	<!-- #endif -->
+</template>
+
+<script setup>
+const name = defineModel('name', { type: String, required: true })
+const order = defineModel('order', { type: [Number, String], required: true })
+</script>
+
+<style scoped>
+.field-label { margin-bottom: 6px; color: #2c3e50; font-size: 14px; }
+.order-label { margin-top: 14px; }
+.field-input { height: 40px; padding: 0 10px; border: 1px solid #dfe6e3; border-radius: 6px; color: #2c3e50; font-size: 14px; }
+</style>

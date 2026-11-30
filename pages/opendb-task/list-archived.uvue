@@ -56,7 +56,7 @@
 						<text class="popup-title">{{ currentGroup?.name }}</text>
 						<text class="close" @tap="closePopup">关闭</text>
 					</view>
-					<scroll-view direction="vertical" :scroll-y="true" class="popup-scroll" :style="{ height: popupListHeight + 'px' }">
+					<scroll-view direction="vertical" class="popup-scroll" :style="{ height: popupListHeight + 'px' }">
 						<text v-if="groupTasksLoading" class="popup-message">加载中...</text>
 						<text v-else-if="!groupTasks.length" class="popup-message">该分组下没有任务</text>
 						<view v-for="task in groupTasks" :key="task._id" class="popup-item" @tap="viewTaskDetail(task._id)">

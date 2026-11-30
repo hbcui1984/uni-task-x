@@ -47,14 +47,8 @@
 			<view class="task-actions__left">
 				<view class="task-label">任务</view>
 				<view class="task-btns">
-					<button type="primary" @click="addTask()" class="add-task-btn" size="mini">
-						<uni-icons type="plusempty" size="12" color="#42b983"></uni-icons>
-						<text>任务</text>
-					</button>
-					<button type="default" @click="addGroup" class="add-group-btn" size="mini">
-						<uni-icons type="folder-add" size="12" color="#fff"></uni-icons>
-						<text>分组</text>
-					</button>
+					<button type="primary" @click="addTask()" class="add-task-btn" size="mini">+ 任务</button>
+					<button type="default" @click="addGroup" class="add-group-btn" size="mini">+ 分组</button>
 				</view>
 			</view>
 			<view
@@ -70,10 +64,10 @@
 		<!-- 移动端精简操作栏 -->
 		<view class="mobile-task-header" v-else>
 			<view class="mobile-task-label">
-				<text>任务列表</text>
+				<text class="mobile-task-title">任务列表</text>
 				<text class="task-total-count" v-if="taskList.length">({{ taskList.length }})</text>
 			</view>
-				<view class="mobile-header-actions">
+			<view class="mobile-header-actions">
 				<view
 					class="mobile-filter-btn"
 					:class="{ 'mobile-filter-btn--active': hasActiveFilter }"
@@ -103,18 +97,18 @@
 				<view class="filter-popup__content">
 					<view class="filter-popup__item">
 						<text class="filter-popup__label">负责人</text>
-						<uni-data-select
+						<TaskOptionPicker
 							v-model="filterAssignee"
-							:localdata="assigneeOptions"
+							:options="assigneeOptions"
 							placeholder="全部"
 							class="filter-popup__select"
 						/>
 					</view>
 					<view class="filter-popup__item">
 						<text class="filter-popup__label">优先级</text>
-						<uni-data-select
+						<TaskOptionPicker
 							v-model="filterPriority"
-							:localdata="priorityOptions"
+							:options="priorityOptions"
 							placeholder="全部"
 							class="filter-popup__select"
 						/>
@@ -157,15 +151,19 @@
 		<view class="bottom-links">
 			<view class="bottom-link" @click="goToArchivedGroups">
 				<uni-icons type="folder" size="16" color="#6c757d"></uni-icons>
-				<text>已归档清单</text>
+				<text class="bottom-link-label">已归档清单</text>
 			</view>
 			<view class="bottom-link" @click="goToCompletedTasks">
 				<uni-icons type="checkmarkempty" size="16" color="#42b983"></uni-icons>
-				<text>已完成任务</text>
+				<text class="bottom-link-label completed-link-label">已完成任务</text>
 			</view>
 		</view>
 
 		<!-- 移动端悬浮添加按钮 FAB -->
+		<!-- #ifdef APP -->
+		<button v-if="!isWideScreen" class="native-fab" aria-label="添加任务或分组" @click="showMobileAddMenu">+</button>
+		<!-- #endif -->
+		<!-- #ifndef APP -->
 		<uni-fab
 			v-if="!isWideScreen"
 			class="mobile-fab"
@@ -175,54 +173,36 @@
 			:pattern="fabPattern"
 			@fabClick="showMobileAddMenu"
 		/>
+		<!-- #endif -->
 
 		<!-- 设置负责人弹出层 -->
 		<uni-popup ref="assigneePopup" type="center" background-color="#fff">
 			<view class="assignee-popup">
 				<view class="popup-title">设置任务负责人</view>
 				<view class="popup-content">
-					<uni-data-select
+					<TaskOptionPicker
 						style="width: 150px;min-height: 100px;"
 						:clear-icon="false"
 						v-model="currentTaskAssignee"
-						:localdata="members">
-					</uni-data-select>
+						:options="members" />
 				</view>
 				<view class="popup-buttons">
-					<button type="primary" class="uni-button" @click="setAssignee()">确定</button>
-					<button type="default" class="uni-button" @click="cancelAssign()">取消</button>
+					<button type="primary" class="uni-button popup-btn popup-btn-primary" @click="setAssignee()">确定</button>
+					<button type="default" class="uni-button popup-btn popup-btn-default" @click="cancelAssign()">取消</button>
 				</view>
 			</view>
 		</uni-popup>
-
-		<!-- 隐藏的日期选择器 -->
-		<picker
-			ref="datePicker"
-			mode="date"
-			:value="currentTaskDeadline"
-			@change="onMobileDeadlineChange"
-			style="position: absolute; left: -9999px; opacity: 0;"
-		>
-			<view>隐藏的日期选择器</view>
-		</picker>
 
 		<!-- 新增分组弹出层 -->
 		<uni-popup ref="addGroupPopup" type="center" background-color="#fff">
 			<view class="group-popup">
 				<view class="group-popup__title">新增任务分组</view>
 				<view class="group-popup__content">
-					<uni-forms>
-						<uni-forms-item label="分组名称">
-							<uni-easyinput v-model="newGroup.name" placeholder="请输入分组名称" />
-						</uni-forms-item>
-						<uni-forms-item label="排序">
-							<uni-easyinput type="number" v-model="newGroup.order" placeholder="请输入排序号" />
-						</uni-forms-item>
-					</uni-forms>
+					<TaskGroupFields v-model:name="newGroup.name" v-model:order="newGroup.order" />
 				</view>
 				<view class="group-popup__buttons">
-					<button type="primary" @click="confirmAddGroup">确定</button>
-					<button type="default" @click="cancelAddGroup">取消</button>
+					<button type="primary" class="popup-btn popup-btn-primary" @click="confirmAddGroup">确定</button>
+					<button type="default" class="popup-btn" @click="cancelAddGroup">取消</button>
 				</view>
 			</view>
 		</uni-popup>
@@ -232,35 +212,32 @@
 			<view class="group-popup">
 				<view class="group-popup__title">编辑任务分组</view>
 				<view class="group-popup__content">
-					<uni-forms>
-						<uni-forms-item label="分组名称">
-							<uni-easyinput v-model="editGroup.name" placeholder="请输入分组名称" />
-						</uni-forms-item>
-						<uni-forms-item label="排序">
-							<uni-easyinput type="number" v-model="editGroup.order" placeholder="请输入排序号" />
-						</uni-forms-item>
-					</uni-forms>
+					<TaskGroupFields v-model:name="editGroup.name" v-model:order="editGroup.order" />
 				</view>
 				<view class="group-popup__buttons">
-					<button type="primary" @click="confirmEditGroup">确定</button>
-					<button type="default" @click="cancelEditGroup">取消</button>
+					<button type="primary" class="popup-btn popup-btn-primary" @click="confirmEditGroup">确定</button>
+					<button type="default" class="popup-btn" @click="cancelEditGroup">取消</button>
 				</view>
 			</view>
 		</uni-popup>
 
 		<!-- 任务快速编辑组件（优先级、截止日期） -->
-		<TaskQuickEdit @update="onQuickEditUpdate" />
+		<TaskQuickEdit ref="quickEdit" @update="onQuickEditUpdate" />
 	</view>
 </template>
 
 <script setup>
-	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.vue'
-	import TaskList from '@/components/TaskList/TaskList.vue'
-	import TaskQuickEdit from '@/components/TaskQuickEdit/TaskQuickEdit.vue'
+	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
+	import TaskList from '@/components/TaskList/TaskList.uvue'
+	import TaskOptionPicker from '@/components/TaskList/TaskOptionPicker.uvue'
+	import TaskGroupFields from '@/components/TaskList/TaskGroupFields.uvue'
+	import TaskQuickEdit from '@/components/TaskQuickEdit/TaskQuickEdit.uvue'
 	import errorHandler from '@/utils/errorHandler.js'
 	import { BREAKPOINTS, getWindowWidth } from '@/utils/responsive.js'
 
 	const projectObj = uniCloud.importObject('project-co')
+	const db = uniCloud.databaseForJQL()
+	const dbCmd = db.command
 
 	const state = reactive({
 		// uni-fab 样式配置
@@ -282,7 +259,6 @@
 		},
 		currentTaskId: '',
 		currentTaskAssignee: '',
-		currentTaskDeadline: '',
 		members: [],
 		newGroup: {
 			name: '',
@@ -306,7 +282,7 @@
 	})
 	const {
 		fabPattern, project_name, project_id, taskList, groupList, taskLoading, taskError, needRefresh,
-		loadMore, currentTaskId, currentTaskAssignee, currentTaskDeadline, members, newGroup, editGroup,
+		loadMore, currentTaskId, currentTaskAssignee, members, newGroup, editGroup,
 		filterAssignee, filterPriority, priorityOptions,
 	} = toRefs(state)
 
@@ -314,7 +290,7 @@
 	const assigneePopup = ref(null)
 	const addGroupPopup = ref(null)
 	const editGroupPopup = ref(null)
-	const datePicker = ref(null)
+	const quickEdit = ref(null)
 	const isWideScreen = ref(getWindowWidth() >= BREAKPOINTS.TABLET)
 
 	const assigneeOptions = computed(() => {
@@ -353,7 +329,7 @@
 		return null
 	}
 
-	// 加载任务列表（使用传统 API 替代 unicloud-db + getTemp）
+	// 加载任务列表及关联的负责人、分组
 	async function loadTaskList() {
 		if (!state.project_id) return
 
@@ -361,17 +337,14 @@
 		state.taskError = null
 
 		try {
-			const db = uniCloud.database()
-			const dbCmd = db.command
 			const projectId = String(state.project_id)
 
 			// 构建查询条件
 			const whereCondition = {
 				project_id: projectId,
-				status: dbCmd.neq(2),
-				// 排除子任务
-				parent_id: dbCmd.exists(false).or(dbCmd.eq('').or(dbCmd.eq(null)))
+				status: dbCmd.neq(2)
 			}
+			const rootTasks = dbCmd.or([{ parent_id: dbCmd.exists(false) }, { parent_id: '' }, { parent_id: null }])
 
 			// 负责人筛选
 			if (state.filterAssignee) {
@@ -384,26 +357,24 @@
 			}
 
 			// 查询任务列表
-			const { result } = await db.collection('opendb-task')
-				.where(whereCondition)
+			let { data: tasks } = await db.collection('opendb-task')
+				.where(dbCmd.and([whereCondition, rootTasks]))
 				.field('_id,title,content,assignee,group_id,deadline,order,priority')
-				.orderBy('order', 'asc')
+				.orderBy('order asc')
 				.get()
-
-			let tasks = result.data || []
 
 			// 获取所有需要查询的 assignee ID
 			const assigneeIds = [...new Set(tasks.map(t => t.assignee).filter(Boolean))]
 
 			// 批量查询负责人信息
 			if (assigneeIds.length > 0) {
-				const { result: userResult } = await db.collection('uni-id-users')
+				const { data: users } = await db.collection('uni-id-users')
 					.where({ _id: dbCmd.in(assigneeIds) })
 					.field('_id,nickname')
 					.get()
 
 				const userMap = {}
-				userResult.data.forEach(u => {
+				users.forEach(u => {
 					userMap[u._id] = u
 				})
 
@@ -423,13 +394,13 @@
 
 			// 批量查询分组信息
 			if (groupIds.length > 0) {
-				const { result: groupResult } = await db.collection('task-group')
+				const { data: groups } = await db.collection('task-group')
 					.where({ _id: dbCmd.in(groupIds) })
 					.field('_id,name,order')
 					.get()
 
 				const groupMap = {}
-				groupResult.data.forEach(g => {
+				groups.forEach(g => {
 					groupMap[g._id] = g
 				})
 
@@ -480,12 +451,10 @@
 		if (!state.taskList || state.taskList.length === 0) return;
 
 		try {
-			const db = uniCloud.database();
-			const dbCmd = db.command;
 			const taskIds = state.taskList.map(t => t._id);
 
 			// 查询所有子任务
-			const { result } = await db.collection('opendb-task')
+			const { data: subtasks } = await db.collection('opendb-task')
 				.where({
 					parent_id: dbCmd.in(taskIds)
 				})
@@ -494,7 +463,7 @@
 
 			// 按父任务ID分组统计
 			const subtaskMap = {};
-			result.data.forEach(subtask => {
+			subtasks.forEach(subtask => {
 				if (!subtaskMap[subtask.parent_id]) {
 					subtaskMap[subtask.parent_id] = { total: 0, completed: 0 };
 				}
@@ -517,9 +486,7 @@
 	// 加载分组数据
 	async function loadGroups() {
 		try {
-			const db = uniCloud.database();
-			const dbCmd = db.command;
-			const { result } = await db.collection('task-group')
+			const { data } = await db.collection('task-group')
 				.where({
 					project_id: state.project_id,
 					archived: dbCmd.neq(true)
@@ -527,7 +494,7 @@
 				.orderBy('order asc')
 				.get();
 
-			state.groupList = result.data;
+			state.groupList = data;
 		} catch (e) {
 			errorHandler.handleError(e, { showToast: true })
 		}
@@ -570,8 +537,7 @@
 			const res = await projectObj.getMembersList(state.project_id)
 			state.members = res.map(member => ({
 				value: member._id,
-				text: member.nickname,
-				avatar: member.avatar // 添加头像字段
+				text: member.nickname
 			}));
 		} catch (e) {
 			errorHandler.handleError(e, { showToast: true })
@@ -704,7 +670,6 @@
 		})
 
 		// 后台同步到服务器
-		const db = uniCloud.database()
 		db.collection('opendb-task').doc(taskId).update({
 			assignee: memberId || ''
 		}).catch(error => {
@@ -727,21 +692,7 @@
 
 	// 打开移动端日期选择器
 	function openDeadlinePopup(taskId, currentDeadline) {
-		state.currentTaskId = taskId
-		const currentDate = currentDeadline ? new Date(currentDeadline).toISOString().split('T')[0] : ''
-
-		// 设置当前日期
-		state.currentTaskDeadline = currentDate
-
-		// 直接触发隐藏的picker
-		nextTick(() => {
-			// 模拟点击隐藏的picker
-			const pickerElement = datePicker.value
-			if (pickerElement) {
-				// 在移动端，直接触发picker的显示
-				pickerElement.$el && pickerElement.$el.click()
-			}
-		})
+		quickEdit.value?.openDeadlineEditor({ _id: taskId, deadline: currentDeadline })
 	}
 
 	// 设置负责人
@@ -755,7 +706,6 @@
 		}
 
 		try {
-			const db = uniCloud.database()
 			await db.collection('opendb-task').doc(state.currentTaskId).update({
 				assignee: state.currentTaskAssignee
 			})
@@ -784,17 +734,9 @@
 		assigneePopup.value.close()
 	}
 
-	// 移动端日期变化处理
-	function onMobileDeadlineChange(e) {
-		state.currentTaskDeadline = e.detail.value
-		// 直接保存选择的日期
-		saveDeadline(e.detail.value)
-	}
-
 	// 保存截止日期
 	async function saveDeadline(value) {
 		try {
-			const db = uniCloud.database()
 			const deadline = value ? new Date(value).getTime() : null
 
 			await db.collection('opendb-task').doc(state.currentTaskId).update({
@@ -852,8 +794,7 @@
 		}
 
 		try {
-			const db = uniCloud.database()
-			const result = await db.collection('task-group').add({
+			await db.collection('task-group').add({
 				name: state.newGroup.name,
 				order: parseInt(state.newGroup.order) || 0,
 				project_id: state.project_id
@@ -898,7 +839,6 @@
 		}
 
 		try {
-			const db = uniCloud.database()
 			await db.collection('task-group').doc(state.editGroup._id).update({
 				name: state.editGroup.name,
 				order: parseInt(state.editGroup.order) || 0
@@ -930,7 +870,6 @@
 			success: async (res) => {
 				if (res.confirm) {
 					try {
-						const db = uniCloud.database()
 						await db.collection('task-group').doc(group._id).update({
 							archived: true,
 							archived_date: Date.now()
@@ -963,7 +902,6 @@
 			success: async (res) => {
 				if (res.confirm) {
 					try {
-						const db = uniCloud.database()
 						// 将该分组下的任务移至未分组
 						if (taskCount > 0) {
 							await db.collection('opendb-task').where({
@@ -1029,14 +967,13 @@
 	// 加载项目信息
 	async function loadProjectInfo() {
 		try {
-			const db = uniCloud.database()
-			const { result } = await db.collection('opendb-projects')
+			const { data } = await db.collection('opendb-projects')
 				.doc(state.project_id)
 				.field('name')
 				.get()
 
-			if (result.data.length > 0) {
-				state.project_name = result.data[0].name
+			if (data.length > 0) {
+				state.project_name = data[0].name
 				uni.setNavigationBarTitle({
 					title: state.project_name
 				})
@@ -1074,7 +1011,6 @@
 		})
 
 		// 后台同步到服务器
-		const db = uniCloud.database()
 		db.collection('opendb-task').doc(taskId).update({
 			priority: priority
 		}).catch(error => {
@@ -1167,11 +1103,34 @@
 </script>
 
 <style scoped>
+/* #ifdef APP */
+.native-fab {
+	position: fixed;
+	right: 20px;
+	bottom: 80px;
+	z-index: 10;
+	width: 56px;
+	height: 56px;
+	line-height: 56px;
+	padding: 0;
+	border-radius: 28px;
+	background-color: #42b983;
+	color: #fff;
+	font-size: 30px;
+	box-shadow: 0 4px 16px rgba(66, 185, 131, 0.4);
+}
+/* #endif */
 .container {
 	padding: 0 24px;
 	padding-bottom: 24px;
 	background-color: #f7f8fa;
+	/* #ifdef APP */
+	width: 100%;
+	flex-grow: 1;
+	/* #endif */
+	/* #ifndef APP */
 	min-height: 100vh;
+	/* #endif */
 	max-width: 1200px;
 	margin: 0 auto;
 	box-sizing: border-box;
@@ -1196,6 +1155,7 @@
 /* ===== PC端页面标题栏 ===== */
 .pc-page-header {
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	justify-content: space-between;
 	padding: 16px 0;
@@ -1204,6 +1164,7 @@
 
 .pc-header-left {
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	gap: 12px;
 }
@@ -1271,6 +1232,7 @@
 /* 底部快捷链接 */
 .bottom-links {
 	display: flex;
+	flex-direction: row;
 	gap: 12px;
 	margin: 24px var(--spacing-base);
 }
@@ -1287,7 +1249,7 @@
 		border-radius: 8px;
 	}
 
-	.bottom-link text {
+	.bottom-link-label {
 		font-size: 13px;
 	}
 }
@@ -1295,6 +1257,7 @@
 .bottom-link {
 	flex: 1;
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
@@ -1319,16 +1282,13 @@
 	background-color: #f0fdf7;
 }
 
-.bottom-link text {
+.bottom-link-label {
 	font-size: 14px;
 	font-weight: 500;
-}
-
-.bottom-link:first-child text {
 	color: #6c757d;
 }
 
-.bottom-link:last-child text {
+.completed-link-label {
 	color: #42b983;
 }
 
@@ -1337,6 +1297,7 @@
 	margin: var(--spacing-base);
 	margin-top: 20px;
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	justify-content: space-between;
 	padding: 18px 24px;
@@ -1394,6 +1355,7 @@
 
 .task-actions__left {
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	gap: 20px;
 }
@@ -1406,6 +1368,7 @@
 	align-items: center;
 }
 
+/* #ifndef APP */
 .task-label::before {
 	content: '';
 	display: inline-block;
@@ -1415,9 +1378,11 @@
 	margin-right: 10px;
 	border-radius: 2px;
 }
+/* #endif */
 
 .task-btns {
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	gap: 10px;
 }
@@ -1501,6 +1466,7 @@
 
 .filter-popup__header {
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	justify-content: space-between;
 	padding: 16px 20px;
@@ -1542,7 +1508,9 @@
 }
 
 .filter-popup__label {
+	/* #ifndef APP */
 	display: block;
+	/* #endif */
 	font-size: 13px;
 	font-weight: 500;
 	color: #6c757d;
@@ -1555,6 +1523,7 @@
 
 .filter-popup__footer {
 	display: flex;
+	flex-direction: row;
 	gap: 12px;
 	padding: 16px 20px;
 	border-top: 1px solid #f0f0f0;
@@ -1631,32 +1600,36 @@
 	margin-bottom: 24px;
 }
 
-.popup-buttons {
+.popup-buttons,
+.group-popup__buttons {
 	display: flex;
+	flex-direction: row;
 	justify-content: center;
 	gap: 12px;
 }
 
-.popup-buttons button {
+.popup-btn {
 	border-radius: 8px !important;
 	font-weight: 500 !important;
 	padding: 10px 24px !important;
 	transition: all 0.25s ease !important;
 }
 
-.popup-buttons button[type="primary"] {
+.popup-btn-primary {
 	background-color: #42b983 !important;
 	border-color: #42b983 !important;
 }
 
-.popup-buttons button[type="primary"]:hover {
+/* #ifndef APP */
+.popup-btn-primary:hover {
 	background-color: #359568 !important;
 	box-shadow: 0 4px 14px rgba(66, 185, 131, 0.2) !important;
 }
 
-.popup-buttons button[type="default"]:hover {
+.popup-btn-default:hover {
 	background-color: #f7f8fa !important;
 }
+/* #endif */
 
 /* 分组弹出层 */
 .group-popup {
@@ -1679,29 +1652,6 @@
 	margin-bottom: 24px;
 }
 
-.group-popup__buttons {
-	display: flex;
-	justify-content: center;
-	gap: 12px;
-}
-
-.group-popup__buttons button {
-	border-radius: 8px !important;
-	font-weight: 500 !important;
-	padding: 10px 24px !important;
-	transition: all 0.25s ease !important;
-}
-
-.group-popup__buttons button[type="primary"] {
-	background-color: #42b983 !important;
-	border-color: #42b983 !important;
-}
-
-.group-popup__buttons button[type="primary"]:hover {
-	background-color: #359568 !important;
-	box-shadow: 0 4px 14px rgba(66, 185, 131, 0.2) !important;
-}
-
 /* uni-forms / uni-data-select / uni-popup 样式优化 - 已移至无 scoped 块 */
 
 /* ===== 移动端精简头部 ===== */
@@ -1715,6 +1665,7 @@
 /* #endif */
 .mobile-task-header {
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	justify-content: space-between;
 	padding: 16px 4px;
@@ -1723,11 +1674,12 @@
 
 .mobile-task-label {
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	gap: 4px;
 }
 
-.mobile-task-label text:first-child {
+.mobile-task-title {
 	font-size: 18px;
 	font-weight: 600;
 	color: #2c3e50;
@@ -1741,12 +1693,14 @@
 
 .mobile-header-actions {
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	gap: 8px;
 }
 
 .mobile-filter-btn {
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	gap: 4px;
 	padding: 0 10px;
@@ -1793,6 +1747,7 @@
 	原因：:deep() 选择器在小程序和 App 平台不支持
 -->
 <style lang="scss">
+/* #ifndef APP */
 /* ===== 移动端悬浮添加按钮 FAB - 覆盖 uni-fab 默认样式 ===== */
 .mobile-fab .uni-fab__circle {
 	right: 20px !important;
@@ -1857,4 +1812,5 @@
 	color: #42b983 !important;
 	font-weight: 500 !important;
 }
+/* #endif */
 </style>
