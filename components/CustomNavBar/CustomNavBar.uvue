@@ -24,8 +24,6 @@
 </template>
 
 <script setup>
-	import { onMounted, ref } from 'vue'
-
 	defineOptions({ name: 'CustomNavBar' })
 
 	const props = defineProps({
@@ -165,7 +163,7 @@
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	max-width: 60%;
+	width: 60%;
 }
 
 .navbar-title {
@@ -175,7 +173,8 @@
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	max-width: 100%;
+	width: 100%;
+	text-align: center;
 }
 
 .navbar-subtitle {
@@ -185,7 +184,8 @@
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	max-width: 100%;
+	width: 100%;
+	text-align: center;
 }
 
 /* ===== 右侧操作区 ===== */
@@ -212,7 +212,7 @@
 	}
 
 	.navbar-center {
-		max-width: 50%;
+		width: 50%;
 	}
 }
 

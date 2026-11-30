@@ -1,0 +1,261 @@
+<template>
+	<view class="member-page">
+		<CustomNavBar :title="projectName" subtitle="项目成员管理" />
+		<scroll-view direction="vertical" class="page-scroll">
+			<view class="member-content">
+				<view v-if="loading || loadError" class="empty-state">
+					<text class="empty-text">{{ loading ? '正在加载成员…' : loadError }}</text>
+					<button v-if="loadError && projectId" class="small-button" @click="loadData">重新加载</button>
+				</view>
+				<template v-else-if="canManage">
+					<view class="stats-card">
+						<text class="stat-label">总用户</text>
+						<text class="stat-value">{{ users.length }}</text>
+						<view class="stat-divider"></view>
+						<text class="stat-label">已加入</text>
+						<text class="stat-value stat-joined">{{ joinedCount }}</text>
+					</view>
+					<view class="search-box">
+						<text class="search-icon">🔍</text>
+						<input v-model="searchKeyword" class="search-input" placeholder="搜索成员名称" placeholder-class="search-placeholder" />
+						<text v-if="searchKeyword" class="clear-icon" @click="searchKeyword = ''">✕</text>
+					</view>
+					<view v-if="inviteEnabled" class="invite-section">
+						<button v-if="!inviteOpen" class="small-button" @click="showInvitePopup">邀请码邀请</button>
+						<view v-else class="invite-panel">
+							<text class="member-name">{{ inviteBusy ? '处理中…' : (inviteCode || '暂无有效邀请码') }}</text>
+							<view class="invite-actions">
+								<button class="small-button" :disabled="inviteBusy" @click="generateInviteCode">生成邀请码</button>
+								<button class="small-button" :disabled="inviteBusy || !inviteCode" @click="copyInvitation(false)">复制邀请码</button>
+								<button class="small-button" :disabled="inviteBusy || !inviteCode" @click="copyInvitation(true)">复制邀请链接</button>
+								<button class="small-button" @click="inviteOpen = false">关闭</button>
+							</view>
+						</view>
+					</view>
+					<view class="member-list">
+						<view v-for="user in filteredUsers" :key="user._id" class="member-card"
+							:class="{ 'member-card-wide': wide, 'member-active': user.join_project }">
+							<view class="member-avatar"><text class="avatar-text">{{ getAvatarText(user.nickname) }}</text></view>
+							<view class="member-info">
+								<view class="member-name-row">
+									<text class="member-name">{{ user.nickname }}</text>
+									<text v-if="user.role_in_project" class="role-badge"
+										:class="user.role_in_project === '管理员' ? 'role-admin' : 'role-member'">{{ user.role_in_project }}</text>
+								</view>
+								<text class="member-id">ID: {{ user._id.slice(-8) }}</text>
+							</view>
+							<switch class="member-switch" color="#42b983" :checked="user.join_project"
+								:disabled="user.role_in_project === '管理员' || saving" @change="switchChange($event, user)" />
+						</view>
+						<view v-if="!filteredUsers.length" class="empty-state">
+							<text class="empty-icon">👥</text>
+							<text class="empty-text">{{ searchKeyword ? '未找到匹配的成员' : '暂无用户数据' }}</text>
+						</view>
+					</view>
+				</template>
+			</view>
+		</scroll-view>
+	</view>
+</template>
+
+<script setup>
+	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
+	import { getAvatarText } from '@/utils/task.js'
+
+	const projectCo = uniCloud.importObject('project-co', { customUI: true })
+	const proxy = getCurrentInstance()?.proxy
+	const projectId = ref('')
+	const projectName = ref('项目')
+	const users = ref([])
+	const searchKeyword = ref('')
+	const loading = ref(false)
+	const saving = ref(false)
+	const loadError = ref('')
+	const canManage = ref(false)
+	const wide = ref(uni.getWindowInfo().windowWidth >= 640)
+	// 小团队默认由管理员直接添加成员。启用入口后才读取或生成邀请码。
+	const inviteEnabled = false
+	const inviteOpen = ref(false)
+	const inviteBusy = ref(false)
+	const inviteCode = ref('')
+	let inviteExpires = 0
+	let opener = null
+	let active = true
+
+	const joinedCount = computed(() => users.value.filter(user => user.join_project).length)
+	const filteredUsers = computed(() => {
+		const keyword = searchKeyword.value.trim().toLowerCase()
+		return keyword ? users.value.filter(user => user.nickname?.toLowerCase().includes(keyword)) : users.value
+	})
+
+	async function loadData() {
+		if (!projectId.value || loading.value) return
+		loading.value = true
+		loadError.value = ''
+		try {
+			const result = await projectCo.getAllUsersWithMemberStatus(projectId.value)
+			if (result.errCode) throw result
+			if (!active) return
+			users.value = result.userList || []
+			canManage.value = true
+		} catch (error) {
+			users.value = []
+			canManage.value = false
+			loadError.value = error.errMsg || error.message || '加载成员失败'
+		} finally {
+			loading.value = false
+		}
+	}
+
+	async function switchChange(event, user) {
+		const checked = event.detail.value
+		if (!canManage.value || saving.value || user.role_in_project === '管理员' || user.join_project === checked) return
+		const oldRole = user.role_in_project
+		saving.value = true
+		user.join_project = checked
+		user.role_in_project = checked ? '成员' : null
+		try {
+			const result = checked ? await projectCo.addMember(projectId.value, user._id) : await projectCo.removeMember(projectId.value, user._id)
+			if (result.errCode) throw result
+		} catch (error) {
+			user.join_project = !checked
+			user.role_in_project = oldRole
+			const message = error.errMsg || error.message || '操作失败'
+			if (error.errCode === 'PERMISSION_DENIED' || error.errCode === 'TOKEN_INVALID') {
+				canManage.value = false
+				users.value = []
+				loadError.value = message
+			} else if (error.errCode === 'ALREADY_MEMBER' || error.errCode === 'CANNOT_REMOVE_MANAGER') {
+				if (active) await loadData()
+			}
+			if (active) uni.showToast({ title: message, icon: 'none' })
+			return
+		} finally {
+			saving.value = false
+		}
+		if (opener) opener.emit('refreshData')
+		else uni.$emit('refreshData', { projectId: projectId.value })
+		if (active) uni.showToast({ title: checked ? '已添加成员' : '已移除成员', icon: 'success', duration: 1500 })
+	}
+
+	function managedProject() {
+		const db = uniCloud.databaseForJQL()
+		return db.collection('opendb-projects').where(`_id == ${JSON.stringify(projectId.value)} && managers == $cloudEnv_uid`)
+	}
+
+	async function showInvitePopup() {
+		if (!inviteEnabled || !canManage.value || inviteOpen.value || inviteBusy.value) return
+		inviteOpen.value = true
+		inviteBusy.value = true
+		inviteCode.value = ''
+		try {
+			const { data } = await managedProject().field('invite_code,invite_code_expires').limit(1).get()
+			const project = data[0]
+			inviteExpires = new Date(project?.invite_code_expires || 0).getTime()
+			if (inviteExpires > Date.now()) inviteCode.value = project.invite_code || ''
+		} catch (error) {
+			if (active) uni.showToast({ title: error.errMsg || error.message || '读取邀请码失败', icon: 'none' })
+		} finally {
+			inviteBusy.value = false
+		}
+	}
+
+	async function generateInviteCode() {
+		if (!inviteEnabled || !canManage.value || !inviteOpen.value || inviteBusy.value) return
+		inviteBusy.value = true
+		try {
+			let code
+			// #ifdef WEB
+			const random = window.crypto.getRandomValues(new Uint32Array(6))
+			code = Array.from(random, n => (n % 36).toString(36)).join('').toUpperCase()
+			// #endif
+			// #ifndef WEB
+			code = Math.floor(Math.random() * 36 ** 6).toString(36).toUpperCase().padStart(6, '0')
+			// #endif
+			const expires = Date.now() + 48 * 60 * 60 * 1000
+			const { updated } = await managedProject().update({ invite_code: code, invite_code_expires: expires })
+			if (updated !== 1) throw new Error('仅项目管理员可生成邀请码')
+			inviteCode.value = code
+			inviteExpires = expires
+			if (active) uni.showToast({ title: '邀请码生成成功', icon: 'success' })
+		} catch (error) {
+			if (active) uni.showToast({ title: error.errMsg || error.message || '生成失败', icon: 'none' })
+		} finally {
+			inviteBusy.value = false
+		}
+	}
+
+	function copyInvitation(asLink) {
+		if (!inviteEnabled || !canManage.value || !inviteOpen.value || inviteBusy.value || !inviteCode.value) return
+		if (inviteExpires <= Date.now()) {
+			inviteCode.value = ''
+			uni.showToast({ title: '邀请码已过期，请重新生成', icon: 'none' })
+			return
+		}
+		let data = asLink ? `邀请码：${inviteCode.value}` : inviteCode.value
+		// #ifdef WEB
+		if (asLink) {
+			const { origin, pathname, hash } = window.location
+			const route = `/pages/opendb-projects/join?code=${encodeURIComponent(inviteCode.value)}`
+			const base = hash.startsWith('#/') ? `${pathname}#` : pathname.replace(/\/pages\/opendb-projects\/member\/?$/, '')
+			data = `${origin}${base}${route}`
+		}
+		// #endif
+		const manualCopy = () => uni.showModal({ title: '请手动复制', content: data, showCancel: false })
+		if (typeof uni.setClipboardData !== 'function') return manualCopy()
+		uni.setClipboardData({
+			data, showToast: false,
+			success: () => uni.showToast({ title: asLink ? '邀请链接已复制' : '邀请码已复制', icon: 'success' }),
+			fail: manualCopy
+		})
+	}
+
+	onLoad(options => {
+		// #ifdef WEB || MP || APP-HARMONY
+		opener = proxy?.getOpenerEventChannel?.()
+		// #endif
+		projectId.value = options?.id || ''
+		projectName.value = options?.name || '项目'
+		if (projectId.value) loadData()
+		else loadError.value = '缺少项目 ID'
+	})
+	onResize(() => { wide.value = uni.getWindowInfo().windowWidth >= 640 })
+	onUnload(() => { active = false })
+</script>
+
+<style scoped>
+	.member-page { display: flex; flex-direction: column; flex: 1; background-color: #f7f8fa; }
+	.page-scroll { flex: 1; }
+	.member-content { display: flex; flex-direction: column; align-self: center; width: 100%; max-width: 832px; margin: 0 auto; padding: 16px 16px 32px; box-sizing: border-box; }
+	.stats-card { display: flex; flex-direction: row; align-self: flex-start; align-items: center; padding: 8px 24px; margin-bottom: 12px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+	.stat-label { font-size: 13px; font-weight: 500; color: #6c757d; }
+	.stat-value { margin-left: 4px; font-size: 18px; font-weight: 700; color: #2c3e50; }
+	.stat-joined { color: #42b983; }
+	.stat-divider { width: 1px; height: 20px; margin: 0 24px; background-color: #e9ecef; }
+	.search-box { display: flex; flex-direction: row; align-items: center; margin-bottom: 16px; padding: 8px 16px; background-color: #ffffff; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+	.search-icon { margin-right: 8px; font-size: 16px; }
+	.search-input { flex: 1; min-width: 0; height: 28px; font-size: 14px; color: #2c3e50; }
+	.search-placeholder { color: #adb5bd; }
+	.clear-icon { padding: 0 4px; font-size: 16px; color: #6c757d; }
+	.member-list { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+	.member-card { display: flex; flex-direction: row; align-items: center; width: 100%; box-sizing: border-box; margin-bottom: 12px; padding: 16px; border: 2px solid transparent; border-radius: 8px; background-color: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+	.member-card-wide { width: 49%; }
+	.member-active { border-color: #42b983; background-color: #f0fdf7; }
+	.member-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; width: 48px; height: 48px; margin-right: 12px; border-radius: 24px; background-color: #42b983; background-image: linear-gradient(135deg, #42b983, #5fd89f); box-shadow: 0 2px 8px rgba(66,185,131,0.2); }
+	.avatar-text { font-size: 18px; font-weight: 700; color: #ffffff; }
+	.member-info { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+	.member-name-row { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+	.member-name { flex-shrink: 1; font-size: 15px; font-weight: 600; color: #2c3e50; }
+	.role-badge { flex-shrink: 0; margin-left: 8px; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+	.role-admin { background-color: #fef3e6; color: #c87619; }
+	.role-member { background-color: #e6fcf5; color: #359568; }
+	.member-id { font-size: 12px; color: #6c757d; }
+	.member-switch { flex-shrink: 0; margin-left: 12px; transform: scale(0.9); }
+	.empty-state { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 48px 0; }
+	.empty-icon { margin-bottom: 16px; font-size: 64px; opacity: 0.5; }
+	.empty-text { font-size: 14px; color: #6c757d; }
+	.invite-section { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 12px; }
+	.invite-panel { display: flex; flex-direction: column; width: 100%; padding: 12px; border-radius: 8px; background-color: #ffffff; }
+	.invite-actions { display: flex; flex-direction: row; flex-wrap: wrap; }
+	.small-button { align-self: flex-start; margin: 8px 8px 0 0; padding: 4px 12px; border-radius: 6px; background-color: #e6fcf5; font-size: 13px; color: #28724e; }
+</style>

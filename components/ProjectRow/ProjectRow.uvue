@@ -1,0 +1,53 @@
+<template>
+	<navigator :url="taskListUrl" hover-class="none">
+		<view class="project-row" :class="{ 'archived-row': archived }" hover-class="project-row-pressed">
+			<view class="project-info">
+				<text class="project-name">{{ project.name }}</text>
+				<text v-if="archived && project.archived_date" class="archived-date">归档于 {{ formatDate(project.archived_date) }}</text>
+			</view>
+			<TaskGlyph type="right" color="#adb5bd" />
+		</view>
+	</navigator>
+</template>
+
+<script setup>
+import TaskGlyph from '../TaskList/TaskGlyph.uvue'
+import { formatDate } from '@/utils/date.js'
+
+const props = defineProps({
+	project: { type: Object, required: true },
+	archived: { type: Boolean, default: false }
+})
+const taskListUrl = computed(() => `/pages/opendb-task/list?id=${encodeURIComponent(props.project._id)}&name=${encodeURIComponent(props.project.name)}`)
+</script>
+
+<style scoped>
+.project-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 16px 20px;
+	margin-bottom: 12px;
+	background-color: #fff;
+	border: 1px solid #e9ecef;
+	border-radius: 8px;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+.project-info { display: flex; flex-direction: column; flex: 1; min-width: 0; margin-right: 12px; }
+.project-name { color: #2c3e50; font-size: 15px; font-weight: 500; }
+.archived-date { color: #adb5bd; font-size: 12px; margin-top: 4px; }
+.project-row-pressed { background-color: #f7f8fa; }
+@media (min-width: 768px) {
+	.project-row { padding: 20px 24px; margin-bottom: 14px; border-radius: 10px; }
+	.project-name { font-size: 16px; }
+}
+@media (min-width: 1200px) {
+	.project-row { padding: 24px 28px; margin-bottom: 16px; border-radius: 12px; }
+	.project-name { font-size: 18px; }
+}
+/* #ifdef WEB */
+.project-row { cursor: pointer; transition: all 0.25s ease; }
+.project-row:hover { border-color: #42b983; box-shadow: 0 4px 12px rgba(66, 185, 131, 0.15); transform: translateY(-2px); }
+.archived-row:hover { border-color: #6c757d; box-shadow: 0 4px 12px rgba(108, 117, 125, 0.15); }
+/* #endif */
+</style>

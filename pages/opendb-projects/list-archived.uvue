@@ -25,24 +25,10 @@
 				<uni-load-more status="loading"></uni-load-more>
 			</view>
 			<view v-else-if="data && data.length > 0">
-				<uni-list>
-					<task-list-row v-for="item in data" :key="item._id" showArrow :clickable="true"
-						@click="handleItemClick(item._id, item.name)">
-						<template v-slot:body>
-							<view class="project-item">
-								<text class="project-name">{{item.name}}</text>
-								<view class="project-meta">
-									<text class="archived-date" v-if="item.archived_date">
-										归档于 {{formatDate(item.archived_date)}}
-									</text>
-								</view>
-							</view>
-						</template>
-					</task-list-row>
-				</uni-list>
+				<ProjectRow v-for="item in data" :key="item._id" :project="item" :archived="true" />
 			</view>
 			<view v-else class="empty-state">
-				<uni-icons type="folder" size="48" color="#e9ecef"></uni-icons>
+				<TaskGlyph type="folder" :size="48" color="#e9ecef" />
 				<text class="empty-text">暂无已归档项目</text>
 				<text class="empty-hint">归档的项目会显示在这里</text>
 			</view>
@@ -51,25 +37,19 @@
 </template>
 
 <script setup>
-	function handleItemClick(id, name) {
-		uni.navigateTo({
-			url: `/pages/opendb-task/list?id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`
-		})
-	}
-
-	function formatDate(timestamp) {
-		if (!timestamp) return ''
-		const date = new Date(timestamp)
-		const year = date.getFullYear()
-		const month = String(date.getMonth() + 1).padStart(2, '0')
-		const day = String(date.getDate()).padStart(2, '0')
-		return `${year}-${month}-${day}`
-	}
+	import ProjectRow from '@/components/ProjectRow/ProjectRow.uvue'
+	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
 </script>
 
 <style scoped>
 	.container {
+		/* #ifdef APP */
+		width: 100%;
+		flex-grow: 1;
+		/* #endif */
+		/* #ifndef APP */
 		min-height: 100vh;
+		/* #endif */
 		background: linear-gradient(to bottom, #fafdfb, #f7f8fa);
 		padding: 24px;
 		max-width: 1400px;
@@ -142,29 +122,6 @@
 		}
 	}
 
-	.project-item {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-	}
-
-	.project-name {
-		color: #2c3e50;
-		font-weight: 500;
-		font-size: 15px;
-	}
-
-	.project-meta {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-
-	.archived-date {
-		color: #adb5bd;
-		font-size: 12px;
-	}
-
 	.empty-state {
 		display: flex;
 		flex-direction: column;
@@ -203,56 +160,4 @@
 		padding: 40px;
 		text-align: center;
 	}
-</style>
-
-<!-- 无 scoped 样式块，用于覆盖子组件样式（兼容小程序） -->
-<style lang="scss">
-/* list-archived.vue - uni-list 样式 */
-.container .uni-list {
-	background-color: transparent;
-	border: none;
-}
-
-.container .uni-list-item {
-	background-color: #ffffff;
-	border-radius: 8px;
-	margin-bottom: 12px;
-	border: 1px solid #e9ecef;
-	transition: all 0.25s ease;
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.container .uni-list-item:hover {
-	border-color: #6c757d;
-	box-shadow: 0 4px 12px rgba(108, 117, 125, 0.15);
-	transform: translateY(-2px);
-}
-
-.container .uni-list-item__container {
-	padding: 16px 20px;
-}
-
-.container .uni-list-item .uni-icons {
-	color: #adb5bd;
-	transition: all 0.25s ease;
-}
-
-.container .uni-list-item:hover .uni-icons {
-	color: #6c757d;
-}
-
-@media screen and (min-width: 768px) {
-	.container .uni-list-item {
-		margin-bottom: 14px;
-		border-radius: 10px;
-	}
-
-	.container .uni-list-item__container {
-		padding: 20px 24px;
-	}
-
-	.container .project-name {
-		font-size: 16px;
-	}
-}
 </style>

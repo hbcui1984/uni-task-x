@@ -1,0 +1,476 @@
+<!-- 项目设置：项目成员可查看，管理员可修改。 -->
+<template>
+	<view class="page column">
+		<CustomNavBar v-if="!wide" title="项目设置" />
+		<scroll-view direction="vertical" class="page-scroll">
+			<view class="content column">
+				<view v-if="wide" class="pc-header row">
+					<button class="back-button" aria-label="返回" @click="goBack">
+						<TaskGlyph type="left" :size="18" color="#42b983" />
+					</button>
+					<text class="pc-title">项目设置</text>
+				</view>
+
+				<view v-if="project" class="card column">
+					<view class="page-header column">
+						<text class="header-title">{{ form.name || '项目设置' }}</text>
+						<text class="header-subtitle">管理项目的基本信息和配置</text>
+					</view>
+
+					<view class="section column">
+						<view class="section-heading row">
+							<TaskGlyph type="info-filled" :size="18" color="#42b983" />
+							<text class="section-title">基本信息</text>
+						</view>
+						<form class="column" @submit="saveProject()">
+							<view class="field" :class="wide ? 'field-wide' : 'column'">
+								<text class="label">项目封面</text>
+								<view class="field-body column">
+									<view v-if="project.cover && project.cover.url" class="cover-box cover-preview column">
+										<image v-if="coverSrc" :src="coverSrc" mode="aspectFill" class="cover-image" />
+										<TaskGlyph v-else type="image" :size="32" color="#adb5bd" />
+										<view v-if="isManager" class="cover-actions row">
+											<button class="remove-cover remove-label" :disabled="!!busy" @click="removeCover">删除</button>
+										</view>
+									</view>
+									<view v-else-if="isManager" class="cover-box upload-zone column" @click="uploadCover">
+										<TaskGlyph type="image" :size="32" color="#adb5bd" />
+										<button class="upload-label cover-pick" :disabled="!!busy" @click.stop="uploadCover">{{ busy === 'cover' ? '上传中...' : '点击上传封面' }}</button>
+										<text class="upload-hint">建议尺寸 400×300，支持 JPG/PNG，不超过 2MB</text>
+									</view>
+									<view v-else class="cover-box cover-empty column">
+										<TaskGlyph type="image" :size="32" color="#adb5bd" />
+										<text class="empty-text">暂无封面</text>
+									</view>
+								</view>
+							</view>
+							<view class="field" :class="wide ? 'field-wide' : 'column'">
+								<view class="field-caption row"><text class="required">* </text><text class="label-text">项目名称</text></view>
+								<view class="field-body column">
+									<view class="input-box row" :class="{ 'readonly-field': !isManager }">
+										<input v-model="form.name" name="name" class="name-input" :maxlength="50" :disabled="!isManager || !!busy"
+											placeholder="请输入项目名称（2-50字符）" @confirm="saveProject()" />
+										<text v-if="isManager && form.name && !busy" class="clear-name" @click="form.name = ''">清除</text>
+									</view>
+								</view>
+							</view>
+							<view class="field" :class="wide ? 'field-wide' : 'column'">
+								<text class="label">项目描述</text>
+								<view class="field-body column">
+									<textarea v-model="form.description" name="description" class="description" :class="{ 'readonly-field': !isManager }"
+										:maxlength="500" :disabled="!isManager || !!busy" placeholder="请输入项目描述（最多500字符）" />
+								</view>
+							</view>
+							<button v-if="isManager" form-type="submit" class="save-button" :disabled="!!busy" :loading="busy === 'update'">保存修改</button>
+						</form>
+					</view>
+
+					<view v-if="stats" class="section column">
+						<view class="section-heading row">
+							<TaskGlyph type="bars" :size="18" color="#42b983" />
+							<text class="section-title">项目统计</text>
+						</view>
+						<view class="stats-row row">
+							<view v-for="item in statItems" :key="item.label" class="stat-cell column" :class="{ 'stat-cell-wide': wide }">
+								<view class="stat-card column">
+									<text class="stat-value">{{ item.value }}</text>
+									<text class="stat-label">{{ item.label }}</text>
+								</view>
+							</view>
+						</view>
+					</view>
+
+					<view class="section column">
+						<view class="section-heading row">
+							<TaskGlyph type="person-filled" :size="18" color="#42b983" />
+							<text class="section-title">项目成员</text>
+							<button v-if="isManager" size="mini" class="manage-button" :disabled="!!busy" @click="openMembers">管理成员</button>
+						</view>
+						<view v-if="memberIds.length" class="member-summary row">
+							<view class="avatars row">
+								<view v-for="id in memberIds.slice(0, 5)" :key="id" class="avatar column">
+									<text class="avatar-text">{{ getAvatarText(memberNames[id]) }}</text>
+								</view>
+								<view v-if="memberIds.length > 5" class="avatar avatar-more column">
+									<text class="avatar-text">+{{ memberIds.length - 5 }}</text>
+								</view>
+							</view>
+							<text class="member-count">共 {{ memberIds.length }} 名成员</text>
+						</view>
+						<view v-else class="empty-members column"><text class="empty-text">暂无成员</text></view>
+					</view>
+
+					<view v-if="isManager" class="section column">
+						<view class="section-heading row">
+							<TaskGlyph type="info-filled" :size="18" color="#e74c3c" />
+							<text class="section-title danger-title">危险操作</text>
+						</view>
+						<view class="danger-item row">
+							<view class="danger-info column">
+								<text class="action-title">{{ project.archived ? '取消归档' : '归档项目' }}</text>
+								<text class="action-desc">{{ project.archived ? '取消归档后，项目将重新出现在活跃列表中' : '归档后，项目将从活跃列表中移除，但数据会被保留' }}</text>
+							</view>
+							<button size="mini" class="action-button" :class="project.archived ? 'restore-button' : 'archive-button'"
+								:disabled="!!busy" :loading="busy === 'archive'" @click="saveProject(true)">{{ project.archived ? '取消归档' : '归档' }}</button>
+						</view>
+						<view class="danger-item delete-item row">
+							<view class="danger-info column">
+								<text class="action-title delete-title">删除项目</text>
+								<text class="action-desc delete-desc">删除后，项目及其所有任务、分组、日志将被永久删除，此操作不可恢复</text>
+							</view>
+							<button size="mini" class="action-button delete-button" :disabled="!!busy" :loading="busy === 'delete'" @click="deleteProject">删除</button>
+						</view>
+					</view>
+					<view v-else class="permission-notice row">
+						<TaskGlyph type="info-filled" :size="16" color="#d68910" />
+						<text class="permission-text">您不是项目管理员，只能查看项目信息，无法进行修改</text>
+					</view>
+				</view>
+				<view v-else class="status column">
+					<text class="stat-label">{{ loadError || '正在加载项目信息...' }}</text>
+					<button v-if="loadError && projectId" size="mini" class="manage-button" @click="loadProject">重试</button>
+				</view>
+			</view>
+		</scroll-view>
+	</view>
+</template>
+
+<script setup>
+	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
+	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
+	import { isProjectManager } from '@/utils/auth.js'
+	import { BREAKPOINTS } from '@/utils/responsive.js'
+	import { getAvatarText } from '@/utils/task.js'
+
+	const db = uniCloud.databaseForJQL()
+	const projectCo = uniCloud.importObject('project-co', { customUI: true })
+	const page = getCurrentInstance()?.proxy
+	const wide = ref(uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET)
+	const projectId = ref('')
+	const project = ref(null)
+	const form = reactive({ name: '', description: '' })
+	const busy = ref('')
+	const loadError = ref('')
+	const coverSrc = ref('')
+	const memberNames = ref({})
+	const stats = ref(null)
+	const isManager = computed(() => !!isProjectManager(project.value?.managers))
+	const memberIds = computed(() => [...new Set([...(project.value?.members || []), ...(project.value?.managers || [])])])
+	const statItems = computed(() => stats.value ? [
+		{ label: '成员数量', value: memberIds.value.length },
+		{ label: '任务总数', value: stats.value.total },
+		{ label: '已完成', value: stats.value.completed },
+		{ label: '完成率', value: stats.value.rate + '%' }
+	] : [])
+	let opener = null
+	let readVersion = 0
+	let active = true
+	let returnTimer = null
+
+	watch(() => project.value?.cover?.url, async url => {
+		if (!url?.startsWith('cloud://')) {
+			coverSrc.value = url || ''
+			return
+		}
+		coverSrc.value = ''
+		try {
+			const { fileList } = await uniCloud.getTempFileURL({ fileList: [url] })
+			if (active && project.value?.cover?.url === url) coverSrc.value = fileList[0]?.tempFileURL || ''
+		} catch (error) {
+			console.error('获取封面预览地址失败', error)
+		}
+	})
+
+	async function loadMemberNames(version) {
+		const ids = memberIds.value.slice(0, 5)
+		if (!ids.length) return
+		try {
+			const { data } = await db.collection('uni-id-users').where({ _id: db.command.in(ids) }).field('_id,nickname').get()
+			if (version === readVersion) memberNames.value = Object.fromEntries(data.map(user => [user._id, user.nickname]))
+		} catch (error) {
+			console.error('加载成员列表失败', error)
+		}
+	}
+
+	async function loadStats(version) {
+		const id = projectId.value
+		try {
+			const [all, done] = await Promise.all([
+				db.collection('opendb-task').where({ project_id: id }).count(),
+				db.collection('opendb-task').where({ project_id: id, status: 2 }).count()
+			])
+			if (version === readVersion) stats.value = {
+				total: all.total, completed: done.total, rate: all.total ? Math.round(done.total * 100 / all.total) : 0
+			}
+		} catch (error) {
+			console.error('加载项目统计失败', error)
+		}
+	}
+
+	async function loadProject() {
+		const version = ++readVersion
+		loadError.value = ''
+		try {
+			if (!projectId.value) throw new Error('缺少项目 ID')
+			const { data } = await db.collection('opendb-projects').doc(projectId.value)
+				.field('name,description,cover,archived,members,managers').get()
+			if (version !== readVersion) return
+			const next = data[0]
+			if (!next) throw new Error('项目不存在或无权查看')
+			// 从成员页刷新时，只更新还未编辑的表单字段。
+			const previous = project.value
+			const readonly = !isProjectManager(next.managers)
+			if (readonly || !previous || form.name === previous.name) form.name = next.name || ''
+			if (readonly || !previous || form.description === (previous.description || '')) form.description = next.description || ''
+			project.value = next
+			await Promise.all([loadMemberNames(version), loadStats(version)])
+		} catch (error) {
+			if (version !== readVersion) return
+			project.value = null
+			loadError.value = error.errMsg || error.message || '请求服务失败'
+		}
+	}
+
+	function notifyRefresh(change) {
+		opener?.emit('refreshData')
+		uni.$emit('refresh-projects', { id: projectId.value, change })
+	}
+
+	function openMembers() {
+		if (!isManager.value || busy.value) return
+		uni.navigateTo({
+			url: './member?id=' + encodeURIComponent(projectId.value),
+			events: {
+				refreshData: () => {
+					loadProject()
+					notifyRefresh('members')
+				}
+			}
+		})
+	}
+
+	function goToList() {
+		uni.reLaunch({ url: '/pages/opendb-projects/list' })
+	}
+
+	function goBack() {
+		if (getCurrentPages().length > 1) uni.navigateBack({ fail: goToList })
+		else goToList()
+	}
+
+	async function updateProject(fields) {
+		const result = await projectCo.updateProject(projectId.value, fields)
+		if (result.errCode) throw new Error(result.errMsg || '更新失败')
+	}
+
+	async function commitChange({ change, confirmation, write, message, navigate }) {
+		if (!isManager.value || busy.value) return
+		busy.value = change
+		try {
+			if (confirmation && !(await uni.showModal(confirmation)).confirm) return
+			if (!active || (await write()) === false) return
+			notifyRefresh(change)
+			if (!active) return
+			uni.showToast({ title: message, icon: 'success' })
+			if (navigate) returnTimer = setTimeout(navigate, change === 'delete' ? 1000 : 500)
+		} catch (error) {
+			const reason = error.errMsg || error.message || '请求服务失败'
+			if (active && error.errCode !== 1101001 && !/chooseImage:fail cancel/i.test(reason)) {
+				uni.showModal({ content: reason, showCancel: false })
+			}
+		} finally {
+			if (returnTimer === null) busy.value = ''
+		}
+	}
+
+	function saveProject(changeArchive = false) {
+		if (!isManager.value || busy.value) return
+		const name = form.name.trim()
+		if (name.length < 2 || name.length > 50 || form.description.length > 500) {
+			uni.showToast({ title: form.description.length > 500 ? '项目描述不能超过500字符' : '项目名称须为2至50个字符', icon: 'none' })
+			return
+		}
+		const fields = { name, description: form.description }
+		if (!changeArchive) {
+			return commitChange({ change: 'update', message: '修改成功', write: () => updateProject(fields), navigate: goBack })
+		}
+		const archived = !project.value.archived
+		return commitChange({
+			change: 'archive', message: archived ? '项目已归档' : '已取消归档', navigate: goBack,
+			confirmation: {
+				title: archived ? '确认归档' : '取消归档',
+				content: archived ? '归档后项目将从活跃列表中移除，确认归档吗？' : '确认要取消归档吗？'
+			},
+			write: () => updateProject({ ...fields, archived, archived_date: archived ? Date.now() : null })
+		})
+	}
+
+	function uploadCover() {
+		return commitChange({
+			change: 'cover', message: '上传成功',
+			async write() {
+				const selection = await uni.chooseImage({
+					count: 1, sizeType: ['compressed'], sourceType: ['album', 'camera'],
+					// #ifdef WEB
+					extension: ['.jpg', '.jpeg', '.png']
+					// #endif
+				})
+				if (!active) return false
+				const file = selection.tempFiles?.[0]
+				const path = selection.tempFilePaths?.[0] || file?.path
+				if (!path || typeof file?.size !== 'number') throw new Error('无法读取图片信息')
+				if (file.size > 2 * 1024 * 1024) {
+					uni.showToast({ title: '图片大小不能超过2MB', icon: 'none' })
+					return false
+				}
+				const ext = file.type === 'image/png' || /\.png$/i.test(file.name || path) ? 'png' : 'jpg'
+				const { fileID } = await uniCloud.uploadFile({ filePath: path, cloudPath: `project-covers/${projectId.value}_${Date.now()}.${ext}` })
+				const cover = { url: fileID, name: fileID.split('/').pop(), size: file.size }
+				await updateProject({ cover })
+				if (active && project.value) project.value.cover = cover
+			}
+		})
+	}
+
+	function removeCover() {
+		return commitChange({
+			change: 'cover', message: '已删除封面', confirmation: { title: '确认删除', content: '确定要删除项目封面吗？' },
+			async write() {
+				const fileID = project.value.cover.url
+				await updateProject({ cover: null })
+				if (active && project.value) project.value.cover = null
+				// 先解除项目引用，再尝试清理文件，云存储清理失败不影响已保存的修改。
+				try {
+					await uniCloud.deleteFile({ fileList: [fileID] })
+				} catch (error) {
+					console.warn('清理封面文件失败', error)
+				}
+			}
+		})
+	}
+
+	function deleteProject() {
+		return commitChange({
+			change: 'delete', message: '项目已删除', navigate: goToList,
+			confirmation: {
+				title: '确认删除', confirmText: '删除', confirmColor: '#e74c3c',
+				content: `确定要删除项目「${form.name}」吗？此操作不可恢复，项目下的所有任务、分组、日志都将被永久删除！`
+			},
+			async write() {
+				const result = await projectCo.deleteProject(projectId.value)
+				if (result.errCode) throw new Error(result.errMsg || '删除失败')
+			}
+		})
+	}
+
+	onLoad(options => {
+		opener = page?.getOpenerEventChannel?.()
+		projectId.value = options.id || ''
+		loadProject()
+	})
+	onResize(() => { wide.value = uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET })
+	onUnload(() => {
+		active = false
+		readVersion++
+		clearTimeout(returnTimer)
+	})
+</script>
+
+<style scoped>
+	.column { display: flex; flex-direction: column; }
+	.row { display: flex; flex-direction: row; align-items: center; }
+	.page { flex: 1; min-height: 0; background-color: #f7f8fa; }
+	.page-scroll { flex: 1; }
+	.content { width: 100%; align-self: center; }
+	.pc-header { padding: 16px 20px; }
+	.back-button { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0 12px 0 0; padding: 0; border-radius: 8px; background-color: #e6fcf5; }
+	.pc-title { font-size: 18px; font-weight: 600; color: #2c3e50; }
+	.card { width: 100%; background-color: #ffffff; overflow: hidden; }
+	.page-header { padding: 32px 24px 24px; background-color: #42b983; background-image: linear-gradient(135deg, #42b983, #359568); }
+	.header-title { font-size: 24px; font-weight: 600; color: #ffffff; }
+	.header-subtitle { margin-top: 8px; font-size: 14px; color: #e6fcf5; }
+	.section { padding: 24px; border-bottom: 1px solid #e9ecef; }
+	.section-heading { margin-bottom: 20px; }
+	.section-title { flex: 1; margin-left: 8px; font-size: 16px; font-weight: 600; color: #2c3e50; }
+	.field { display: flex; flex-direction: column; margin-bottom: 20px; }
+	.field-wide { flex-direction: row; align-items: flex-start; }
+	.label, .field-caption { flex-shrink: 0; min-width: 100px; margin: 8px 0; }
+	.label, .label-text { font-size: 14px; font-weight: 500; color: #2c3e50; }
+	.required { color: #e74c3c; }
+	.field-body { flex-grow: 1; min-width: 0; }
+	.input-box { padding: 0 10px; border: 1px solid #dce3df; border-radius: 6px; }
+	.name-input { flex: 1; min-width: 0; height: 38px; font-size: 15px; color: #2c3e50; }
+	.clear-name { padding: 6px; font-size: 13px; color: #359568; }
+	.description { width: 100%; height: 120px; padding: 12px; border: 1px solid #dce3df; border-radius: 6px; font-size: 14px; color: #2c3e50; }
+	.readonly-field { background-color: #f7f8fa; }
+	.save-button { width: 100%; margin: 16px 0 0; border-radius: 8px; background-color: #42b983; color: #ffffff; font-size: 16px; }
+	.cover-box { width: 100%; max-width: 400px; height: 200px; margin: 0; border-radius: 8px; background-color: #f7f8fa; }
+	.cover-preview { position: relative; align-items: center; justify-content: center; overflow: hidden; }
+	.cover-image { width: 100%; height: 100%; }
+	.cover-actions { position: absolute; left: 0; right: 0; bottom: 0; justify-content: flex-end; padding: 12px; background-image: linear-gradient(to top, rgba(0,0,0,0.6), transparent); }
+	.remove-cover { justify-content: center; margin: 0; padding: 6px 12px; border-radius: 6px; background-color: rgba(0,0,0,0.45); }
+	.remove-label { margin-left: 4px; font-size: 13px; line-height: 20px; color: #ffffff; }
+	.upload-zone { align-items: center; justify-content: center; padding: 16px; border: 2px dashed #dee4e1; }
+	.cover-empty { align-items: center; justify-content: center; border: 1px solid #e9ecef; }
+	.upload-label { margin-top: 8px; font-size: 15px; line-height: 22px; color: #6c757d; }
+	.cover-pick { background-color: transparent; border-width: 0; }
+	.upload-hint { margin-top: 8px; font-size: 12px; line-height: 18px; text-align: center; color: #76818a; }
+	.stats-row { flex-wrap: wrap; margin: -6px; }
+	.stat-cell { width: 50%; padding: 6px; }
+	.stat-cell-wide { width: 25%; }
+	.stat-card { align-items: center; padding: 20px 6px; border-radius: 12px; background-color: #e6fcf5; background-image: linear-gradient(135deg, #f0fdf7, #e6fcf5); }
+	.stat-value { margin-bottom: 8px; font-size: 28px; font-weight: 700; color: #42b983; }
+	.stat-label, .member-count { font-size: 14px; color: #6c757d; }
+	.manage-button { margin: 0; padding: 0 14px; border: 1px solid #42b983; border-radius: 6px; background-color: #ffffff; color: #359568; font-size: 13px; }
+	.member-summary { flex-wrap: wrap; padding: 16px; border-radius: 8px; background-color: #f7f8fa; }
+	.avatars { margin-right: 24px; }
+	.avatar { align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: -8px; border: 2px solid #ffffff; border-radius: 20px; background-color: #42b983; background-image: linear-gradient(135deg, #42b983, #359568); }
+	.avatar-more { background-color: #6c757d; background-image: linear-gradient(135deg, #6c757d, #495057); }
+	.avatar-text { font-size: 14px; font-weight: 600; color: #ffffff; }
+	.empty-members { align-items: center; padding: 24px; border-radius: 8px; background-color: #f7f8fa; }
+	.empty-text { margin-top: 6px; font-size: 14px; color: #76818a; }
+	.danger-title { color: #e74c3c; }
+	.danger-item { justify-content: space-between; padding: 16px; border-radius: 8px; background-color: #f7f8fa; }
+	.danger-info { flex: 1; min-width: 0; margin-right: 16px; }
+	.action-title { margin-bottom: 4px; font-size: 15px; font-weight: 600; color: #2c3e50; }
+	.action-desc { font-size: 13px; line-height: 20px; color: #6c757d; }
+	.action-button { flex-shrink: 0; margin: 0; padding: 2px 16px; border-radius: 6px; font-size: 14px; }
+	.archive-button { border: 1px solid #f59e0b; background-color: #fef3c7; color: #a95d08; }
+	.restore-button { background-color: #42b983; color: #ffffff; }
+	.delete-item { margin-top: 12px; border: 1px solid #fecaca; background-color: #fef2f2; }
+	.delete-title { color: #dc2626; }
+	.delete-desc { color: #991b1b; }
+	.delete-button { border: 1px solid #ef4444; background-color: #fee2e2; color: #dc2626; }
+	.permission-notice { margin: 20px 24px; padding: 16px; border: 1px solid #f39c12; border-radius: 8px; background-color: #fff9e6; }
+	.permission-text { flex: 1; margin-left: 10px; font-size: 14px; color: #a76508; }
+	.status { align-items: center; padding: 32px; }
+	/* #ifdef WEB */
+	.content { margin: 0 auto; }
+	.field-body, .description, .stat-cell, .cover-box { box-sizing: border-box; }
+	@media (min-width: 800px) {
+		.content { max-width: 920px; padding: 0 20px 32px; box-sizing: border-box; }
+		.pc-header { padding: 16px 0; }
+		.card { margin-top: 20px; border-radius: 12px; box-shadow: 0 4px 14px rgba(66,185,131,0.10); }
+		.page-header { padding: 40px 40px 28px; }
+		.header-title { font-size: 28px; }
+		.header-subtitle, .label, .label-text { font-size: 15px; }
+		.section { padding: 28px 40px; }
+		.section-heading, .field { margin-bottom: 24px; }
+		.section-title { font-size: 17px; }
+		.description { height: 140px; }
+		.cover-box { height: 240px; }
+		.stat-card { padding: 24px 8px; }
+		.stat-value { font-size: 32px; }
+		.avatar { width: 40px; height: 40px; }
+		.danger-item { padding: 20px 24px; }
+		.action-title { font-size: 16px; }
+		.action-desc { font-size: 14px; }
+		.permission-notice { margin: 20px 40px; }
+	}
+	@media (min-width: 1200px) {
+		.content { max-width: 1040px; }
+		.card { margin-top: 32px; border-radius: 16px; }
+		.label, .field-caption { min-width: 110px; }
+	}
+	/* #endif */
+</style>

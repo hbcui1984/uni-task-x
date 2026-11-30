@@ -1,0 +1,191 @@
+<template>
+	<view class="join-page">
+		<CustomNavBar title="加入项目" />
+		<scroll-view direction="vertical" class="page-scroll">
+			<view class="join-content">
+				<view v-if="projectInfo" class="project-card" :class="{ 'card-wide': wide }">
+					<view class="project-info">
+						<text class="project-icon">📁</text>
+						<text class="project-name">{{ projectInfo.name }}</text>
+						<text v-if="projectInfo.description" class="project-desc">{{ projectInfo.description }}</text>
+					</view>
+					<view class="join-status" :class="{ 'side-column': wide }">
+						<view v-if="memberRole" class="status-message">
+							<text class="status-icon">✓</text>
+							<text class="status-text">{{ memberRole === '管理员' ? '您是该项目管理员' : '您已是该项目成员' }}</text>
+						</view>
+						<button v-else class="action-button" :class="{ 'button-disabled': joining }" :disabled="joining" @click="joinProject">
+							{{ joining ? '加入中...' : '加入项目' }}
+						</button>
+					</view>
+				</view>
+				<view v-else class="input-card" :class="{ 'card-wide': wide }">
+					<view class="code-form">
+						<text class="input-title">请输入邀请码</text>
+						<input class="code-input" :class="{ 'code-focused': focused }" :value="inviteCode"
+							:placeholder="focused || inviteCode ? '' : '输入6位邀请码'" placeholder-class="code-placeholder"
+							:focus="true" :disabled="checking" @input="handleInput"
+							@focus="focused = true" @blur="focused = false" @confirm="checkInviteCode" />
+						<button class="action-button check-button" :class="{ 'button-disabled': !canCheck }" :disabled="!canCheck" @click="checkInviteCode">
+							{{ checking ? '验证中...' : '验证邀请码' }}
+						</button>
+					</view>
+					<view class="tips" :class="{ 'side-column': wide }">
+						<text class="tips-title">💡 提示</text>
+						<text class="tips-text">• 请向项目管理员获取邀请码</text>
+						<text class="tips-text">• 管理员在成员页生成的邀请码有效期为48小时</text>
+						<text class="tips-text">• 输入邀请码即可加入项目</text>
+					</view>
+				</view>
+			</view>
+		</scroll-view>
+	</view>
+</template>
+
+<script setup>
+	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
+
+	const db = uniCloud.databaseForJQL()
+	const inviteCode = ref('')
+	const projectInfo = ref(null)
+	const focused = ref(false)
+	const checking = ref(false)
+	const joining = ref(false)
+	const wide = ref(uni.getWindowInfo().windowWidth >= 640)
+	const canCheck = computed(() => !checking.value && !joining.value && inviteCode.value.length === 6)
+	const memberRole = computed(() => {
+		const project = projectInfo.value
+		if (!project) return ''
+		const uid = uniCloud.getCurrentUserInfo().uid
+		if (project.managers?.includes(uid)) return '管理员'
+		return project.members?.includes(uid) ? '成员' : ''
+	})
+	let active = true
+	let redirectTimer
+
+	function normalizeCode(value) {
+		return typeof value === 'string' ? value.replace(/\s+/g, '').toUpperCase() : ''
+	}
+
+	function handleInput(event) {
+		if (!checking.value) inviteCode.value = normalizeCode(event.detail.value).slice(0, 6)
+		return inviteCode.value
+	}
+
+	function validInviteWhere() {
+		return {
+			invite_code: inviteCode.value,
+			invite_code_expires: db.command.gt(db.getCloudEnv('$cloudEnv_now'))
+		}
+	}
+
+	async function checkInviteCode() {
+		if (checking.value || projectInfo.value) return
+		if (inviteCode.value.length !== 6) {
+			uni.showToast({ title: '请输入6位邀请码', icon: 'none' })
+			return
+		}
+		if (!uniCloud.getCurrentUserInfo().uid) {
+			uni.showToast({ title: '请先登录', icon: 'none' })
+			return
+		}
+		checking.value = true
+		try {
+			const { data } = await db.collection('opendb-projects').where(validInviteWhere())
+				.field('_id,name,description,members,managers').limit(1).get()
+			if (!active) return
+			projectInfo.value = data[0] || null
+			if (!projectInfo.value) uni.showToast({ title: '邀请码无效或已过期', icon: 'none' })
+			else if (memberRole.value) uni.showToast({ title: memberRole.value === '管理员' ? '您是该项目管理员' : '您已是该项目成员', icon: 'none' })
+		} catch (error) {
+			if (active) uni.showToast({ title: error.errMsg || error.message || '验证失败，请重试', icon: 'none' })
+		} finally {
+			checking.value = false
+		}
+	}
+
+	async function joinProject() {
+		const project = projectInfo.value
+		if (!project || checking.value || joining.value || memberRole.value) return
+		const uid = uniCloud.getCurrentUserInfo().uid
+		if (!uid) {
+			uni.showToast({ title: '请先登录', icon: 'none' })
+			return
+		}
+		joining.value = true
+		try {
+			const previousMembers = project.members ?? []
+			const cloudUid = db.getCloudEnv('$cloudEnv_uid')
+			// JQL 拒绝用 == 比较整个数组。长度和各位置都匹配时才写入该快照。
+			const snapshot = { members: project.members == null ? null : db.command.size(previousMembers.length) }
+			previousMembers.forEach((id, index) => { snapshot[`members.${index}`] = id })
+			const eligible = {
+				...validInviteWhere(),
+				_id: project._id,
+				managers: db.command.neq(cloudUid),
+				members: db.command.neq(cloudUid)
+			}
+			const { updated } = await db.collection('opendb-projects').where(db.command.and([eligible, snapshot]))
+				.update({ members: [...previousMembers, cloudUid] })
+			if (updated !== 1) {
+				if (!active) return
+				projectInfo.value = null
+				await checkInviteCode()
+				if (active && projectInfo.value && !memberRole.value) uni.showToast({ title: '成员列表已更新，请重新确认加入', icon: 'none' })
+				return
+			}
+			uni.$emit('refresh-projects', { id: project._id, change: 'join' })
+			if (!active) return
+			projectInfo.value = { ...project, members: [...previousMembers, uid] }
+			uni.showToast({ title: '加入项目成功', icon: 'success' })
+			redirectTimer = setTimeout(() => uni.redirectTo({
+				url: `/pages/opendb-task/list?id=${encodeURIComponent(project._id)}&name=${encodeURIComponent(project.name)}`
+			}), 1500)
+		} catch (error) {
+			if (active) uni.showToast({ title: error.errMsg || error.message || '加入失败，请重试', icon: 'none' })
+		} finally {
+			joining.value = false
+		}
+	}
+
+	onLoad(options => {
+		if (options?.code) {
+			inviteCode.value = normalizeCode(options.code)
+			checkInviteCode()
+		}
+	})
+	onResize(() => { wide.value = uni.getWindowInfo().windowWidth >= 640 })
+	onUnload(() => {
+		active = false
+		clearTimeout(redirectTimer)
+	})
+</script>
+
+<style scoped>
+	.join-page { display: flex; flex-direction: column; flex: 1; background-color: #f7f8fa; }
+	.page-scroll { flex: 1; }
+	.join-content { display: flex; flex-direction: column; align-self: center; width: 100%; max-width: 680px; margin: 0 auto; padding: 24px 16px; box-sizing: border-box; }
+	.project-card, .input-card { display: flex; flex-direction: column; align-items: stretch; padding: 24px; border-radius: 12px; background-color: #ffffff; box-shadow: 0 4px 8px rgba(0,0,0,0.10); }
+	.project-card { padding: 48px 24px; }
+	.card-wide { flex-direction: row; align-items: center; }
+	.project-info, .code-form { display: flex; flex-direction: column; flex-grow: 1; flex-basis: auto; min-width: 0; }
+	.project-info { align-items: center; }
+	.project-icon { margin-bottom: 20px; font-size: 64px; }
+	.project-name { font-size: 24px; font-weight: 700; text-align: center; color: #2c3e50; }
+	.project-desc { margin-top: 8px; font-size: 14px; line-height: 22px; text-align: center; color: #6c757d; }
+	.join-status { display: flex; flex-direction: column; margin-top: 20px; }
+	.status-message { display: flex; flex-direction: row; align-items: center; justify-content: center; padding: 12px; border-radius: 6px; background-color: #e6fcf5; }
+	.status-icon { margin-right: 8px; font-size: 18px; color: #359568; }
+	.status-text { flex-shrink: 1; font-size: 14px; font-weight: 500; color: #359568; }
+	.input-title { margin-bottom: 20px; font-size: 18px; font-weight: 600; color: #2c3e50; text-align: center; }
+	.code-input { height: 56px; padding: 0 12px; border: 2px solid #e9ecef; border-radius: 6px; background-color: #e6fcf5; font-size: 20px; font-weight: 700; text-align: center; color: #42b983; }
+	.code-focused { border-color: #42b983; }
+	.code-placeholder { font-size: 16px; font-weight: 500; color: #6c757d; }
+	.action-button { align-self: stretch; margin: 0; padding: 10px 16px; border-radius: 6px; background-color: #42b983; font-size: 16px; line-height: 24px; font-weight: 600; color: #ffffff; }
+	.check-button { margin-top: 20px; }
+	.button-disabled { opacity: 0.6; }
+	.tips { display: flex; flex-direction: column; margin-top: 24px; padding: 16px; border-radius: 6px; background-color: #f7f8fa; }
+	.tips-title { margin-bottom: 8px; font-size: 14px; font-weight: 600; color: #2c3e50; }
+	.tips-text { font-size: 13px; line-height: 26px; color: #6c757d; }
+	.side-column { width: 42%; flex-shrink: 0; margin-top: 0; margin-left: 24px; box-sizing: border-box; }
+</style>
