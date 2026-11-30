@@ -15,8 +15,6 @@
 -->
 <template>
 	<view class="page-container">
-		<!-- 下拉列表遮罩 -->
-		<view v-if="showMainAssigneeDropdown || openSubTaskAssigneeId || showPriorityDropdown || showGroupDropdown" class="dropdown-backdrop" @click="closeAllDropdowns"></view>
 		<!-- 自定义导航栏（H5 / App 移动端，微信小程序使用系统原生导航栏） -->
 		<!-- #ifndef MP-WEIXIN -->
 		<CustomNavBar v-if="!isWideScreen" title="任务详情" subtitle="">
@@ -93,69 +91,21 @@
 						<!-- 任务元信息 -->
 						<view class="task-meta-grid" :class="{ 'task-meta-grid-wide': !isMobileLayout }">
 							<!-- 负责人 -->
-							<view class="meta-item" :class="metaItemClass">
+							<view class="meta-item meta-picker-trigger" :class="metaItemClass" @click="openMetaPicker('assignee')">
 								<view class="meta-label">
 									<uni-icons type="contact" size="16" color="#6c757d"></uni-icons>
 									<text class="meta-label-text" :class="{ 'meta-label-mobile': isMobileLayout }">负责人</text>
 								</view>
-								<view class="meta-value">
-									<view class="assignee-selector-wrapper">
-										<view class="assignee-selector" @click.stop="toggleMainAssigneeDropdown">
-											<view v-if="assignee && getAssigneeInfo(assignee)" class="assignee-avatar">
-												<image v-if="getAssigneeInfo(assignee).avatar" class="avatar-image" :src="getAssigneeInfo(assignee).avatar" mode="aspectFill"></image>
-												<text v-else class="avatar-text">{{getAssigneeInfo(assignee).text.slice(0,1)}}</text>
-											</view>
-											<view v-else class="assignee-placeholder">
-												<uni-icons type="plusempty" size="16" color="#9ca3af"></uni-icons>
-											</view>
-											<text class="assignee-name">{{assignee ? getAssigneeInfo(assignee)?.text : '未分配'}}</text>
-											<uni-icons type="bottom" size="12" color="#9ca3af"></uni-icons>
-										</view>
-										<!-- 负责人下拉选择 -->
-										<view v-if="showMainAssigneeDropdown" class="assignee-dropdown" :class="dropdownClass" @click.stop>
-											<view class="assignee-dropdown-search">
-												<uni-icons type="search" size="16" color="#999"></uni-icons>
-												<input
-													type="text"
-													v-model="mainAssigneeSearchKeyword"
-													placeholder="搜索成员"
-													class="assignee-search-input"
-													:class="{ 'input-mobile': isMobileLayout }"
-												/>
-											</view>
-											<scroll-view direction="vertical" class="assignee-dropdown-list">
-												<!-- 无负责人选项 -->
-												<view
-													class="assignee-option"
-													:class="{ 'assignee-option--selected': !assignee }"
-													@click.stop="selectMainAssignee(null)"
-												>
-													<view class="assignee-option-avatar assignee-option-avatar--empty">
-														<uni-icons type="person" size="20" color="#9ca3af"></uni-icons>
-													</view>
-													<text class="assignee-option-name">未分配</text>
-													<uni-icons v-if="!assignee" class="option-check" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
-												</view>
-												<!-- 成员列表 -->
-												<view
-													v-for="member in filteredMainAssigneeMembers"
-													:key="member.value"
-													class="assignee-option"
-													:class="{ 'assignee-option--selected': assignee === member.value }"
-													@click.stop="selectMainAssignee(member.value)"
-												>
-													<view v-if="member.avatar" class="assignee-option-avatar">
-														<image class="avatar-image" :src="member.avatar" mode="aspectFill"></image>
-													</view>
-													<view v-else class="assignee-option-avatar assignee-option-avatar--text" :style="{ backgroundColor: getAvatarColor(member.text) }">
-														<text class="avatar-letter">{{member.text.slice(0,1)}}</text>
-													</view>
-													<text class="assignee-option-name">{{member.text}}</text>
-													<uni-icons v-if="assignee === member.value" class="option-check" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
-												</view>
-											</scroll-view>
-										</view>
+								<view class="meta-value assignee-selector">
+									<view v-if="getAssigneeInfo(assignee)" class="assignee-avatar">
+										<image v-if="getAssigneeInfo(assignee).avatar" class="avatar-image" :src="getAssigneeInfo(assignee).avatar" mode="aspectFill" />
+										<text v-else class="avatar-text">{{ getAssigneeInfo(assignee).text.slice(0, 1) }}</text>
 									</view>
+									<view v-else class="assignee-placeholder">
+										<uni-icons type="plusempty" size="16" color="#9ca3af" />
+									</view>
+									<text class="assignee-name">{{ assignee ? getAssigneeInfo(assignee)?.text : '未分配' }}</text>
+									<uni-icons type="bottom" size="12" color="#9ca3af" />
 								</view>
 							</view>
 
@@ -189,74 +139,26 @@
 							</view>
 
 							<!-- 优先级 -->
-							<view class="meta-item" :class="metaItemClass">
+							<view class="meta-item meta-picker-trigger" :class="metaItemClass" @click="openMetaPicker('priority')">
 								<view class="meta-label">
 									<uni-icons type="flag" size="16" color="#6c757d"></uni-icons>
 									<text class="meta-label-text" :class="{ 'meta-label-mobile': isMobileLayout }">优先级</text>
 								</view>
-								<view class="meta-value">
-									<view class="priority-selector-wrapper">
-										<view class="priority-selector" @click.stop="togglePriorityDropdown">
-											<text class="priority-badge" :class="'priority-' + priority">
-												{{priorityArray[priority]}}
-											</text>
-											<uni-icons class="icon-spaced" type="bottom" size="12" color="#9ca3af"></uni-icons>
-										</view>
-										<!-- 优先级下拉选择 -->
-										<view v-if="showPriorityDropdown" class="priority-dropdown" :class="dropdownClass" @click.stop>
-											<view
-												v-for="(item, index) in priorityArray"
-												:key="index"
-												class="priority-option"
-												:class="{ 'priority-option--selected': priority === index }"
-												@click.stop="selectPriority(index)"
-											>
-												<text class="priority-badge" :class="'priority-' + index">
-													{{ item }}
-												</text>
-												<uni-icons v-if="priority === index" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
-											</view>
-										</view>
-									</view>
+								<view class="meta-value priority-selector">
+									<text class="priority-badge" :class="'priority-' + priority">{{ priorityArray[priority] }}</text>
+									<uni-icons class="icon-spaced" type="bottom" size="12" color="#9ca3af" />
 								</view>
 							</view>
 
 							<!-- 分组 -->
-							<view class="meta-item" :class="isMobileLayout ? 'meta-item-mobile-last' : 'meta-item-wide'">
+							<view class="meta-item meta-picker-trigger" :class="isMobileLayout ? 'meta-item-mobile-last' : 'meta-item-wide'" @click="openMetaPicker('group')">
 								<view class="meta-label">
 									<uni-icons type="folder" size="16" color="#6c757d"></uni-icons>
 									<text class="meta-label-text" :class="{ 'meta-label-mobile': isMobileLayout }">分组</text>
 								</view>
-								<view class="meta-value">
-									<view class="group-selector-wrapper">
-										<view class="group-selector" @click.stop="toggleGroupDropdown">
-											<text class="group-name">{{ currentGroupName }}</text>
-											<uni-icons type="bottom" size="12" color="#9ca3af"></uni-icons>
-										</view>
-										<!-- 分组下拉选择 -->
-										<scroll-view v-if="showGroupDropdown" direction="vertical" class="group-dropdown" :class="dropdownClass" @click.stop>
-											<!-- 未分组选项 -->
-											<view
-												class="group-option"
-												:class="{ 'group-option--selected': !groupId }"
-												@click.stop="selectGroupInline(null)"
-											>
-												<text class="group-option-name">未分组</text>
-												<uni-icons v-if="!groupId" class="option-check" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
-											</view>
-											<!-- 分组列表 -->
-											<view
-												v-for="group in groups"
-												:key="group._id"
-												class="group-option"
-												:class="{ 'group-option--selected': groupId === group._id }"
-												@click.stop="selectGroupInline(group._id)"
-											>
-												<text class="group-option-name">{{ group.name }}</text>
-												<uni-icons v-if="groupId === group._id" class="option-check" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
-											</view>
-										</scroll-view>
-									</view>
+								<view class="meta-value group-selector">
+									<text class="group-name">{{ currentGroupName }}</text>
+									<uni-icons type="bottom" size="12" color="#9ca3af" />
 								</view>
 							</view>
 						</view>
@@ -405,45 +307,9 @@
 									</view>
 
 									<!-- 负责人 -->
-									<view class="subtask-assignee-wrapper">
-										<view class="subtask-assignee" @click.stop="toggleSubTaskAssigneeDropdown(item._id)">
-											<text v-if="item.assignee?.length > 0" class="subtask-assignee-text">{{item.assignee[0].nickname}}</text>
-											<uni-icons v-else type="contact" size="16" color="#6c757d"></uni-icons>
-										</view>
-										<!-- 子任务负责人下拉选择 -->
-										<view v-if="openSubTaskAssigneeId === item._id" class="subtask-assignee-dropdown" @click.stop>
-											<scroll-view direction="vertical" class="subtask-assignee-dropdown-list">
-												<!-- 无负责人选项 -->
-												<view
-													class="assignee-option subtask-option"
-													:class="{ 'assignee-option--selected': !item.assignee?.length }"
-													@click.stop="selectSubTaskAssignee(item._id, null)"
-												>
-													<view class="assignee-option-avatar subtask-option-avatar assignee-option-avatar--empty">
-														<uni-icons type="person" size="16" color="#9ca3af"></uni-icons>
-													</view>
-													<text class="assignee-option-name subtask-option-name">未分配</text>
-													<uni-icons v-if="!item.assignee?.length" class="icon-spaced" type="checkmarkempty" size="14" color="#42b983"></uni-icons>
-												</view>
-												<!-- 成员列表 -->
-												<view
-													v-for="member in members"
-													:key="member.value"
-													class="assignee-option subtask-option"
-													:class="{ 'assignee-option--selected': item.assignee?.[0]?._id === member.value }"
-													@click.stop="selectSubTaskAssignee(item._id, member.value)"
-												>
-													<view v-if="member.avatar" class="assignee-option-avatar subtask-option-avatar">
-														<image class="avatar-image" :src="member.avatar" mode="aspectFill"></image>
-													</view>
-													<view v-else class="assignee-option-avatar subtask-option-avatar" :style="{ backgroundColor: getAvatarColor(member.text) }">
-														<text class="avatar-letter">{{member.text.slice(0,1)}}</text>
-													</view>
-													<text class="assignee-option-name subtask-option-name">{{member.text}}</text>
-													<uni-icons v-if="item.assignee?.[0]?._id === member.value" class="icon-spaced" type="checkmarkempty" size="14" color="#42b983"></uni-icons>
-												</view>
-											</scroll-view>
-										</view>
+									<view class="subtask-assignee" @click.stop="openMetaPicker('assignee', item)">
+										<text v-if="item.assignee?.length > 0" class="subtask-assignee-text">{{item.assignee[0].nickname}}</text>
+										<uni-icons v-else type="contact" size="16" color="#6c757d" />
 									</view>
 
 									<!-- 操作按钮 -->
@@ -642,47 +508,31 @@
 			</view>
 		</uni-popup>
 
-		<!-- 分组选择弹窗 -->
-		<uni-popup ref="groupPopup" type="center" background-color="#fff">
-			<view class="popup-container assignee-popup-container">
-				<view class="popup-header">
-					<text class="popup-title">选择分组</text>
+		<!-- 面板与遮罩同层，避免滚动区域裁切选项。 -->
+		<view v-if="metaField" v-show="metaPickerVisible" class="meta-picker-mask" @click="closeMetaPicker">
+			<view class="meta-picker-panel" @click.stop>
+				<view class="popup-header"><text class="popup-title">{{ metaTitles[metaField] }}</text></view>
+				<view v-if="metaField === 'assignee'" class="assignee-dropdown-search">
+					<uni-icons type="search" size="16" color="#999" />
+					<input v-model="memberSearch" class="assignee-search-input" :class="{ 'input-mobile': isMobileLayout }" placeholder="搜索成员" />
 				</view>
-				<view class="popup-body">
-					<scroll-view direction="vertical" class="member-grid">
-						<!-- 无分组选项 -->
-						<view
-							class="member-option"
-							:class="{'member-option--selected': !groupId}"
-							@click="selectGroup('')"
-						>
-							<view class="group-option-icon">
-								<uni-icons type="minus" size="16" color="#9ca3af"></uni-icons>
-							</view>
-							<text class="member-option-name">无分组</text>
-							<uni-icons v-if="!groupId" class="option-check" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
+				<scroll-view direction="vertical" class="meta-picker-list" :style="{ height: Math.min(metaOptions.length * 48, 240) + 'px' }">
+					<view v-for="option in metaOptions" :key="option.value" class="meta-picker-option"
+						:class="{ 'meta-picker-option-selected': option.value === selectedMetaValue }" @click.stop="selectMetaOption(option.value)">
+						<view v-if="metaField === 'assignee'" class="assignee-option-avatar" :class="{ 'assignee-option-avatar--empty': !option.value }"
+							:style="option.value ? { backgroundColor: getAvatarColor(option.text) } : {}">
+							<image v-if="option.avatar" class="avatar-image" :src="option.avatar" mode="aspectFill" />
+							<text v-else-if="option.value" class="avatar-letter">{{ option.text.slice(0, 1) }}</text>
+							<uni-icons v-else type="person" size="16" color="#9ca3af" />
 						</view>
-						<!-- 分组列表 -->
-						<view
-							v-for="group in groups"
-							:key="group._id"
-							class="member-option member-option-spaced"
-							:class="{'member-option--selected': groupId === group._id}"
-							@click="selectGroup(group._id)"
-						>
-							<view class="group-option-icon">
-								<uni-icons type="folder" size="16" color="#42b983"></uni-icons>
-							</view>
-							<text class="member-option-name">{{ group.name }}</text>
-							<uni-icons v-if="groupId === group._id" class="option-check" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
-						</view>
-					</scroll-view>
-				</view>
-				<view class="popup-footer">
-					<button class="popup-btn popup-btn--default" @click="closeGroupPopup">取消</button>
-				</view>
+						<text v-if="metaField === 'priority'" class="priority-badge" :class="'priority-' + option.value">{{ option.text }}</text>
+						<text v-else class="meta-picker-option-name" :max-lines="1">{{ option.text }}</text>
+						<uni-icons v-if="option.value === selectedMetaValue" class="meta-picker-check" type="checkmarkempty" size="16" color="#42b983" />
+					</view>
+				</scroll-view>
+				<view class="popup-footer"><button class="popup-btn popup-btn--default" @click="closeMetaPicker">取消</button></view>
 			</view>
-		</uni-popup>
+		</view>
 
 		<!-- #ifdef MP-WEIXIN -->
 		<!-- 微信小程序底部固定栏：评论输入 + 任务操作 -->
@@ -756,11 +606,9 @@ const udb = ref(null)
 const taskEditPopup = ref(null)
 const assigneePopup = ref(null)
 const commentPopup = ref(null)
-const groupPopup = ref(null)
 const windowWidth = ref(uni.getWindowInfo().windowWidth)
 const isWideScreen = computed(() => windowWidth.value >= BREAKPOINTS.TABLET)
 const isMobileLayout = computed(() => windowWidth.value <= 767)
-const dropdownClass = computed(() => isMobileLayout.value ? 'dropdown-mobile' : 'dropdown-wide')
 const isCompactLayout = computed(() => windowWidth.value <= 600)
 const largeAttachments = computed(() => windowWidth.value >= 600)
 const metaItemClass = computed(() => ({
@@ -819,18 +667,13 @@ const showMentionList = ref(false)
 const mentionKeyword = ref('')
 const mentionPosition = ref(0)
 const mentionedUsers = ref([])
-// 主任务负责人下拉选择
-const showMainAssigneeDropdown = ref(false)
-const mainAssigneeSearchKeyword = ref('')
-// 子任务负责人下拉选择
-const openSubTaskAssigneeId = ref('')
-// 父任务信息
 const parentTask = ref(null)
-// 优先级下拉选择
-const showPriorityDropdown = ref(false)
 const priority = ref(0)
-// 分组下拉选择
-const showGroupDropdown = ref(false)
+const metaTitles = { assignee: '选择负责人', priority: '选择优先级', group: '选择分组' }
+const metaField = ref('')
+const metaPickerVisible = ref(false)
+const pickerSubtask = ref(null)
+const memberSearch = ref('')
 
 const queryWhere = computed(() => '_id==' + JSON.stringify(taskId.value))
 
@@ -838,14 +681,21 @@ const completedSubTasksCount = computed(() => {
 	return subTasks.value.filter(task => task.status > 0).length
 })
 
-const filteredMainAssigneeMembers = computed(() => {
-	if (!mainAssigneeSearchKeyword.value) {
-		return members.value
+const metaOptions = computed(() => {
+	if (metaField.value === 'priority') return priorityOptions
+	if (metaField.value === 'group') {
+		return [{ value: '', text: '未分组' }, ...groups.value.map(group => ({ value: group._id, text: group.name }))]
 	}
-	const keyword = mainAssigneeSearchKeyword.value.toLowerCase()
-	return members.value.filter(member =>
-		member.text.toLowerCase().includes(keyword)
-	)
+	if (metaField.value !== 'assignee') return []
+	const keyword = memberSearch.value.trim().toLowerCase()
+	return [{ value: '', text: '未分配' }, ...members.value.filter(member => member.text.toLowerCase().includes(keyword))]
+})
+
+const selectedMetaValue = computed(() => {
+	if (metaField.value === 'priority') return priority.value
+	if (metaField.value === 'group') return groupId.value || ''
+	if (pickerSubtask.value) return pickerSubtask.value.assignee?.[0]?._id || ''
+	return assignee.value || ''
 })
 
 const currentGroupName = computed(() => {
@@ -1125,28 +975,44 @@ function getAssigneeInfo(assigneeId) {
 	return members.value.find(m => m.value === assigneeId)
 }
 
-// 切换主任务负责人下拉列表
-function toggleMainAssigneeDropdown() {
-	showMainAssigneeDropdown.value = !showMainAssigneeDropdown.value
-	if (showMainAssigneeDropdown.value) {
-		mainAssigneeSearchKeyword.value = ''
+function openMetaPicker(field, subtask = null) {
+	if (subtask?._id?.startsWith('temp_')) {
+		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
+		return
+	}
+	pickerSubtask.value = subtask
+	memberSearch.value = ''
+	metaField.value = field
+	metaPickerVisible.value = true
+}
+
+function closeMetaPicker() {
+	// iOS 蒸汽模式中，隐藏面板与销毁选项列表分开，避免触摸回调中卸载正在更新的节点。
+	metaPickerVisible.value = false
+	// #ifdef APP
+	if (metaField.value === 'assignee') uni.hideKeyboard()
+	// #endif
+}
+
+function selectMetaOption(value) {
+	const field = metaField.value
+	const subtask = pickerSubtask.value
+	const unchanged = selectedMetaValue.value === value
+	closeMetaPicker()
+	if (unchanged) return
+	if (field === 'priority') selectPriority(value)
+	if (field === 'group') selectGroup(value || null)
+	if (field === 'assignee') {
+		if (subtask) selectSubTaskAssignee(subtask._id, value || null)
+		else selectMainAssignee(value || null)
 	}
 }
 
-// 关闭主任务负责人下拉列表
-function closeMainAssigneeDropdown() {
-	showMainAssigneeDropdown.value = false
-	mainAssigneeSearchKeyword.value = ''
-}
-
-// 选择主任务负责人（下拉列表方式，乐观更新）
 function selectMainAssignee(memberId) {
 	// 保存旧值用于回滚
 	const oldAssignee = assignee.value
 
-	// 立即更新 UI 并关闭下拉列表
 	assignee.value = memberId
-	closeMainAssigneeDropdown()
 
 	// 异步更新后端
 	db.collection('opendb-task').doc(taskId.value).update({
@@ -1163,51 +1029,11 @@ function selectMainAssignee(memberId) {
 	})
 }
 
-// 关闭子任务负责人下拉列表
-function closeSubTaskAssigneeDropdown() {
-	openSubTaskAssigneeId.value = ''
-}
-
-function closePriorityDropdown() {
-	showPriorityDropdown.value = false
-}
-
-function closeGroupDropdown() {
-	showGroupDropdown.value = false
-}
-
-// 关闭所有下拉列表
-function closeAllDropdowns() {
-	closeMainAssigneeDropdown()
-	closeSubTaskAssigneeDropdown()
-	closePriorityDropdown()
-	closeGroupDropdown()
-}
-
-// 优先级下拉选择相关方法
-function togglePriorityDropdown() {
-	showPriorityDropdown.value = !showPriorityDropdown.value
-	if (showPriorityDropdown.value) {
-		// 关闭其他下拉列表
-		closeMainAssigneeDropdown()
-		closeSubTaskAssigneeDropdown()
-		closeGroupDropdown()
-	}
-}
-
 function selectPriority(priorityValue) {
-	// 如果相同则不更新
-	if (priority.value === priorityValue) {
-		closePriorityDropdown()
-		return
-	}
-
 	// 保存旧值用于回滚
 	const oldPriority = priority.value
 
-	// 立即更新 UI 并关闭下拉列表
 	priority.value = priorityValue
-	closePriorityDropdown()
 
 	// 异步更新后端
 	db.collection('opendb-task').doc(taskId.value).update({
@@ -1224,30 +1050,11 @@ function selectPriority(priorityValue) {
 	})
 }
 
-// 分组下拉选择相关方法
-function toggleGroupDropdown() {
-	showGroupDropdown.value = !showGroupDropdown.value
-	if (showGroupDropdown.value) {
-		// 关闭其他下拉列表
-		closeMainAssigneeDropdown()
-		closeSubTaskAssigneeDropdown()
-		closePriorityDropdown()
-	}
-}
-
-function selectGroupInline(groupIdValue) {
-	// 如果相同则不更新
-	if (groupId.value === groupIdValue) {
-		closeGroupDropdown()
-		return
-	}
-
+function selectGroup(groupIdValue) {
 	// 保存旧值用于回滚
 	const oldGroupId = groupId.value
 
-	// 立即更新 UI 并关闭下拉列表
 	groupId.value = groupIdValue
-	closeGroupDropdown()
 
 	// 异步更新后端
 	db.collection('opendb-task').doc(taskId.value).update({
@@ -1264,17 +1071,6 @@ function selectGroupInline(groupIdValue) {
 	})
 }
 
-// 切换子任务负责人下拉列表
-function toggleSubTaskAssigneeDropdown(taskId) {
-	if (openSubTaskAssigneeId.value === taskId) {
-		closeSubTaskAssigneeDropdown()
-	} else {
-		// 关闭其他下拉列表
-		closeMainAssigneeDropdown()
-		openSubTaskAssigneeId.value = taskId
-	}
-}
-
 // 选择子任务负责人（乐观更新）
 function selectSubTaskAssignee(taskId, memberId) {
 	const index = subTasks.value.findIndex(t => t._id === taskId)
@@ -1283,14 +1079,12 @@ function selectSubTaskAssignee(taskId, memberId) {
 	// 保存旧值用于回滚
 	const oldAssignee = subTasks.value[index].assignee ? [...subTasks.value[index].assignee] : []
 
-	// 立即更新 UI 并关闭下拉列表
 	if (memberId) {
 		const member = members.value.find(m => m.value === memberId)
 		subTasks.value[index].assignee = [{ _id: memberId, nickname: member?.text || '未知' }]
 	} else {
 		subTasks.value[index].assignee = []
 	}
-	closeSubTaskAssigneeDropdown()
 
 	// 异步更新后端
 	db.collection('opendb-task').doc(taskId).update({
@@ -2101,33 +1895,6 @@ function parseCommentContent(content) {
 	return parts.length > 0 ? parts : [{ type: 'text', content }]
 }
 
-// 打开分组选择弹窗
-function openGroupPopup() {
-	groupPopup.value?.open()
-}
-
-// 关闭分组选择弹窗
-function closeGroupPopup() {
-	groupPopup.value?.close()
-}
-
-// 选择分组
-async function selectGroup(selectedId) {
-	try {
-		await db.collection('opendb-task').doc(taskId.value).update({
-			group_id: selectedId
-		})
-		groupId.value = selectedId
-		groupPopup.value?.close()
-		uni.showToast({ title: '分组已更新', icon: 'success' })
-		// 数据库触发器会自动记录日志，这里只需刷新动态列表
-		loadTaskLogs()
-	} catch (e) {
-		uni.showToast({ title: '设置分组失败', icon: 'none' })
-		console.error('selectGroup error', e)
-	}
-}
-
 // 添加任务动态日志
 async function addTaskLog(actionType, actionDetail, logTaskId = null) {
 	try {
@@ -2156,6 +1923,10 @@ async function addTaskLog(actionType, actionDetail, logTaskId = null) {
 // #ifdef WEB
 function handleKeydown(event) {
 	if (event.key !== 'Escape' && event.keyCode !== 27) return
+	if (metaPickerVisible.value) {
+		closeMetaPicker()
+		return
+	}
 	if (editingSubTaskId.value) cancelInlineEdit()
 	if (addSubStatus.value) {
 		addSubStatus.value = false
@@ -2203,17 +1974,6 @@ onUnload(() => {
 
 .detail-scroll {
 	flex: 1;
-}
-
-/* ===== 下拉列表遮罩 ===== */
-.dropdown-backdrop {
-	position: fixed;
-	top: 0;
-	left: 0;
-	right: 0;
-	bottom: 0;
-	z-index: 999;
-	background-color: transparent;
 }
 
 .content-wrapper {
@@ -2487,10 +2247,6 @@ onUnload(() => {
 }
 
 /* ===== 负责人选择器 ===== */
-.assignee-selector-wrapper {
-	position: relative;
-}
-
 .assignee-selector {
 	display: flex;
 	flex-direction: row;
@@ -2501,16 +2257,35 @@ onUnload(() => {
 	transition: all 0.2s ease;
 }
 
-/* ===== 负责人下拉选择 ===== */
-.assignee-dropdown {
-	position: absolute;
-	top: 100%;
-	margin-top: 8px;
-	width: 240px;
+/* ===== 任务信息选择面板 ===== */
+.meta-picker-mask {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 1001;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	background-color: rgba(0, 0, 0, 0.4);
+}
+
+.meta-picker-panel {
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 1;
+	width: 90%;
+	max-width: 320px;
+	/* App 通过上下留白和 flex 收缩限制横屏面板的高度。 */
+	margin: 16px 0;
+	/* #ifndef APP */
+	max-height: 90%;
+	/* #endif */
 	background-color: #fff;
 	border-radius: 12px;
 	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-	z-index: 1000;
 	overflow: hidden;
 }
 
@@ -2518,12 +2293,14 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
+	flex-shrink: 0;
 	padding: 12px 16px;
 	border-bottom: 1px solid #f0f0f0;
 }
 
 .assignee-search-input {
 	flex: 1;
+	min-width: 0;
 	margin-left: 8px;
 	border: none;
 	font-size: 14px;
@@ -2531,26 +2308,28 @@ onUnload(() => {
 	background-color: transparent;
 }
 
-.assignee-dropdown-list {
-	max-height: 240px;
-	padding: 8px 0;
+.meta-picker-list {
+	min-height: 0;
+	flex-shrink: 1;
 }
 
-.assignee-option {
+.meta-picker-option {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	padding: 10px 16px;
-	transition: all 0.2s ease;
+	flex-shrink: 0;
+	height: 48px;
+	padding: 0 16px;
 }
 
-.assignee-option--selected {
+.meta-picker-option-selected {
 	background-color: #e6fcf5;
 }
 
 .assignee-option-avatar {
 	width: 32px;
 	height: 32px;
+	margin-right: 12px;
 	border-radius: 50%;
 	overflow: hidden;
 	display: flex;
@@ -2575,15 +2354,20 @@ onUnload(() => {
 	font-weight: 600;
 }
 
-.assignee-option-name {
-	flex: 1;
-	margin-left: 12px;
+.meta-picker-option-name {
+	flex-shrink: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 	font-size: 14px;
-	color: #333;
+	color: #2c3e50;
 }
 
-.option-check {
-	margin-left: 12px;
+.meta-picker-check {
+	flex-shrink: 0;
+	margin-left: auto;
+	padding-left: 8px;
 }
 
 .icon-spaced {
@@ -2624,67 +2408,6 @@ onUnload(() => {
 	margin: 0 8px;
 	font-size: 14px;
 	color: #2c3e50;
-}
-
-/* ===== 成员选择弹窗 ===== */
-.assignee-popup-container {
-	width: 320px;
-	max-height: 400px;
-}
-
-.member-grid {
-	display: flex;
-	flex-direction: column;
-	max-height: 280px;
-}
-
-.member-option {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	padding: 10px 12px;
-	border-radius: 8px;
-	transition: all 0.2s ease;
-}
-
-.member-option-spaced {
-	margin-top: 8px;
-}
-
-.member-option--selected {
-	background-color: #e6fcf5;
-}
-
-.member-option-avatar {
-	width: 36px;
-	height: 36px;
-	border-radius: 50%;
-	overflow: hidden;
-	background-image: linear-gradient(to bottom right, #42b983, #359568);
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
-}
-
-.member-option-name {
-	flex: 1;
-	margin-left: 12px;
-	font-size: 14px;
-	color: #2c3e50;
-}
-
-.group-option-icon {
-	width: 32px;
-	height: 32px;
-	border-radius: 6px;
-	background-color: #e6fcf5;
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
 }
 
 .meta-select {
@@ -3099,12 +2822,8 @@ onUnload(() => {
 	color: #6c757d;
 }
 
-.subtask-assignee-wrapper {
-	position: relative;
-	margin: 0 12px;
-}
-
 .subtask-assignee {
+	margin: 0 12px;
 	padding: 4px 8px;
 	background-color: #e6fcf5;
 	border-radius: 4px;
@@ -3114,38 +2833,6 @@ onUnload(() => {
 .subtask-assignee-text {
 	font-size: 12px;
 	color: #42b983;
-}
-
-.subtask-assignee-dropdown {
-	position: absolute;
-	top: 100%;
-	right: 0;
-	margin-top: 4px;
-	width: 200px;
-	background-color: #fff;
-	border-radius: 8px;
-	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-	z-index: 1000;
-	overflow: hidden;
-}
-
-.subtask-assignee-dropdown-list {
-	max-height: 200px;
-	padding: 4px 0;
-}
-
-.subtask-option {
-	padding: 8px 12px;
-}
-
-.subtask-option-avatar {
-	width: 24px;
-	height: 24px;
-}
-
-.subtask-option-name {
-	margin-left: 8px;
-	font-size: 13px;
 }
 
 .subtask-actions {
@@ -3376,6 +3063,7 @@ onUnload(() => {
 }
 
 .popup-header {
+	flex-shrink: 0;
 	padding: 20px;
 	align-items: center;
 	border-bottom: 1px solid #f0f0f0;
@@ -3417,6 +3105,7 @@ onUnload(() => {
 .popup-footer {
 	display: flex;
 	flex-direction: row;
+	flex-shrink: 0;
 	justify-content: center;
 	padding: 16px 20px;
 	border-top: 1px solid #f0f0f0;
@@ -3554,10 +3243,6 @@ onUnload(() => {
 }
 
 /* ===== 优先级选择器 ===== */
-.priority-selector-wrapper {
-	position: relative;
-}
-
 .priority-selector {
 	display: flex;
 	flex-direction: row;
@@ -3567,37 +3252,7 @@ onUnload(() => {
 	transition: all 0.2s ease;
 }
 
-.priority-dropdown {
-	position: absolute;
-	top: 100%;
-	margin-top: 8px;
-	width: 160px;
-	background-color: #fff;
-	border-radius: 12px;
-	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-	z-index: 1000;
-	overflow: hidden;
-	padding: 8px 0;
-}
-
-.priority-option {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-	padding: 10px 16px;
-	transition: all 0.2s ease;
-}
-
-.priority-option--selected {
-	background-color: #e6fcf5;
-}
-
 /* ===== 分组选择器 ===== */
-.group-selector-wrapper {
-	position: relative;
-}
-
 .group-selector {
 	display: flex;
 	flex-direction: row;
@@ -3612,48 +3267,6 @@ onUnload(() => {
 	margin-right: 8px;
 	font-size: 14px;
 	color: #2c3e50;
-}
-
-.group-dropdown {
-	position: absolute;
-	top: 100%;
-	margin-top: 8px;
-	min-width: 200px;
-	max-width: 280px;
-	background-color: #fff;
-	border-radius: 12px;
-	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-	z-index: 1000;
-	overflow: hidden;
-	padding: 8px 0;
-	max-height: 300px;
-}
-
-.group-option {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	padding: 10px 16px;
-	transition: all 0.2s ease;
-}
-
-.group-option--selected {
-	background-color: #e6fcf5;
-}
-
-.group-option-icon {
-	width: 24px;
-	height: 24px;
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: center;
-}
-
-.group-option-name {
-	flex: 1;
-	font-size: 14px;
-	color: #333;
 }
 
 /* ===== 响应式优化 ===== */
@@ -3672,15 +3285,6 @@ onUnload(() => {
 
 .meta-label-mobile {
 	font-size: 14px;
-}
-
-.dropdown-wide {
-	left: 0;
-}
-
-.dropdown-mobile {
-	width: 220px;
-	right: 0;
 }
 
 .subtask-item-compact {
@@ -3837,13 +3441,10 @@ onUnload(() => {
 .card-header-action,
 .parent-task-link,
 .task-title-label,
-.assignee-selector,
-.assignee-option,
-.member-option,
-.group-selector,
+.meta-picker-trigger,
+.meta-picker-option,
 .deadline-clear-btn,
 .deadline-picker,
-.priority-badge,
 .image-attachment-item,
 .file-attachment-item,
 .file-action,
@@ -3855,10 +3456,7 @@ onUnload(() => {
 .subtask-assignee,
 .comment-submit-btn,
 .mention-item,
-.popup-btn,
-.priority-selector,
-.priority-option,
-.group-option {
+.popup-btn {
 	cursor: pointer;
 }
 
@@ -3917,16 +3515,12 @@ onUnload(() => {
 		background-color: #e6fcf5;
 	}
 
-	.assignee-option:hover {
+	.meta-picker-option:hover {
 		background-color: #f0fdf7;
 	}
 
-	.assignee-option--selected:hover {
+	.meta-picker-option-selected:hover {
 		background-color: #d1f7e8;
-	}
-
-	.member-option:hover {
-		background-color: #f0fdf7;
 	}
 
 	.group-selector:hover {
@@ -4028,26 +3622,6 @@ onUnload(() => {
 
 	.priority-selector:hover {
 		background-color: #f7f8fa;
-	}
-
-	.priority-option:hover {
-		background-color: #f0fdf7;
-	}
-
-	.priority-option--selected:hover {
-		background-color: #d1f7e8;
-	}
-
-	.group-selector:hover {
-		background-color: #e6fcf5;
-	}
-
-	.group-option:hover {
-		background-color: #f0fdf7;
-	}
-
-	.group-option--selected:hover {
-		background-color: #d1f7e8;
 	}
 }
 /* #endif */
