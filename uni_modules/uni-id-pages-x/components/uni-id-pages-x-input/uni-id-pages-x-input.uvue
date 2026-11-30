@@ -1,0 +1,247 @@
+<template>
+	<view class="input-box" :class="{ border, 'is-focused': focused }" :style="{ backgroundColor }">
+		<slot name="prefix" />
+		<view class="input-body" @click="!focused && setFocus(true)">
+			<text v-if="hasTitleAndContent" class="title">{{ title }}</text>
+			<input class="input" :placeholder="placeholderText" placeholder-style="color: #75857b; font-size: 15px;"
+				:value="modelValue" @input="updateValue" :type="type" :maxlength="maxlength"
+				:password="password && !visiblePwd" :focus="inputFocus" @blur="onBlur" @focus="onFocus" @confirm="confirm"
+				:disabled="disabled" cursor-color="#42b983" :confirm-type="confirmType" />
+		</view>
+		<view class="my-input-icon-box" v-if="modelValue && !disabled">
+			<uni-id-pages-x-icons v-if="password" :color="visiblePwd ? '#23744e' : '#82988a'"
+				@icon-click="setVisiblePwd('click')" @icon-touchstart="setVisiblePwd('touchstart')"
+				@icon-touchend="setVisiblePwd('touchend')" @icon-touchcancel="setVisiblePwd('touchcancel')"
+				type="eyes" />
+			<view class="password-icon">
+				<uni-id-pages-x-icons @icon-click="clearValue" type="clear" color="#82988a" />
+			</view>
+		</view>
+		<slot name="suffix" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	const emit = defineEmits(['update:modelValue', 'blur', 'focus', 'confirm'])
+	const props = defineProps({
+		title: {
+			type: String,
+			default: ""
+		},
+		modelValue: {
+			type: String,
+			default: ""
+		},
+		type: {
+			type: String,
+			default: "text"
+		},
+		placeholder: {
+			type: String,
+			default: ""
+		},
+		maxlength: {
+			type: Number,
+			default: 140
+		},
+		password: {
+			type: Boolean,
+			default: false
+		},
+		focus: {
+			type: Boolean,
+			default: false
+		},
+		border: {
+			type: Boolean,
+			default: true
+		},
+		disabled: {
+			type: Boolean,
+			default: false
+		},
+		backgroundColor: {
+			type: String,
+			default: '#ffffff'
+		},
+		confirmType: {
+			type: String,
+			default: "done"
+		},
+		visiblePwdOption: {
+			type: String,
+			default: "click"
+		}
+	})
+
+	const visiblePwd = ref(false)
+	const focusState = ref(false)
+	const focused = ref(false)
+
+	const title = computed(() : string => {
+		return props.title
+	})
+
+	const modelValue = computed(() : string => {
+		return props.modelValue
+	})
+
+	const type = computed(() : string => {
+		return props.type
+	})
+
+	const maxlength = computed(() : number => {
+		return props.maxlength
+	})
+
+	const password = computed(() : boolean => {
+		return props.password
+	})
+
+	const inputFocus = computed(() : boolean => {
+		return props.focus || focusState.value
+	})
+
+	const border = computed(() : boolean => {
+		return props.border
+	})
+
+	const backgroundColor = computed(() : string => {
+		return props.backgroundColor
+	})
+
+	const confirmType = computed(() : string => {
+		return props.confirmType
+	})
+
+	const placeholderText = computed(() : string => {
+		if (props.placeholder.length > 0) {
+			return props.placeholder
+		}
+		if (props.title.length > 0) {
+			return "请输入" + props.title
+		}
+		return ""
+	})
+
+	const hasTitleAndContent = computed(() : boolean => {
+		return props.title.length > 0 && props.modelValue.length > 0
+	})
+
+	function updateValue(event : InputEvent) {
+		emit('update:modelValue', event.detail.value)
+	}
+
+	function clearValue() {
+		emit('update:modelValue', '')
+		setFocus(true)
+	}
+
+	function onBlur() {
+		focused.value = false
+		focusState.value = false
+		emit('blur')
+	}
+
+	function onFocus() {
+		focused.value = true
+		emit('focus')
+	}
+
+	function setFocus(state : boolean) {
+		if (props.disabled) return
+		if (state) {
+			focusState.value = false
+			nextTick(() => {
+				focusState.value = true
+			})
+		} else {
+			focusState.value = false
+		}
+	}
+
+	function confirm(event : InputConfirmEvent) {
+		emit('confirm', event)
+	}
+
+	function setVisiblePwd(eventName : string) {
+		if (eventName == "click" && props.visiblePwdOption == 'click') {
+			visiblePwd.value = !visiblePwd.value
+		} else if (props.visiblePwdOption == "touch") {
+			switch (eventName) {
+				case "touchstart":
+					visiblePwd.value = true
+					break
+				case "touchend":
+					visiblePwd.value = false
+					break
+				case "touchcancel":
+					visiblePwd.value = false
+					break
+			}
+		}
+	}
+
+	defineExpose({
+		setFocus
+	})
+</script>
+
+<style lang="scss" scoped>
+	.input-box {
+		flex-direction: row;
+		align-items: center;
+		padding: 0 12px;
+		height: 48px;
+		margin-bottom: 14px;
+		border-radius: 12px;
+		box-shadow: 0 6px 18px rgba(42, 76, 52, 0.05);
+	}
+
+	.border {
+		border: 1px solid #d9e4db;
+	}
+
+	.is-focused {
+		border-color: #42b983;
+		box-shadow: 0 0 0 4px rgba(66, 185, 131, 0.12);
+	}
+
+	.input-body {
+		flex: 1;
+		height: 100%;
+		min-width: 0;
+		justify-content: center;
+	}
+
+	.input {
+		height: 22px;
+		line-height: 22px;
+		padding: 0;
+		font-size: 15px;
+		color: #1f2d26;
+		/* #ifdef MP-WEIXIN */
+		/* 微信小程序端调整输入框层级，确保右侧清除区域可以触发事件。 */
+		z-index: 0;
+		/* #endif */
+	}
+
+	.title {
+		color: #566c60;
+		font-weight: 400;
+		font-size: 12px;
+		line-height: 15px;
+	}
+
+	.my-input-icon-box {
+		margin-left: 4px;
+		flex-direction: row;
+		/* #ifdef MP-WEIXIN */
+		z-index: 10;
+		/* #endif */
+	}
+
+	.password-icon {
+		margin-left: 5px;
+	}
+</style>

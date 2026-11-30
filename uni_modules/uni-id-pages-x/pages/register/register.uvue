@@ -1,0 +1,3 @@
+<template>
+	<uni-id-pages-x-register-form mode="username" />
+</template>

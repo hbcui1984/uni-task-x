@@ -3,13 +3,13 @@
 	<scroll-view class="center-scroll" direction="vertical">
 	<!-- #endif -->
 		<view class="center">
-			<view class="user-info" @click="openProfile(store.hasLogin)">
+			<view class="user-info" @click="openProfile(account.isLogin)">
 				<image v-if="avatarUrl" class="avatar" :src="avatarUrl" mode="aspectFill" @error="avatarUrl = ''" />
 				<view v-else class="default-avatar"><text class="avatar-icon">{{ icon('person-filled') }}</text></view>
-				<text class="user-name">{{ store.hasLogin ? (userInfo.nickname || userInfo.username || userInfo.mobile || '个人资料') : '未登录' }}</text>
+				<text class="user-name">{{ account.isLogin ? (userInfo.nickname || userInfo.username || userInfo.mobile || '个人资料') : '未登录' }}</text>
 			</view>
 			<view class="center-list">
-				<view class="menu-row" hover-class="pressed" @click="openProfile(store.hasLogin)">
+				<view class="menu-row" hover-class="pressed" @click="openProfile(account.isLogin)">
 					<text class="menu-icon">{{ icon('person') }}</text><text class="menu-title">个人资料</text><text class="chevron">›</text>
 				</view>
 				<view class="menu-row" hover-class="pressed" @click="navigate('/pages/ucenter/settings/settings')">
@@ -29,7 +29,7 @@
 			</view>
 			<!-- #ifdef APP -->
 			<view class="center-list">
-				<view v-if="config.h5?.url && store.hasLogin" class="menu-row" hover-class="pressed" @click="shareInvite">
+				<view v-if="config.h5?.url && account.isLogin" class="menu-row" hover-class="pressed" @click="shareInvite">
 					<text class="menu-icon">{{ icon('personadd') }}</text><text class="menu-title">邀请好友</text><text class="chevron">›</text>
 				</view>
 				<view class="menu-row" hover-class="pressed" @click="navigate('/pages/ucenter/about/about')">
@@ -46,16 +46,16 @@
 <script setup>
 	import { fontData } from '@/uni_modules/uni-icons/components/uni-icons/uniicons_file_vue.js'
 	import { openProfile } from './account.js'
+	import { state as account } from '@/uni_modules/uni-id-pages-x/store.uts'
 	// #ifdef APP
 	import starterConfig from '@/uni-starter.config.js'
 	import callCheckVersion from '@/uni_modules/uni-upgrade-center-app/utils/call-check-version.ts'
 	import { shareLink } from './share.js'
 	// #endif
 
-	const { store } = getCurrentInstance().proxy.$uniIdPagesStore
-	const userInfo = computed(() => store.userInfo || {})
+	const userInfo = computed(() => account.userInfo)
 	const avatarUrl = ref('')
-	watch(() => store.hasLogin ? userInfo.value.avatar_file?.url : '', async (src, previous, onCleanup) => {
+	watch(() => account.isLogin ? userInfo.value.avatar_file?.url : '', async (src, previous, onCleanup) => {
 		let current = true
 		onCleanup(() => { current = false })
 		avatarUrl.value = ''

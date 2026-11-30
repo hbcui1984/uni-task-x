@@ -1,0 +1,63 @@
+export type State = {
+	pendingAgreements: boolean,
+	isLogin: boolean,
+	userInfo: Record<string, any>
+}
+
+export const state = reactive({ pendingAgreements: false, isLogin: false, userInfo: {} } as State)
+const cacheKey = 'uni-id-pages-x-userInfo'
+const oldCacheKey = 'uni-id-pages-userInfo'
+
+function sessionUid(): string {
+	const session = uniCloud.getCurrentUserInfo()
+	return session.tokenExpired > Date.now() ? (session.uid ?? '') : ''
+}
+
+export function restoreSession() {
+	const uid = sessionUid()
+	state.isLogin = uid.length > 0
+	if (!state.isLogin) {
+		state.userInfo = {}
+		uni.removeStorageSync(cacheKey)
+		uni.removeStorageSync(oldCacheKey)
+		return
+	}
+	// 只接收与当前有效会话同一 uid 的资料，兼容从旧版本直接升级。
+	let cached = uni.getStorageSync(cacheKey) as any
+	if (cached?._id != uid) cached = uni.getStorageSync(oldCacheKey)
+	state.userInfo = cached?._id == uid ? cached : { _id: uid }
+	uni.setStorageSync(cacheKey, state.userInfo)
+	uni.removeStorageSync(oldCacheKey)
+}
+
+type AccountMutations = {
+	updateUserInfo: (param: Record<string, any> | null) => Promise<void>
+}
+
+export const mutations: AccountMutations = {
+	async updateUserInfo(param: Record<string, any> | null): Promise<void> {
+		const uid = sessionUid()
+		if (!uid) return
+		const users = uniCloud.databaseForJQL().collection('uni-id-users')
+		if (param != null) {
+			// 绑定手机的云对象已完成写入，头像则由这里保存。
+			if (param.mobile == null) await users.doc(uid).update(param as UTSJSONObject)
+			if (sessionUid() != uid) return
+			state.userInfo = Object.assign({}, state.userInfo, param, { _id: uid })
+			uni.setStorageSync(cacheKey, state.userInfo)
+			return
+		}
+		try {
+			const result = await users.doc(uid).field('_id,username,nickname,email,mobile,avatar_file').get()
+			if (sessionUid() != uid || result.data.length == 0) return
+			state.userInfo = Object.assign({}, result.data[0], { _id: uid })
+			uni.setStorageSync(cacheKey, state.userInfo)
+			const realNameInfo = await uniCloud.importObject('uni-id-co', { customUI: true }).getRealNameInfo()
+			if (sessionUid() != uid) return
+			state.userInfo.realNameInfo = realNameInfo
+			uni.setStorageSync(cacheKey, state.userInfo)
+		} catch (error) {
+			console.warn('读取个人资料失败', (error as any)?.errMsg ?? (error as any)?.message)
+		}
+	}
+}

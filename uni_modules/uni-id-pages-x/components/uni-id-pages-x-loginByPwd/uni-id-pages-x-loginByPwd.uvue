@@ -1,0 +1,68 @@
+<template>
+	<view style="overflow: visible">
+		<uni-id-pages-x-input ref="usernameRef" v-model="username" title="账号" placeholder="请输入手机号/用户名/邮箱" @confirm="loginByPwd" />
+		<uni-id-pages-x-input ref="passwordRef" v-model="password" title="密码" :password="true" @confirm="loginByPwd" />
+		<uni-id-pages-x-captcha v-if="needCaptcha" ref="captchaRef" v-model="captcha" scene="login-by-pwd" @confirm="loginByPwd" />
+		<uni-id-pages-x-agreements ref="agreementsRef" scope="login" />
+		<button class="auth-submit" :class="{ 'auth-submit-disabled': busy }" type="primary" :loading="busy" :disabled="busy" @click="loginByPwd">登录</button>
+		<view class="auth-links">
+			<text v-if="!isAdmin" class="auth-link" @click="toRetrievePwd">找回密码</text>
+			<text class="auth-link" @click="toRegister">{{ isAdmin ? '注册管理员账号' : '注册账号' }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup>
+	import { emailPattern, fieldError, finishLogin, isAdmin, mobilePattern, needsCaptcha, openAuthPage, showError, usePageEnter } from '../../pages/auth-form.js'
+	const usernameRef = ref(null)
+	const passwordRef = ref(null)
+	const agreementsRef = ref(null)
+	const captchaRef = ref(null)
+	const username = ref('')
+	const password = ref('')
+	const captcha = ref('')
+	const needCaptcha = ref(false)
+	const busy = ref(false)
+	usePageEnter(loginByPwd)
+
+	function loginByPwd() {
+		if (busy.value) return
+		const account = username.value.trim()
+		if (!account) return fieldError(usernameRef.value, '请输入手机号/用户名/邮箱')
+		if (!password.value) return fieldError(passwordRef.value, '请输入密码')
+		if (needCaptcha.value && captcha.value.length !== 4) return fieldError(captchaRef.value, '请输入4位图形验证码')
+		agreementsRef.value?.showPopupAgreements(async () => {
+			if (busy.value) return
+			busy.value = true
+			try {
+				const key = mobilePattern.test(account) ? 'mobile' : account.includes('@') ? 'email' : 'username'
+				const uniIdCo = uniCloud.importObject('uni-id-co', { customUI: true })
+				finishLogin(await uniIdCo.login({ [key]: account, password: password.value, captcha: captcha.value }))
+			} catch (error) {
+				busy.value = false
+				if (needCaptcha.value) captchaRef.value?.refresh(true)
+				else if (needsCaptcha(error)) {
+					needCaptcha.value = true
+					nextTick(() => captchaRef.value?.setFocus(true))
+				}
+				showError(error, '登录失败，请重试')
+			}
+		})
+	}
+
+	function toRegister() {
+		openAuthPage(isAdmin ? 'register/register-admin' : 'register/register')
+	}
+	function toRetrievePwd() {
+		const account = username.value.trim()
+		if (emailPattern.test(account)) openAuthPage('retrieve/retrieve-by-email?email=' + encodeURIComponent(account))
+		else openAuthPage('retrieve/retrieve' + (mobilePattern.test(account) ? '?mobile=' + account : ''))
+	}
+	// #ifdef WEB
+	onMounted(() => usernameRef.value?.setFocus(true))
+	// #endif
+</script>
+
+<style lang="scss" scoped>
+	@import '../../common/common.scss';
+</style>

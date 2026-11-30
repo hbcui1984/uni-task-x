@@ -1,0 +1,82 @@
+<template>
+	<view v-if="servicesList.length" class="fab-login-box">
+		<template v-for="item in servicesList" :key="item.id">
+			<view class="fab-login-item" @click="emit('changeLoginType', item.id)">
+				<image v-if="item.logo.length > 0" class="logo fab-login-logo" :src="item.logo" mode="scaleToFill"></image>
+				<text v-else class="fab-login-logo fab-login-logo-text">{{ item.text.substring(0, 1) }}</text>
+				<text class="title fab-login-title">{{ item.text }}</text>
+			</view>
+		</template>
+	</view>
+</template>
+<script setup lang="ts">
+	import { loginTypes } from '../../pages/auth-form.js';
+	import { getOAuthLoginLogo, getOAuthLoginText, isOAuthLoginType } from '@/uni_modules/uni-id-pages-x/common/oauth.uts';
+
+	type Services = {
+		id : string,
+		text : string,
+		logo : string
+	}
+
+	const emit = defineEmits(['changeLoginType'])
+	const props = defineProps({
+		currentLoginType: {
+			type: String,
+			default: ""
+		}
+	})
+
+	const servicesList = computed(() : Services[] => {
+		return loginTypes.filter((id: string) => id !== props.currentLoginType && (id === 'username' || id === 'smsCode' || isOAuthLoginType(id)))
+			.map((id: string) => {
+				const base = '/uni_modules/uni-id-pages-x/static/login/uni-fab-login/'
+				if (id === 'username') return { id, text: '账号登录', logo: base + 'user.png' }
+				if (id === 'smsCode') return { id, text: '短信验证码', logo: base + 'sms.png' }
+				return { id, text: getOAuthLoginText(id), logo: getOAuthLoginLogo(id) }
+			})
+	})
+</script>
+
+<style lang="scss" scoped>
+	.fab-login-box {
+		width: 100%;
+		margin-top: 24px;
+		flex-direction: row;
+		flex-wrap: wrap;
+		justify-content: space-around;
+	}
+
+	.fab-login-item {
+		flex-direction: column;
+		justify-content: center;
+		align-items: center;
+		/* #ifdef WEB */
+		cursor: pointer;
+		/* #endif */
+	}
+
+	.fab-login-logo {
+		width: 30px;
+		height: 30px;
+		border-radius: 100px;
+		border: solid 1px #d9e4db;
+	}
+
+	.fab-login-logo-text {
+		line-height: 30px;
+		text-align: center;
+		font-size: 15px;
+		font-weight: bold;
+		color: #23744e;
+	}
+
+	.fab-login-title {
+		text-align: center;
+		color: #466252;
+		font-size: 12px;
+		width: 70px;
+		height: 20px;
+		line-height: 20px;
+	}
+</style>

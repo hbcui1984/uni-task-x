@@ -1,0 +1,80 @@
+<template>
+	<uni-id-pages-x-auth-layout :title="title">
+		<text v-if="admin && !isAdmin" class="auth-tip">管理员注册仅在管理端开放</text>
+		<uni-id-pages-x-input v-if="byEmail" ref="accountRef" v-model="account" title="邮箱" placeholder="请输入邮箱" @confirm="register" />
+		<uni-id-pages-x-input v-else ref="accountRef" v-model="account" title="用户名" placeholder="请输入用户名" @confirm="register" />
+		<uni-id-pages-x-input ref="nicknameRef" v-model="nickname" title="昵称" placeholder="昵称（选填）" @confirm="register" />
+		<uni-id-pages-x-new-password ref="passwordRef" v-model="password" @confirm="register" />
+		<uni-id-pages-x-email-code v-if="byEmail" ref="codeRef" v-model="code" :email="account" scene="register"
+			@invalidEmail="invalidEmail" @confirm="register" />
+		<uni-id-pages-x-captcha v-else-if="!admin" ref="captchaRef" v-model="captcha" scene="register" @confirm="register" />
+		<uni-id-pages-x-agreements ref="agreementsRef" scope="register" />
+		<button class="auth-submit" :class="{ 'auth-submit-disabled': disabled }" type="primary" :disabled="disabled" :loading="busy" @click="register">注册并登录</button>
+		<button class="auth-back" @click="backToLogin">返回登录</button>
+		<view class="auth-links">
+			<text v-if="!admin" class="auth-link" @click="switchRegistration">{{ byEmail ? '用户名密码注册' : '邮箱验证码注册' }}</text>
+			<text class="auth-link desktop-link" @click="backToLogin">已有账号？返回登录</text>
+		</view>
+	</uni-id-pages-x-auth-layout>
+</template>
+
+<script setup>
+	import { backToLogin, emailPattern, fieldError, finishLogin, isAdmin, openAuthPage, showError, usePageEnter } from '../../pages/auth-form.js'
+	const props = defineProps({ mode: { type: String, required: true } })
+	const byEmail = computed(() => props.mode === 'email')
+	const admin = computed(() => props.mode === 'admin')
+	const title = computed(() => admin.value ? '注册管理员账号' : byEmail.value ? '邮箱验证码注册' : '用户名密码注册')
+	const account = ref('')
+	const nickname = ref('')
+	const password = ref('')
+	const code = ref('')
+	const captcha = ref('')
+	const busy = ref(false)
+	const disabled = computed(() => busy.value || (admin.value && !isAdmin))
+	const accountRef = ref(null)
+	const nicknameRef = ref(null)
+	const passwordRef = ref(null)
+	const captchaRef = ref(null)
+	const codeRef = ref(null)
+	const agreementsRef = ref(null)
+	usePageEnter(register)
+	function invalidEmail() { return fieldError(accountRef.value, '请输入有效的邮箱地址') }
+	function switchRegistration() { openAuthPage(byEmail.value ? 'register/register' : 'register/register-by-email', true) }
+	function register() {
+		if (busy.value) return
+		if (admin.value && !isAdmin) return showError(null, '当前应用未启用管理员注册')
+		const name = account.value.trim()
+		const nick = nickname.value.trim()
+		if (byEmail.value) {
+			if (!emailPattern.test(name)) return invalidEmail()
+		} else if (!/^[a-zA-Z0-9_-]+$/.test(name) || /^\d+$/.test(name)) {
+			return fieldError(accountRef.value, '用户名限字母、数字、下划线或连字符，不能为纯数字')
+		}
+		if (nick && (nick.includes('@') || /^\d+$/.test(nick) || nick.length > 100)) return fieldError(nicknameRef.value, '昵称不能含@、为纯数字或超过100个字符')
+		if (!passwordRef.value?.validate()) return
+		if (byEmail.value && !/^\d{6}$/.test(code.value)) return fieldError(codeRef.value, '请输入6位邮箱验证码')
+		if (!byEmail.value && !admin.value && captcha.value.length !== 4) return fieldError(captchaRef.value, '请输入4位图形验证码')
+		agreementsRef.value?.showPopupAgreements(async () => {
+			if (busy.value) return
+			busy.value = true
+			try {
+				const uniIdCo = uniCloud.importObject('uni-id-co', { customUI: true })
+				const payload = { password: password.value }
+				if (nick) payload.nickname = nick
+				let result
+				if (byEmail.value) result = await uniIdCo.registerUserByEmail({ ...payload, email: name, code: code.value })
+				else if (admin.value) result = await uniIdCo.registerAdmin({ ...payload, username: name })
+				else result = await uniIdCo.registerUser({ ...payload, username: name, captcha: captcha.value })
+				finishLogin(result)
+			} catch (error) {
+				busy.value = false
+				captchaRef.value?.refresh(true)
+				showError(error, '注册失败，请重试')
+			}
+		})
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '../../common/common.scss';
+</style>

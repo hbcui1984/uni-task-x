@@ -1,0 +1,115 @@
+import { state, mutations, restoreSession } from '@/uni_modules/uni-id-pages-x/store.uts';
+import config from '@/uni_modules/uni-id-pages-x/config.uts';
+export const loginSuccess = (result : any) => {
+	restoreSession()
+	if (!state.isLogin || result?.uid != state.userInfo._id) throw new Error('登录状态未更新，请重新登录')
+	mutations.updateUserInfo(null)
+	uni.$emit('uni-id-pages-x-login-success', '')
+
+	// 登录后重定向设置
+	function loginAfterToPage() {
+		const pages = getCurrentPages()
+		const currentPage = pages[pages.length - 1]
+		let url = currentPage?.options?.['uniIdRedirectUrl'] as string | null
+		if (url && /^%2f/i.test(url)) {
+			try { url = decodeURIComponent(url) } catch (_) { url = null }
+		}
+		const home = '/pages/opendb-projects/list'
+		if (url && /^\/(pages|uni_modules)\//.test(url)) {
+			uni.reLaunch({ url, fail: () => uni.switchTab({ url: home }) })
+			return
+		}
+		let index = pages.length - 2
+		while (index >= 0 && /^uni_modules\/uni-id-pages-x\/pages\/(login|register|retrieve)\//.test(pages[index].route)) index--
+		if (index >= 0) uni.navigateBack({ delta: pages.length - 1 - index })
+		else uni.switchTab({ url: home })
+	};
+	const toastDuration = 1500
+	uni.showToast({
+		title: '登录成功',
+		duration: toastDuration,
+		icon: 'none'
+	});
+	// 避免 showToast 还没结束就跳转引起的崩溃
+	setTimeout(() => loginAfterToPage(), toastDuration);
+
+}
+
+export const logout = async () => {
+	// 1. 已经过期就不需要调用服务端的注销接口 2. 即使调用注销接口失败，也不能阻塞客户端退出
+	const clearLocalLoginState = () => {
+		uni.removeStorageSync('uni_id_token')
+		uni.setStorageSync('uni_id_token_expired', 0)
+		uni.removeStorageSync('uni-id-pages-x-userInfo')
+		uni.removeStorageSync('uni-id-pages-userInfo')
+		state.userInfo = {}
+		state.isLogin = false
+		uni.$emit('uni-id-pages-x-logout', '')
+	}
+	const redirectToLogin = () => {
+		uni.reLaunch({
+			url: "/uni_modules/uni-id-pages-x/pages/login/login"
+		})
+	}
+
+	if (uniCloud.getCurrentUserInfo().tokenExpired > Date.now()) {
+		const uniIdCo = uniCloud.importObject("uni-id-co", { customUI: false })
+		await uniIdCo.logout()
+			.catch<void>((err : any | null) => {
+				console.warn('uni-id logout failed, continue local logout', err)
+			})
+			.finally(() => {
+				clearLocalLoginState()
+				redirectToLogin()
+			})
+		return
+	}
+
+	clearLocalLoginState()
+	redirectToLogin()
+}
+
+type PasswordRule = {
+	rule : string,
+	errMsg : string
+}
+
+type CheckPasswordResult = {
+	pass : boolean,
+	errMsg : string
+}
+
+export const checkPassword = (password : string) : CheckPasswordResult => {
+	// 根据配置的密码强度校验
+	let passwordStrength : string | null = config.passwordStrength
+	if (passwordStrength == null) {
+		passwordStrength = "weak"
+	}
+	// 密码强度表达式
+	const passwordRules : Record<string, PasswordRule> = {
+		"super": {
+			"rule": "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[~!@#$%^&*_\\-+=`|\\\\(){}\\[\\]:;\"'<>,.?/])[0-9a-zA-Z~!@#$%^&*_\\-+=`|\\\\(){}\\[\\]:;\"'<>,.?/]{8,16}$",
+			"errMsg": "密码必须包含大小写字母、数字和特殊符号，长度范围：8-16位之间"
+		},
+		"strong": {
+			"rule": "^(?=.*[0-9])(?=.*[a-zA-Z])(?=.*[~!@#$%^&*_\\-+=`|\\\\(){}\\[\\]:;\"'<>,.?/])[0-9a-zA-Z~!@#$%^&*_\\-+=`|\\\\(){}\\[\\]:;\"'<>,.?/]{8,16}$",
+			"errMsg": "密码必须包含字母、数字和特殊符号，长度范围：8-16位之间"
+		},
+		"medium": {
+			"rule": "^(?![0-9]+$)(?![a-zA-Z]+$)(?![~!@#$%^&*_\\-+=`|\\\\(){}\\[\\]:;\"'<>,.?/]+$)[0-9a-zA-Z~!@#$%^&*_\\-+=`|\\\\(){}\\[\\]:;\"'<>,.?/]{8,16}$",
+			"errMsg": "密码必须为字母、数字和特殊符号任意两种的组合，长度范围：8-16位之间"
+		},
+		"weak": {
+			"rule": "^(?=.*[0-9])(?=.*[a-zA-Z])[0-9a-zA-Z~!@#$%^&*_\\-+=`|\\\\(){}\\[\\]:;\"'<>,.?/]{6,16}$",
+			"errMsg": "密码必须包含字母和数字，长度范围：6-16位之间"
+		}
+	}
+	const ruleItem = passwordRules[passwordStrength!]
+	let passwordRule = ruleItem.rule
+	let passwordRegExp = new RegExp(passwordRule);
+	let res : CheckPasswordResult = {
+		"pass": passwordRegExp.test(password),
+		"errMsg": ruleItem.errMsg
+	}
+	return res
+}

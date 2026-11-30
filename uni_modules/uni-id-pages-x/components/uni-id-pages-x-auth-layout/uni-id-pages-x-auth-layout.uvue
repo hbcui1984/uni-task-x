@@ -1,0 +1,17 @@
+<template>
+	<scroll-view class="auth-screen" direction="vertical">
+		<view class="auth-page">
+			<image class="auth-logo" src="/static/logo.png" mode="aspectFit" />
+			<text class="auth-title">{{ title }}</text>
+			<slot />
+		</view>
+	</scroll-view>
+</template>
+
+<script setup>
+	defineProps({ title: { type: String, required: true } })
+</script>
+
+<style lang="scss" scoped>
+	@import '../../pages/auth-form.scss';
+</style>

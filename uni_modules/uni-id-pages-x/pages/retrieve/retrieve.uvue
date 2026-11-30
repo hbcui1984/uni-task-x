@@ -1,0 +1,49 @@
+<template>
+	<uni-id-pages-x-auth-layout title="通过短信找回密码">
+		<uni-id-pages-x-smsCode ref="smsCodeRef" scene="reset-pwd-by-sms" title="验证并重置密码"
+			:initial-mobile="mobile" :locked="locked" :auto-send="false" @request="requestCode" @input="resetPassword" />
+		<uni-id-pages-x-new-password ref="passwordRef" v-model="password" @confirm="requestCode" />
+		<button class="auth-submit" :class="{ 'auth-submit-disabled': busy }" type="primary" :loading="busy" :disabled="busy" @click="requestCode">下一步</button>
+		<view class="auth-links">
+			<text class="auth-link" @click="openAuthPage('retrieve/retrieve-by-email', true)">通过邮箱找回</text>
+			<text class="auth-link" @click="backToLogin">返回登录</text>
+		</view>
+	</uni-id-pages-x-auth-layout>
+</template>
+
+<script setup>
+	import { backToLogin, mobilePattern, needsCaptcha, openAuthPage, passwordResetSuccess, requireSuccess, showError, usePageEnter } from '../auth-form.js'
+	const smsCodeRef = ref(null)
+	const passwordRef = ref(null)
+	const password = ref('')
+	const mobile = ref('')
+	const locked = ref(false)
+	const busy = ref(false)
+	usePageEnter(requestCode)
+	onLoad(query => {
+		mobile.value = query?.mobile || query?.phoneNumber || ''
+		locked.value = mobilePattern.test(mobile.value) && ['1', 'true'].includes(String(query?.lock))
+	})
+	function requestCode() {
+		if (!busy.value && passwordRef.value?.validate()) smsCodeRef.value?.sendSmsCode()
+	}
+	async function resetPassword(params) {
+		if (busy.value || !passwordRef.value?.validate()) return
+		busy.value = true
+		try {
+			const uniIdCo = uniCloud.importObject('uni-id-co', { customUI: true })
+			requireSuccess(await uniIdCo.resetPwdBySms({ ...params, password: password.value }))
+			smsCodeRef.value?.hideCodeInput()
+			passwordResetSuccess()
+		} catch (error) {
+			busy.value = false
+			if (needsCaptcha(error)) smsCodeRef.value?.requestCaptcha()
+			else smsCodeRef.value?.clearCodeInput()
+			showError(error, '密码重置失败')
+		}
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '../../common/common.scss';
+</style>

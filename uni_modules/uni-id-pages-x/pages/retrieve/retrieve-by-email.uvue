@@ -1,0 +1,61 @@
+<template>
+	<uni-id-pages-x-auth-layout title="通过邮箱找回密码">
+		<uni-id-pages-x-input ref="emailRef" v-model="email" :disabled="locked" title="邮箱" @confirm="resetPassword" />
+		<uni-id-pages-x-email-code ref="codeRef" v-model="code" :email="email" scene="reset-pwd-by-email"
+			@invalidEmail="invalidEmail" @confirm="resetPassword" />
+		<uni-id-pages-x-new-password ref="passwordRef" v-model="password" @confirm="resetPassword" />
+		<uni-id-pages-x-captcha v-if="needCaptcha" ref="captchaRef" v-model="captcha" scene="reset-pwd-by-email" @confirm="resetPassword" />
+		<button class="auth-submit" :class="{ 'auth-submit-disabled': busy }" type="primary" :loading="busy" :disabled="busy" @click="resetPassword">重置密码</button>
+		<view class="auth-links">
+			<text class="auth-link" @click="openAuthPage('retrieve/retrieve', true)">通过短信找回</text>
+			<text class="auth-link" @click="backToLogin">返回登录</text>
+		</view>
+	</uni-id-pages-x-auth-layout>
+</template>
+
+<script setup>
+	import { backToLogin, emailPattern, fieldError, needsCaptcha, openAuthPage, passwordResetSuccess, requireSuccess, showError, usePageEnter } from '../auth-form.js'
+	const email = ref('')
+	const locked = ref(false)
+	const code = ref('')
+	const password = ref('')
+	const captcha = ref('')
+	const needCaptcha = ref(false)
+	const busy = ref(false)
+	const emailRef = ref(null)
+	const codeRef = ref(null)
+	const passwordRef = ref(null)
+	const captchaRef = ref(null)
+	usePageEnter(resetPassword)
+	onLoad(query => {
+		email.value = query?.email || query?.emailNumber || ''
+		locked.value = emailPattern.test(email.value) && ['1', 'true'].includes(String(query?.lock))
+	})
+	function invalidEmail() { return fieldError(emailRef.value, '请输入有效的邮箱地址') }
+	async function resetPassword() {
+		if (busy.value) return
+		const address = email.value.trim()
+		if (!emailPattern.test(address)) return invalidEmail()
+		if (!/^\d{6}$/.test(code.value)) return fieldError(codeRef.value, '请输入6位邮箱验证码')
+		if (!passwordRef.value?.validate()) return
+		if (needCaptcha.value && captcha.value.length !== 4) return fieldError(captchaRef.value, '请输入4位图形验证码')
+		busy.value = true
+		try {
+			const uniIdCo = uniCloud.importObject('uni-id-co', { customUI: true })
+			requireSuccess(await uniIdCo.resetPwdByEmail({ email: address, code: code.value, password: password.value, captcha: captcha.value }))
+			passwordResetSuccess()
+		} catch (error) {
+			busy.value = false
+			if (needCaptcha.value) captchaRef.value?.refresh(true)
+			else if (needsCaptcha(error)) {
+				needCaptcha.value = true
+				nextTick(() => captchaRef.value?.setFocus(true))
+			}
+			showError(error, '密码重置失败')
+		}
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '../../common/common.scss';
+</style>

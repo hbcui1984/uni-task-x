@@ -1,0 +1,68 @@
+<template>
+	<view style="overflow: visible">
+		<uni-id-pages-x-captcha ref="captchaRef" v-model="captcha" scene="send-email-code" @confirm="send" />
+		<uni-id-pages-x-input ref="codeRef" title="邮箱验证码" placeholder="6位邮箱验证码" type="number" :maxlength="6"
+			:model-value="modelValue" @update:modelValue="emit('update:modelValue', $event)" @confirm="emit('confirm')">
+			<template #suffix>
+				<button class="send-code" :disabled="sending || remaining > 0" @click="send">{{ sendLabel }}</button>
+			</template>
+		</uni-id-pages-x-input>
+	</view>
+</template>
+
+<script setup>
+	import { emailPattern, fieldError, requireSuccess, showError } from '../../pages/auth-form.js'
+	const props = defineProps({ email: String, scene: String, modelValue: { type: String, default: '' } })
+	const emit = defineEmits(['update:modelValue', 'confirm', 'invalidEmail'])
+	const captcha = ref('')
+	const captchaRef = ref(null)
+	const codeRef = ref(null)
+	const sending = ref(false)
+	const remaining = ref(0)
+	let timer
+	let active = true
+	const sendLabel = computed(() => remaining.value ? `${remaining.value}s 后重发` : sending.value ? '发送中' : '获取验证码')
+	function setFocus(value) { codeRef.value?.setFocus(value) }
+	async function send() {
+		if (sending.value || remaining.value) return
+		const email = props.email.trim()
+		if (!emailPattern.test(email)) return emit('invalidEmail')
+		if (captcha.value.length !== 4) return fieldError(captchaRef.value, '请先输入4位图形验证码')
+		sending.value = true
+		try {
+			const uniIdCo = uniCloud.importObject('uni-id-co', { customUI: true })
+			requireSuccess(await uniIdCo.sendEmailCode({ email, scene: props.scene, captcha: captcha.value }))
+			if (!active || email !== props.email.trim()) return
+			uni.showToast({ title: '邮箱验证码已发送', icon: 'none' })
+		} catch (error) {
+			if (!active || email !== props.email.trim()) return
+			showError(error, '邮箱验证码发送失败')
+			if ((error?.errCode || error?.code) !== 'uni-id-invalid-mail-template') {
+				captchaRef.value?.refresh(true)
+				return
+			}
+		} finally {
+			sending.value = false
+		}
+		setFocus(true)
+		remaining.value = 60
+		timer = setInterval(() => {
+			if (--remaining.value === 0) {
+				clearInterval(timer)
+				captchaRef.value?.refresh()
+			}
+		}, 1000)
+	}
+	watch(() => props.email.trim(), () => {
+		if (remaining.value) captchaRef.value?.refresh()
+		clearInterval(timer)
+		remaining.value = 0
+		emit('update:modelValue', '')
+	})
+	onUnmounted(() => { active = false; clearInterval(timer) })
+	defineExpose({ setFocus })
+</script>
+
+<style scoped>
+	.send-code { margin: 0 0 0 4px; padding: 0 7px; height: 32px; line-height: 30px; border-radius: 8px; border: 1px solid #d9e4db; background-color: #eef7f1; color: #23744e; font-size: 12px; }
+</style>

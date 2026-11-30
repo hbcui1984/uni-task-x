@@ -1,0 +1,61 @@
+.auth-submit, .auth-back {
+	width: 100%;
+	height: 44px;
+	line-height: 42px;
+	margin: 18px 0 0;
+	border-radius: 12px;
+	font-size: 16px;
+	text-align: center;
+}
+
+.auth-submit {
+	background-color: #42b983;
+	border: 1px solid #42b983;
+	color: #fff;
+}
+
+.auth-submit-disabled {
+	background-color: rgba(66, 185, 131, 0.6) !important;
+	border-color: transparent;
+}
+
+.auth-back {
+	margin-top: 10px;
+	background-color: #fff;
+	border: 1px solid #d9e4db;
+	color: #23744e;
+}
+
+.auth-links {
+	display: flex;
+	flex-direction: row;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	margin-top: 12px;
+}
+
+.auth-link {
+	padding: 6px 0;
+	color: #23744e;
+	font-size: 13px;
+	/* #ifdef WEB */
+	cursor: pointer;
+	/* #endif */
+}
+
+.auth-tip {
+	margin-bottom: 14px;
+	color: #566c60;
+	font-size: 14px;
+	line-height: 21px;
+}
+
+.desktop-link { display: none; }
+
+/* #ifdef WEB || MP */
+@media (min-width: 690px) {
+	.auth-back { display: none; }
+	.desktop-link { display: flex; flex-direction: row; }
+}
+/* #endif */

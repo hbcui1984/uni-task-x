@@ -1,0 +1,107 @@
+<template>
+  <uni-id-pages-x-auth-layout :title="pageTitle">
+
+    <!-- 第三方账号登录 -->
+    <view class="big-login-box" v-if="isOauthLogin">
+      <text class="auth-tip">将根据第三方账号服务平台的授权范围获取你的信息</text>
+      <image v-if="imgSrc.length > 0" @click="login" :src="imgSrc" mode="widthFix" class="big-login-img">
+      </image>
+      <button v-else type="primary" @click="login" class="auth-submit">{{ oauthLoginButtonText }}</button>
+      <!-- 同意隐私政策协议 -->
+      <uni-id-pages-x-agreements class="agreements-box" ref="agreementsRef" scope="login" />
+    </view>
+
+    <!-- 密码登录 -->
+    <uni-id-pages-x-loginByPwd v-if="data.loginType == 'username'" />
+
+    <!-- 手机号验证码登录 -->
+    <uni-id-pages-x-loginBySmsCode v-if="data.loginType == 'smsCode'" />
+
+    <uni-id-pages-x-fab-login :currentLoginType="data.loginType"
+      @changeLoginType="changeLoginType"></uni-id-pages-x-fab-login>
+
+  </uni-id-pages-x-auth-layout>
+</template>
+
+<script setup lang="ts">
+  import { loginTypes } from '../auth-form.js';
+  import { getOAuthLoginButtonText, getOAuthLoginLargeLogo, isOAuthLoginType, loginByOAuth } from '@/uni_modules/uni-id-pages-x/common/oauth.uts';
+  // #ifdef WEB
+  import { takeWebWeixinCode } from '../../common/weixin-web.js'
+  import { finishLogin, showError } from '../auth-form.js'
+  // #endif
+
+  type PageData = {
+    loginType : string
+  }
+  const data = reactive({
+    loginType: "username"
+  } as PageData)
+  const pageTitle = computed(() => data.loginType == 'username' ? '账号密码登录' : data.loginType == 'smsCode' ? '短信验证码登录' : oauthLoginButtonText.value)
+  const agreementsRef = ref<UniIdPagesXAgreementsComponentPublicInstance | null>(null)
+
+  const imgSrc = computed(() : string => {
+    return getOAuthLoginLargeLogo(data.loginType)
+  })
+
+  const isOauthLogin = computed(() : boolean => {
+    return isOAuthLoginType(data.loginType)
+  })
+
+  const oauthLoginButtonText = computed(() : string => {
+    return getOAuthLoginButtonText(data.loginType)
+  })
+
+  function login() {
+    if (isOAuthLoginType(data.loginType)) {
+      loginByCurrentOAuth()
+      return
+    }
+  }
+
+  function loginByCurrentOAuth() {
+    const loginType = data.loginType
+    agreementsRef.value?.showPopupAgreements(() => loginByOAuth(loginType))
+  }
+
+  function changeLoginType(type : string) {
+    data.loginType = type
+    if (isOAuthLoginType(type)) {
+      nextTick(() => {
+        loginByCurrentOAuth()
+      })
+    }
+  }
+
+  onLoad(async (query : OnLoadOptions) => {
+    const types = loginTypes.filter((type : string) => type == 'username' || type == 'smsCode' || isOAuthLoginType(type))
+    const type = query?.type
+    data.loginType = type && types.includes(type) ? type : (types[0] ?? 'username')
+    // #ifdef WEB
+    if (data.loginType === 'weixin') {
+      try {
+        const code = takeWebWeixinCode()
+        if (code) finishLogin(await uniCloud.importObject('uni-id-co', { customUI: true }).loginByWeixin({ code }))
+      } catch (error) {
+        showError(error, '微信登录失败，请重试')
+      }
+    }
+    // #endif
+  })
+
+</script>
+
+<style lang="scss" scoped>
+@import '../../common/common.scss';
+
+.agreements-box {
+  justify-content: center;
+}
+
+.big-login-img {
+  align-self: center;
+  margin: 12px 0;
+  height: 38px;
+  width: 224px;
+}
+</style>

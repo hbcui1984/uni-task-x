@@ -1,0 +1,92 @@
+<template>
+	<view style="overflow: visible">
+		<uni-id-pages-x-input ref="mobileRef" v-model="mobile" :disabled="locked" type="number" :maxlength="11"
+			placeholder="请输入11位手机号" @confirm="emit('request')">
+			<template #prefix><text class="area" @click="chooseArea">+86</text></template>
+		</uni-id-pages-x-input>
+		<uni-id-pages-x-captcha ref="captchaRef" v-model="sendCaptcha" scene="send-sms-code" @confirm="emit('request')" />
+		<fab-sms-code-input ref="dialogRef" :scene="scene" :mobile="mobile" :title="title" :reverse-number="remaining" :test-mode="testMode"
+			@complete="verify" @reGetSmsCode="resend" />
+	</view>
+</template>
+
+<script setup>
+	import fabSmsCodeInput from './fab-sms-code-input.uvue'
+	import { fieldError, mobilePattern, requireSuccess, showError } from '../../pages/auth-form.js'
+	const props = defineProps({
+		scene: { type: String, default: 'login-by-sms' },
+		title: { type: String, default: '验证并登录' },
+		initialMobile: { type: String, default: '' },
+		locked: { type: Boolean, default: false },
+		autoSend: { type: Boolean, default: true }
+	})
+	const emit = defineEmits(['request', 'input'])
+	const mobile = ref(props.initialMobile)
+	const sendCaptcha = ref('')
+	const remaining = ref(0)
+	const testMode = ref(false)
+	const mobileRef = ref(null)
+	const captchaRef = ref(null)
+	const dialogRef = ref(null)
+	let sending = false
+	let active = true
+	let timer
+
+	function chooseArea() { uni.showToast({ title: '当前支持 +86 手机号', icon: 'none' }) }
+	function verify(code, captcha) { emit('input', { mobile: mobile.value, code, captcha }) }
+	function hideCodeInput() { dialogRef.value?.hide() }
+	function clearCodeInput() { dialogRef.value?.clear() }
+	function requestCaptcha() { dialogRef.value?.requestCaptcha() }
+	function resend() {
+		if (remaining.value) return
+		hideCodeInput()
+		captchaRef.value?.refresh(true)
+	}
+	async function sendSmsCode() {
+		if (sending) return
+		if (remaining.value) return dialogRef.value?.show()
+		const number = mobile.value
+		if (!mobilePattern.test(number)) return fieldError(mobileRef.value, '请输入有效的11位手机号')
+		if (sendCaptcha.value.length !== 4) return fieldError(captchaRef.value, '请先输入4位图形验证码')
+		sending = true
+		testMode.value = false
+		try {
+			const uniIdCo = uniCloud.importObject('uni-id-co', { customUI: true })
+			requireSuccess(await uniIdCo.sendSmsCode({ mobile: number, scene: props.scene, captcha: sendCaptcha.value }))
+			if (!active || number !== mobile.value) return
+			uni.showToast({ title: '短信验证码已发送', icon: 'none' })
+		} catch (error) {
+			if (!active || number !== mobile.value) return
+			showError(error, '短信验证码发送失败')
+			if ((error?.errCode || error?.code) !== 'uni-id-invalid-sms-template-id') {
+				captchaRef.value?.refresh(true)
+				return
+			}
+			testMode.value = true
+		} finally {
+			sending = false
+		}
+		remaining.value = 60
+		captchaRef.value?.refresh()
+		timer = setInterval(() => {
+			if (--remaining.value === 0) clearInterval(timer)
+		}, 1000)
+		dialogRef.value?.show()
+	}
+	watch(() => props.initialMobile, value => { mobile.value = value })
+	watch(mobile, value => {
+		if (remaining.value) captchaRef.value?.refresh()
+		clearInterval(timer)
+		remaining.value = 0
+		if (mobilePattern.test(value)) captchaRef.value?.setFocus(true)
+	})
+	watch(sendCaptcha, value => {
+		if (props.autoSend && value.length === 4 && mobilePattern.test(mobile.value)) emit('request')
+	})
+	onUnmounted(() => { active = false; clearInterval(timer) })
+	defineExpose({ sendSmsCode, hideCodeInput, clearCodeInput, requestCaptcha })
+</script>
+
+<style scoped>
+	.area { margin-right: 10px; padding-right: 10px; border-right: 1px solid #d9e4db; color: #23744e; font-size: 15px; }
+</style>

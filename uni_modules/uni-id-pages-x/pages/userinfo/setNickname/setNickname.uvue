@@ -1,0 +1,43 @@
+<template>
+	<uni-id-pages-x-auth-layout title="设置昵称">
+		<uni-id-pages-x-input ref="inputRef" v-model="nickname" title="昵称" placeholder="请输入昵称" :maxlength="25" @confirm="setNickname" />
+		<button class="auth-submit" :class="{ 'auth-submit-disabled': saving || nickname === saved }" type="primary" :loading="saving" :disabled="saving || nickname === saved" @click="setNickname">完成</button>
+		<view class="auth-links"><text class="auth-link" @click="back">返回个人资料</text></view>
+	</uni-id-pages-x-auth-layout>
+</template>
+
+<script setup>
+	import { state, mutations } from '../../../store.uts'
+	import { fieldError, showError } from '../../auth-form.js'
+	const inputRef = ref(null)
+	const saved = ref(state.userInfo.nickname || '')
+	const nickname = ref(saved.value)
+	const saving = ref(false)
+	function back() {
+		if (getCurrentPages().length > 1) uni.navigateBack()
+		else uni.redirectTo({ url: '/uni_modules/uni-id-pages-x/pages/userinfo/userinfo' })
+	}
+	async function setNickname() {
+		const value = nickname.value.trim()
+		if (!value) return fieldError(inputRef.value, '昵称不能为空')
+		if (saving.value || value === saved.value) return
+		const uid = uniCloud.getCurrentUserInfo().uid
+		if (!uid) return showError(null, '请先登录')
+		saving.value = true
+		try {
+			const result = await uniCloud.databaseForJQL().collection('uni-id-users').doc(uid).update({ nickname: value })
+			if (result.errCode) throw result
+			saved.value = value
+			mutations.updateUserInfo(null)
+			back()
+		} catch (error) {
+			showError(error, '修改昵称失败')
+		} finally {
+			saving.value = false
+		}
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '../../../common/common.scss';
+</style>

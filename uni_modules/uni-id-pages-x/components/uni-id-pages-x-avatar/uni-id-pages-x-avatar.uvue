@@ -1,0 +1,154 @@
+<template>
+	<view class="avatar-box-root">
+		<!-- #ifdef MP-WEIXIN -->
+		<button open-type="chooseAvatar" @chooseavatar="bindchooseavatar" :disabled="readOnly || uploading" class="box"
+			:class="{ 'showBorder': border }" :style="{ width, height, lineHeight: height }">
+		<!-- #endif -->
+			<!-- #ifndef MP-WEIXIN -->
+			<view @click="uploadAvatarImg" class="box" :class="{ 'showBorder': border }"
+				:style="{ width, height }">
+			<!-- #endif -->
+
+			<uni-id-pages-x-cloud-image v-if="avatarFile != null" :src="avatarFile.url" :width="width" :height="height" />
+			<image v-else-if="readOnly" class="default-avatarUrl"
+				src="@/uni_modules/uni-id-pages-x/static/default-avatar.png" :style="{ width, height }"
+				mode="aspectFill"></image>
+			<view v-else class="upload-img-icon">
+				<uni-id-pages-x-icons :size="28" color="#23744e" type="jiahao"></uni-id-pages-x-icons>
+			</view>
+
+			<!-- #ifndef MP-WEIXIN -->
+			</view>
+			<!-- #endif -->
+		<!-- #ifdef MP-WEIXIN -->
+		</button>
+		<!-- #endif -->
+	</view>
+</template>
+
+<script setup>
+	import { state, mutations } from '@/uni_modules/uni-id-pages-x/store.uts';
+	import { showError } from '../../pages/auth-form.js'
+	/**
+	* uni-id-pages-x-avatar
+	* @description 用户头像组件
+	* @property {String} width	图片的宽，默认为：50px
+	* @property {String} height	图片的高，默认为：50px
+	*/
+	const props = defineProps({
+		width: {
+			type: String,
+			default: "50px"
+		},
+		height: {
+			type: String,
+			default: "50px"
+		},
+		border: {
+			type: Boolean,
+			default: false
+		},
+		readOnly: {
+			type: Boolean,
+			default: false
+		}
+	})
+
+	const uploading = ref(false)
+
+	const width = computed(() => {
+		return props.width
+	})
+
+	const height = computed(() => {
+		return props.height
+	})
+
+	const border = computed(() => {
+		return props.border
+	})
+
+	const readOnly = computed(() => {
+		return props.readOnly
+	})
+
+	const avatarFile = computed(() => {
+		const file = state.userInfo.avatar_file
+		return state.isLogin && file?.url ? file : null
+	})
+
+	async function setAvatarFile(filePath) {
+		const uid = uniCloud.getCurrentUserInfo().uid
+		if (readOnly.value || uploading.value || !uid) return
+		if (!filePath) return showError(null, '未获取到图片路径')
+		const extname = filePath.split('?')[0].match(/\.([a-zA-Z0-9]+)$/)?.[1] || 'jpg'
+		const cloudPath = `${uid}-${Date.now()}.${extname}`
+		uploading.value = true
+		uni.showLoading({ title: '更新中', mask: true })
+		try {
+			const result = await uniCloud.uploadFile({ filePath, cloudPath })
+			if (!result?.fileID) throw result
+			await mutations.updateUserInfo({ avatar_file: { extname, name: cloudPath, url: result.fileID } })
+		} catch (error) {
+			showError(error, '更新头像失败')
+		} finally {
+			uploading.value = false
+			uni.hideLoading()
+		}
+	}
+
+	function bindchooseavatar(event) {
+		setAvatarFile(event.detail.avatarUrl)
+	}
+
+	function uploadAvatarImg() {
+		if (readOnly.value || uploading.value) {
+			return
+		}
+		// #ifndef MP-WEIXIN
+		uni.chooseImage({
+			count: 1,
+			crop: { quality: 100, width: 600, height: 600, resize: true },
+			success: res => setAvatarFile(res.tempFilePaths[0]),
+			fail(error) {
+				if (!error.errMsg?.includes('cancel')) showError(error, '选择图片失败')
+			}
+		})
+		// #endif
+	}
+</script>
+
+<style scoped>
+	.avatar-box-root {
+		background-color: #fff;
+	}
+
+	.box {
+		overflow: hidden;
+		border-radius: 12px;
+		padding: 0;
+	}
+
+	/* #ifdef MP-WEIXIN */
+	.box {
+		background-color: transparent;
+		border: 0;
+	}
+
+	.box::after {
+		border: 0;
+	}
+	/* #endif */
+
+	.upload-img-icon {
+		background-color: #eef7f1;
+		width: 100%;
+		height: 100%;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.showBorder {
+		border: solid 1px #d9e4db;
+	}
+</style>

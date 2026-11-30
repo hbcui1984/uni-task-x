@@ -1,10 +1,4 @@
 {
-	"easycom": {
-		"custom": {
-			// uni-list-item is also the Web name of the uni-app x built-in list-item.
-			"^task-list-row$": "@/uni_modules/uni-list/components/uni-list-item/uni-list-item.vue"
-		}
-	},
 	"pages": [ //pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
 		{
 			"path": "pages/opendb-projects/list",
@@ -139,107 +133,81 @@
 				"navigationBarTitleText": "已归档项目"
 			}
 		},
+		// #ifdef APP
 		{
-			"path": "uni_modules/uni-upgrade-center-app/pages/upgrade-popup",
-			"style": {
-				"app-plus": {
-					"animationDuration": 200,
-					"animationType": "fade-in",
-					"background": "transparent",
-					"backgroundColorTop": "transparent",
-					"popGesture": "none",
-					"scrollIndicator": false,
-					"titleNView": false
-				},
-				"disableScroll": true
-			}
-		}, {
-			"path": "uni_modules/uni-id-pages/pages/userinfo/deactivate/deactivate",
+			"path": "uni_modules/uni-upgrade-center-app/pages/uni-app-x/upgrade-popup",
+			"style": { "navigationStyle": "custom", "backgroundColor": "transparent", "disableScroll": true }
+		},
+		// #endif
+		{
+			"path": "uni_modules/uni-id-pages-x/pages/userinfo/deactivate/deactivate",
 			"style": {
 				"navigationBarTitleText": "注销账号"
 			}
 		}, {
-			"path": "uni_modules/uni-id-pages/pages/userinfo/userinfo",
+			"path": "uni_modules/uni-id-pages-x/pages/userinfo/userinfo",
 			"style": {
 				"navigationBarTitleText": "个人资料"
 			}
 		}, {
-			"path": "uni_modules/uni-id-pages/pages/userinfo/bind-mobile/bind-mobile",
+			"path": "uni_modules/uni-id-pages-x/pages/userinfo/bindMobile/bindMobile",
 			"style": {
 				"navigationBarTitleText": "绑定手机号码"
 			}
 		}, {
-			"path": "uni_modules/uni-id-pages/pages/userinfo/cropImage/cropImage",
-			"style": {
-				"navigationBarTitleText": ""
-			}
+			"path": "uni_modules/uni-id-pages-x/pages/userinfo/setNickname/setNickname",
+			"style": { "navigationBarTitleText": "设置昵称", "navigationStyle": "custom" }
 		}, {
-			"path": "uni_modules/uni-id-pages/pages/login/login-withoutpwd",
-			"style": {
-				"navigationBarTitleText": ""
-			}
-		}, {
-			"path": "uni_modules/uni-id-pages/pages/login/login-withpwd",
+			"path": "uni_modules/uni-id-pages-x/pages/login/login",
 			"style": {
 				"navigationBarTitleText": "",
 				"topWindow": false,
 				"leftWindow": false
 			}
 		}, {
-			"path": "uni_modules/uni-id-pages/pages/login/login-smscode",
-			"style": {
-				"navigationBarTitleText": "手机验证码登录"
-			}
-		}, {
-			"path": "uni_modules/uni-id-pages/pages/register/register",
+			"path": "uni_modules/uni-id-pages-x/pages/register/register",
 			"style": {
 				"navigationBarTitleText": "注册",
 				"topWindow": false,
 				"leftWindow": false
 			}
 		}, {
-			"path": "uni_modules/uni-id-pages/pages/retrieve/retrieve",
+			"path": "uni_modules/uni-id-pages-x/pages/retrieve/retrieve",
 			"style": {
 				"navigationBarTitleText": "重置密码",
 				"topWindow": false,
 				"leftWindow": false
 			}
 		}, {
-			"path": "uni_modules/uni-id-pages/pages/common/webview/webview",
+			"path": "uni_modules/uni-id-pages-x/pages/common/webview/webview",
 			"style": {
 				"enablePullDownRefresh": false,
 				"navigationBarTitleText": ""
 			}
 		}, {
-			"path": "uni_modules/uni-id-pages/pages/userinfo/change_pwd/change_pwd",
+			"path": "pages/ucenter/change-password",
 			"style": {
 				"enablePullDownRefresh": false,
 				"navigationBarTitleText": "修改密码"
 			}
 		}, {
-			"path": "uni_modules/uni-id-pages/pages/register/register-by-email",
+			"path": "uni_modules/uni-id-pages-x/pages/register/register-by-email",
 			"style": {
-				"navigationBarTitleText": "邮箱验证码注册"
+				"navigationBarTitleText": "邮箱验证码注册", "topWindow": false, "leftWindow": false
 			}
 		}, {
-			"path": "uni_modules/uni-id-pages/pages/retrieve/retrieve-by-email",
+			"path": "uni_modules/uni-id-pages-x/pages/retrieve/retrieve-by-email",
 			"style": {
-				"navigationBarTitleText": "通过邮箱重置密码"
+				"navigationBarTitleText": "通过邮箱重置密码", "topWindow": false, "leftWindow": false
 			}
 		}, {
-			"path": "uni_modules/uni-id-pages/pages/register/register-admin",
-			"style": {
-				"enablePullDownRefresh": false,
-				"navigationBarTitleText": "注册管理员账号"
-			}
-		}, {
-			"path": "uni_modules/uni-id-pages/pages/userinfo/set-pwd/set-pwd",
+			"path": "uni_modules/uni-id-pages-x/pages/register/register-admin",
 			"style": {
 				"enablePullDownRefresh": false,
-				"navigationBarTitleText": "设置密码"
+				"navigationBarTitleText": "注册管理员账号", "topWindow": false, "leftWindow": false
 			}
 		}, {
-			"path": "uni_modules/uni-id-pages/pages/userinfo/realname-verify/realname-verify",
+			"path": "uni_modules/uni-id-pages-x/pages/userinfo/realnameAuth/realnameAuth",
 			"style": {
 				"enablePullDownRefresh": false,
 				"navigationBarTitleText": "实名认证"
@@ -310,9 +278,9 @@
 		"backgroundColor": "#F8F8F8"
 	},
 	"uniIdRouter": {
-		"loginPage": "uni_modules/uni-id-pages/pages/login/login-withpwd",
+		"loginPage": "uni_modules/uni-id-pages-x/pages/login/login",
 		"needLogin": [
-			"^((?!uni-id-pages\/pages\/login|register|retrieve).)*$"
+			"^/?pages/", "^/?uni_modules/uni-id-pages-x/pages/userinfo/"
 		],
 		"resToLogin": true
 	}

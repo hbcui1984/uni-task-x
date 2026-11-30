@@ -37,7 +37,7 @@
 
 <script setup>
 	import starterConfig from '@/uni-starter.config.js'
-	import idConfig from '@/uni_modules/uni-id-pages/config.js'
+	import idConfig from '@/uni_modules/uni-id-pages-x/config.uts'
 	import UQRCode from '@/uni_modules/Sansnn-uQRCode/js_sdk/uqrcode/uqrcode.js'
 	import { shareLink } from '../share.js'
 
@@ -91,7 +91,7 @@
 	}
 	function openAgreement(agreement) {
 		uni.navigateTo({
-			url: `/uni_modules/uni-id-pages/pages/common/webview/webview?url=${encodeURIComponent(agreement.url)}&title=${encodeURIComponent(agreement.title)}`
+			url: `/uni_modules/uni-id-pages-x/pages/common/webview/webview?url=${encodeURIComponent(agreement.url)}&title=${encodeURIComponent(agreement.title)}`
 		})
 	}
 	onLoad(() => uni.setNavigationBarTitle({ title: '关于 ' + about.appName }))

@@ -15,7 +15,7 @@
 </template>
 
 <script setup>
-	const { mutations } = getCurrentInstance().proxy.$uniIdPagesStore
+	import { logout } from '@/uni_modules/uni-id-pages-x/common/common.uts'
 	const busy = ref(false)
 	const notice = [
 		'一、注销是不可逆操作，注销后：',
@@ -45,7 +45,7 @@
 					const result = await account.closeAccount()
 					if (result.errCode) throw new Error(result.errMsg || '注销失败')
 					uni.showToast({ title: '注销成功' })
-					await mutations.logout()
+					await logout()
 				} catch (err) {
 					uni.showToast({ title: err.errMsg || err.message || '注销失败', icon: 'none' })
 				} finally {

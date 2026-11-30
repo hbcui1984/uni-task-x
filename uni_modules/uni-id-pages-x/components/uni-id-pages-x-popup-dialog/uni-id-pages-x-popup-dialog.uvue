@@ -1,0 +1,100 @@
+<template>
+	<page-container :show="popupShow" position="center" :overlay="true"
+		overlay-style="background-color: rgba(0, 0, 0, 0.35);" :custom-style="popupContainerStyle"
+		@clickoverlay="closePopup" @afterleave="closePopup">
+		<view class="dialog-box">
+			<text class="title dialog-box-title">{{ title }}</text>
+			<view class="dialog-field"><uni-id-pages-x-input ref="inputRef" v-model="value" :title="title" @confirm="confirm" /></view>
+			<view class="btn-group dialog-box-btn-group">
+				<text class="btn dialog-box-btn" @click="cancel">取消</text>
+				<text class="btn confirm dialog-box-btn dialog-box-btn-confirm" @click="confirm">确认</text>
+			</view>
+		</view>
+	</page-container>
+</template>
+
+<script setup lang="ts">
+	let confirmCallBack = (_ : string) : void => {}
+
+	const emit = defineEmits(['confirm', 'cancel'])
+	const popupShow = ref<boolean>(false)
+	const popupContainerStyle = "display: flex; align-items: center; justify-content: center; background-color: transparent;"
+	const inputRef = ref<UniIdPagesXInputComponentPublicInstance | null>(null)
+	const title = ref("默认标题")
+	const value = ref("")
+
+	function open(param : Record<string, any>, callback : (value : string) => void) : void {
+		title.value = param.title as string
+		value.value = param.value ?? ''
+		confirmCallBack = callback
+		popupShow.value = true
+		nextTick(() => inputRef.value?.setFocus(true))
+	}
+
+	function closePopup() {
+		popupShow.value = false
+	}
+
+	function cancel() {
+		closePopup()
+		value.value = ""
+		emit('cancel')
+	}
+
+	function confirm() {
+		if (value.value.length > 0) {
+			emit('confirm', value.value)
+			confirmCallBack(value.value)
+			closePopup()
+			value.value = ""
+		} else {
+			uni.showToast({
+				title: '不能为空',
+				icon: 'none'
+			})
+		}
+	}
+
+	defineExpose({
+		open
+	})
+</script>
+
+<style scoped>
+	.dialog-box {
+		background-color: #FFF;
+		width: 84%;
+		max-width: 360px;
+		border-radius: 12px;
+	}
+
+	.dialog-box-title {
+		font-weight: 700;
+		font-size: 16px;
+		text-align: center;
+		margin-top: 15px;
+	}
+
+	.dialog-field {
+		margin: 10px 20px 0;
+	}
+
+	.dialog-box-btn-group {
+		border-top: 1px solid #eee;
+		flex-direction: row;
+		justify-content: space-around;
+	}
+
+	.dialog-box-btn {
+		flex: 1;
+		text-align: center;
+		color: #666;
+		height: 45px;
+		line-height: 45px;
+	}
+
+	.dialog-box-btn-confirm {
+		color: #23744e;
+		border-left: solid 1px #eee;
+	}
+</style>

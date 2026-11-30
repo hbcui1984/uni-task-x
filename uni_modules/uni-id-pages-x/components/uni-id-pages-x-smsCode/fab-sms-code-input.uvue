@@ -1,0 +1,217 @@
+<template>
+	<AuthPopup ref="popup" type="center" mask-background-color="rgba(0, 0, 0, 0.35)" @close="hide">
+		<view class="sms-code-content">
+			<text class="sms-code-title">{{ title }}</text>
+			<text class="sms-code-tip">{{ testMode ? '当前为测试模式，请使用服务端提示的验证码' : '短信验证码已发送至 ' + mobile }}</text>
+			<view class="code-input-list">
+				<template v-for="(item,i) in smsCodeList" :key="i">
+					<input @input="setSmsCode(i,$event as InputEvent)" :value="item" type="number" cursor-color="#42b983"
+						class="code-input-list-item" :class="{ 'code-active': isOpen && focusIndex == i }" :maxlength="6" :focus="isOpen && focusIndex == i" @focus="onFocus(i)" @confirm="complete" />
+				</template>
+			</view>
+			<uni-id-pages-x-captcha v-if="needCaptcha" ref="captchaRef" v-model="captcha" :scene="scene" @confirm="complete" />
+			<view class="fab-sms-code-input-foot">
+				<text class="fab-sms-code-input-close" @click="hide">关闭</text>
+				<text @click="reGetSmsCode" :class="reverseNumber == 0 ? 'get-sms-code-tip-active' : 'get-sms-code-tip'">{{ reGetSmsCodeTip }}</text>
+			</view>
+		</view>
+	</AuthPopup>
+</template>
+
+<script setup lang="ts">
+	import AuthPopup from '@/uni_modules/uni-popup/components/uni-popup/uni-popup.uvue'
+	const emit = defineEmits(['complete', 'reGetSmsCode'])
+	const props = defineProps({
+		title: {
+			type: String,
+			default: "请输入验证码"
+		},
+		mobile: {
+			type: String,
+			default: ""
+		},
+		testMode: { type: Boolean, default: false },
+		scene: {
+			type: String,
+			default: ""
+		},
+		reverseNumber: {
+			type: Number,
+			default: 0
+		}
+	})
+
+	const popup = ref<UniPopupComponentPublicInstance | null>(null)
+	const captchaRef = ref(null)
+	const needCaptcha = ref(false)
+	const captcha = ref('')
+	const smsCodeList = ref(["", "", "", "", "", ""])
+	const isOpen = ref(false)
+	const focusIndex = ref(-1)
+
+	const title = computed(() : string => {
+		return props.title
+	})
+
+	const mobile = computed(() : string => {
+		return props.mobile
+	})
+
+	const reverseNumber = computed(() : number => {
+		return props.reverseNumber
+	})
+
+	const reGetSmsCodeTip = computed(() : string => {
+		if (props.reverseNumber == 0) {
+			return "重新获取"
+		}
+		return "重新发送" + '(' + props.reverseNumber + 's)'
+	})
+
+	const smsCode = computed(() : string => {
+		return smsCodeList.value.join("")
+	})
+
+	function show() {
+		if (isOpen.value) return
+		isOpen.value = true
+		popup.value?.open()
+		nextTick(() => { focusIndex.value = 0 })
+	}
+
+	function hide() {
+		if (!isOpen.value) return
+		focusIndex.value = -1
+		isOpen.value = false
+		popup.value?.close()
+		needCaptcha.value = false
+		clear()
+	}
+
+	function clear() {
+		smsCodeList.value = ["", "", "", "", "", ""]
+		captcha.value = ''
+		if (needCaptcha.value) captchaRef.value?.refresh()
+		if (isOpen.value) {
+			focusIndex.value = 0
+		}
+	}
+
+	function setSmsCode(i : number, e : InputEvent) {
+		const value = e.detail.value.replace(/\D/g, '')
+		if (value.length == 6) {
+			smsCodeList.value = value.split('')
+			focusIndex.value = smsCodeList.value.length - 1
+			return
+		}
+
+		if (value.length == 0) {
+			smsCodeList.value[i] = ""
+			if (i != 0) {
+				focusIndex.value = i - 1
+			}
+		} else {
+			smsCodeList.value[i] = value.slice(-1)
+			if (i != (smsCodeList.value.length - 1)) {
+				focusIndex.value = i + 1
+			}
+		}
+	}
+
+	function onFocus(i : number) {
+		focusIndex.value = i
+	}
+
+	function reGetSmsCode() {
+		if (props.reverseNumber === 0) emit('reGetSmsCode')
+	}
+
+	function requestCaptcha() {
+		focusIndex.value = -1
+		if (needCaptcha.value) captchaRef.value?.refresh(true)
+		else {
+			needCaptcha.value = true
+			nextTick(() => captchaRef.value?.setFocus(true))
+		}
+	}
+	function complete() {
+		if (isOpen.value && smsCode.value.length === 6 && (!needCaptcha.value || captcha.value.length === 4)) {
+			emit('complete', smsCode.value, captcha.value)
+		}
+	}
+	watch([smsCode, captcha], complete)
+	onBackPress(() => {
+		if (!isOpen.value) return false
+		hide()
+		return true
+	})
+
+	defineExpose({
+		show,
+		hide,
+		clear,
+		requestCaptcha
+	})
+</script>
+
+<style lang="scss" scoped>
+	.sms-code-content {
+		background-color: #FFF;
+		width: 88%;
+		max-width: 360px;
+		justify-content: center;
+		padding: 20px;
+		border-radius: 12px;
+	}
+
+	.sms-code-title,
+	.sms-code-tip {
+		text-align: left;
+		color: #1f2d26;
+	}
+
+	.sms-code-tip {
+		color: #555;
+		font-weight: 400;
+		font-size: 12px;
+		margin-top: 5px;
+	}
+
+	.code-input-list {
+		flex-direction: row;
+		justify-content: space-between;
+	}
+
+	.code-input-list-item {
+		width: 14%;
+		height: 40px;
+		border: 1px solid #d9e4db;
+		border-radius: 8px;
+		margin: 14px 0;
+		text-align: center;
+	}
+	.code-active { border-color: #42b983; box-shadow: 0 0 0 4px rgba(66, 185, 131, 0.12); }
+
+	.fab-sms-code-input-foot {
+		margin-top: 5px;
+		flex-direction: row;
+		justify-content: space-between;
+	}
+
+	.fab-sms-code-input-close {
+		font-size: 12px;
+		color: #888;
+		text-align: center;
+	}
+
+	.get-sms-code-tip,
+	.get-sms-code-tip-active {
+		font-size: 12px;
+		text-align: right;
+		color: #AAA;
+	}
+
+	.get-sms-code-tip-active {
+		color: #23744e;
+	}
+</style>

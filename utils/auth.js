@@ -2,14 +2,16 @@
  * 用户认证相关工具函数
  */
 
-const USER_INFO_KEY = 'uni-id-pages-userInfo'
+import { state } from '@/uni_modules/uni-id-pages-x/store.uts'
 
 /**
  * 获取当前用户信息
  * @returns {Object} 用户信息对象，包含 _id, nickname 等字段
  */
 export function getCurrentUser() {
-	return uni.getStorageSync(USER_INFO_KEY) || {}
+	const uid = getCurrentUserId()
+	if (!uid) return {}
+	return state.userInfo._id === uid ? state.userInfo : { _id: uid }
 }
 
 /**
@@ -17,8 +19,8 @@ export function getCurrentUser() {
  * @returns {string} 用户ID，未登录返回空字符串
  */
 export function getCurrentUserId() {
-	const userInfo = getCurrentUser()
-	return userInfo._id || ''
+	const session = uniCloud.getCurrentUserInfo()
+	return session.tokenExpired > Date.now() ? session.uid || '' : ''
 }
 
 /**

@@ -2,7 +2,7 @@
   "id": "uni-task",
   "displayName": "uni-task",
   "version": "2.1.5",
-  "description": "基于uni-app & uniCloud 的任务管理系统",
+  "description": "基于 uni-app x 蒸汽模式和 uniCloud 的任务管理系统",
   "keywords": [
     "login",
     "登录",
@@ -37,6 +37,7 @@
   "uni_modules": {
     "dependencies": [
       "uni-id-pages",
+      "uni-id-pages-x",
       "uni-forms-item",
       "uni-transition",
       "uni-forms",

@@ -2,14 +2,11 @@
 	import { version } from './package.json'
 	import store from './store/index.js'
 	import { uniAdminCacheKey } from './store/constants.js'
-	import { store as uniIdStore } from '@/uni_modules/uni-id-pages/common/store.js'
+	import initAuth from '@/uni_modules/uni-id-pages-x/init.uts'
+	import { state as account, restoreSession } from '@/uni_modules/uni-id-pages-x/store.uts'
 	import uploadFileForExtStorage from '@/js_sdk/ext-storage/uploadFileForExtStorage.js'
 
 	let platformCleanupTimer
-
-	function initApp() {
-		return store.dispatch('app/init')
-	}
 
 	// #ifdef MP-WEIXIN
 	onPageNotFound(() => {
@@ -21,8 +18,9 @@
 		// #ifdef WEB
 		console.log(`uni-task-x v${version}`)
 		// #endif
-		if (uniIdStore.hasLogin) initApp()
-		uni.$on('uni-id-pages-login-success', initApp)
+		restoreSession()
+		initAuth()
+		if (account.isLogin) store.dispatch('app/init')
 		store.commit('app/SET_THEME', uni.getStorageSync(uniAdminCacheKey.theme) || 'default')
 		uploadFileForExtStorage.init({
 			provider: 'unicloud',
@@ -47,22 +45,27 @@
 
 <style lang="scss">
 	@import '@/common/uni.css';
+	/* #ifdef WEB */
+	/* data-theme 由 Web 端设置在 body 上。 */
 	@import '@/common/theme.scss';
+	/* #endif */
 	@import '@/common/global.scss';
 	@import '@/common/uni-task.css';
+	@import '@/common/_priority.scss';
 
 	/* ===== 优先级颜色全局变量（各组件统一引用 var()） ===== */
 	page {
-		--priority-0-color: #6b7280;  /* 较低 - 灰 */
-		--priority-0-bg:    #f3f4f6;
-		--priority-1-color: #3b82f6;  /* 普通 - 蓝 */
-		--priority-1-bg:    #eff6ff;
-		--priority-2-color: #d97706;  /* 较高 - 琥珀 */
-		--priority-2-bg:    #fef3c7;
-		--priority-3-color: #dc2626;  /* 最高 - 红 */
-		--priority-3-bg:    #fee2e2;
+		--priority-0-color: #{$priority-0-color};
+		--priority-0-bg: #{$priority-0-bg};
+		--priority-1-color: #{$priority-1-color};
+		--priority-1-bg: #{$priority-1-bg};
+		--priority-2-color: #{$priority-2-color};
+		--priority-2-bg: #{$priority-2-bg};
+		--priority-3-color: #{$priority-3-color};
+		--priority-3-bg: #{$priority-3-bg};
 	}
 
+	/* #ifndef APP */
 	/* 全局按钮绿色主题 */
 	button[type="primary"] {
 		background-color: #42b983 !important;
@@ -282,6 +285,7 @@
 	.uni-popup__btn--primary {
 		color: #42b983 !important;
 	}
+	/* #endif */
 
 	/* 链接文字颜色 */
 	.uni-link {
@@ -296,6 +300,7 @@
 		border-color: #42b983 !important;
 	}
 
+	/* #ifndef APP */
 	/* ===== H5 原生 picker 组件样式 ===== */
 	/* picker 选中行高亮文字颜色 */
 	.uni-picker-view-content .uni-picker-view-mask-bottom,
@@ -347,5 +352,6 @@
 	.uni-picker-view-wrapper .uni-picker-view-group .uni-picker-view-content > div {
 		transition: color 0.2s;
 	}
+	/* #endif */
 	/* #endif */
 </style>

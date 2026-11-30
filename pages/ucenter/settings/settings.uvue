@@ -1,10 +1,10 @@
 <template>
 	<view class="settings">
 		<view class="section">
-			<view class="setting-row" hover-class="pressed" @click="openProfile(store.hasLogin)">
+			<view class="setting-row" hover-class="pressed" @click="openProfile(account.isLogin)">
 				<text class="label">个人信息</text><text class="chevron">›</text>
 			</view>
-			<view v-if="store.userInfo.mobile" class="setting-row" hover-class="pressed" @click="changePassword">
+			<view v-if="account.userInfo.mobile" class="setting-row" hover-class="pressed" @click="changePassword">
 				<text class="label">修改密码</text><text class="chevron">›</text>
 			</view>
 		</view>
@@ -24,30 +24,31 @@
 		</view>
 		<!-- #endif -->
 		<view class="login-row" hover-class="pressed" @click="changeLoginState">
-			<text class="login-text">{{ store.hasLogin ? '退出登录' : '登录' }}</text>
+			<text class="login-text">{{ account.isLogin ? '退出登录' : '登录' }}</text>
 		</view>
 	</view>
 </template>
 
 <script setup>
-	import { loginUrl, openProfile } from '../account.js'
-
-	const { store, mutations } = getCurrentInstance().proxy.$uniIdPagesStore
+	import { openProfile } from '../account.js'
+	import { state as account } from '@/uni_modules/uni-id-pages-x/store.uts'
+	import { logout } from '@/uni_modules/uni-id-pages-x/common/common.uts'
+	import { loginPage } from '@/uni_modules/uni-id-pages-x/pages/auth-form.js'
 	let loggingOut = false
 
 	function changePassword() {
-		const phone = encodeURIComponent(store.userInfo.mobile)
-		uni.navigateTo({ url: '/uni_modules/uni-id-pages/pages/retrieve/retrieve?phoneNumber=' + phone })
+		const phone = encodeURIComponent(account.userInfo.mobile)
+		uni.navigateTo({ url: '/uni_modules/uni-id-pages-x/pages/retrieve/retrieve?mobile=' + phone })
 	}
 	async function changeLoginState() {
-		if (!store.hasLogin) {
-			uni.redirectTo({ url: loginUrl() })
+		if (!account.isLogin) {
+			uni.redirectTo({ url: loginPage })
 			return
 		}
 		if (loggingOut) return
 		loggingOut = true
 		try {
-			await mutations.logout()
+			await logout()
 		} finally {
 			loggingOut = false
 		}

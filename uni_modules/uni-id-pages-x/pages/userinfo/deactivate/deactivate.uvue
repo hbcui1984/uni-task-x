@@ -1,0 +1,89 @@
+<!-- 注销（销毁）账号 -->
+<template>
+	<uni-id-pages-x-auth-layout title="注销账号">
+		<text class="words">{{ words }}</text>
+		<view class="button-group">
+			<button @click="nextStep" :disabled="closing" class="button-group-btn button-group-btn-next" type="default">下一步</button>
+			<button @click="cancel" :disabled="closing" class="button-group-btn" type="primary">取消</button>
+		</view>
+	</uni-id-pages-x-auth-layout>
+</template>
+
+<script setup lang="ts">
+	import { logout } from '../../../common/common.uts'
+	import { requireSuccess, showError } from '../../auth-form.js'
+	const closing = ref(false)
+	const words = ref(`一、注销是不可逆操作，注销后:\n
+    1.帐号将无法登录、无法找回。\n
+    2.帐号所有信息都会清除(个人身份信息、粉丝数等;发布的作品、评论、点赞等;交易信息等)，你的朋友将无法通过本应用帐号联系你，请自行备份相关信息和数据。\n
+二、重要提示\n
+    1.封禁帐号(永久封禁、社交封禁、直播权限封禁)不能申请注销。\n
+    2.注销后，你的身份证、三方帐号(微信、QQ、微博、支付宝)、手机号等绑定关系将解除，解除后可以绑定到其他帐号。\n
+    3.注销后，手机号可以注册新的帐号，新帐号不会存在之前帐号的任何信息(作品、粉丝、评论、个人信息等)。\n
+    4.注销本应用帐号前，需尽快处理帐号下的资金问题。\n
+    5.视具体帐号情况而定，注销最多需要7天。`)
+
+	function cancel() {
+		uni.navigateBack()
+	}
+
+	function nextStep() {
+		if (closing.value) return
+		uni.showModal({
+			content: '已经仔细阅读注销提示，知晓可能带来的后果，并确认要注销',
+			cancelText: "返回",
+			confirmText: "确定",
+			confirmColor: '#23744e',
+			success: async (e) => {
+				if (!e.confirm || closing.value) return
+				closing.value = true
+				try {
+					const uniIdCo = uniCloud.importObject('uni-id-co', { customUI: true })
+					requireSuccess(await uniIdCo.closeAccount())
+					logout()
+				} catch (error) {
+					closing.value = false
+					showError(error, '注销账号失败')
+				}
+			}
+		})
+	}
+</script>
+
+<style scoped>
+
+	.words {
+		color: #1f2d26;
+		line-height: 26px;
+		font-size: 14px;
+	}
+
+	.button-group {
+		flex-direction: row;
+		width: 100%;
+		height: 60px;
+		justify-content: space-around;
+		align-items: center;
+		margin-top: 14px;
+	}
+
+	.button-group-btn {
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+		border-radius: 12px;
+		border: solid 1px #42b983;
+		background-color: #42b983;
+		color: #fff;
+		width: 46%;
+		height: 42px;
+		padding: 0;
+		line-height: 42px;
+		font-size: 16px;
+	}
+
+	.button-group-btn-next {
+		color: #23744e;
+		background-color: #fff;
+	}
+</style>

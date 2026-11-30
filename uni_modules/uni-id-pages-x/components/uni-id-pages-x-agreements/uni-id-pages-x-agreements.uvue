@@ -1,0 +1,225 @@
+<template>
+	<view class="agreements-root" v-if="needAgreements">
+			<checkbox-group @change="setAgree">
+				<checkbox class="checkbox" style="transform: scale(0.7);margin-right: -6px;padding-right: 3px;margin-left: 1px;"
+					color="#42b983" :checked="accepted" value="agreement">
+					<text class="checkbox-text">同意</text>
+				</checkbox>
+			</checkbox-group>
+			<view class="content">
+				<view class="agreements-item" v-for="(agreement,index) in agreements" :key="index">
+					<text class="agreement text" @click="navigateTo(index)">{{ agreement.title }}</text>
+					<text class="text and" v-if="hasAnd(index)"> 和 </text>
+				</view>
+			</view>
+
+		<AuthPopup ref="popup" type="center" mask-background-color="rgba(0, 0, 0, 0.35)" @close="popupShow = false" @clickMask="cancel">
+			<view class="popup-content">
+				<view class="popup-header">
+					<uni-id-pages-x-icons :size="18" color="#23744e" type="advert" />
+					<text class="popup-title">请先阅读并同意</text>
+				</view>
+				<view class="content">
+					<view class="agreements-item" v-for="(agreement,index) in agreements" :key="index">
+						<text class="agreement popup-text" @click="navigateTo(index)">{{ agreement.title }}</text>
+						<text class="popup-text and" v-if="hasAnd(index)"> 和 </text>
+					</view>
+				</view>
+				<view class="btn-group popup-btn-group">
+					<text class="btn popup-btn" @click="cancel">取消</text>
+					<text class="btn confirm popup-btn popup-btn-confirm" @click="confirm">同意</text>
+				</view>
+			</view>
+		</AuthPopup>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import config from '@/uni_modules/uni-id-pages-x/config.uts';
+	import { state } from '@/uni_modules/uni-id-pages-x/store.uts';
+	import AuthPopup from '@/uni_modules/uni-popup/components/uni-popup/uni-popup.uvue'
+
+	type Agreement = {
+		url : string,
+		title : string
+	}
+
+	let confirmCallBack = () : void => {}
+
+	const props = defineProps({
+		scope: {
+			type: String,
+			default: "login"
+		}
+	})
+
+	const popupShow = ref<boolean>(false)
+	const popup = ref<UniPopupComponentPublicInstance | null>(null)
+	const accepted = ref(false)
+	const needAgreements = computed(() => agreements.value.length > 0 && config.agreements?.scopeList?.includes(props.scope))
+
+	const agreements = computed(() : Agreement[] => {
+		const agreements = config.agreements
+		if (agreements == null) {
+			return []
+		}
+		return [{
+			"url": agreements.serviceUrl,
+			"title": "用户服务协议"
+		},
+		{
+			"url": agreements.privacyUrl,
+			"title": "隐私政策条款"
+		}] as Agreement[]
+	})
+
+	function hasAnd(index : number) : boolean {
+		return agreements.value.length - 1 > index
+	}
+
+	function navigateTo(index : number) {
+		const title = agreements.value[index].title
+		const url = agreements.value[index].url
+		uni.navigateTo({
+			"url": "/uni_modules/uni-id-pages-x/pages/common/webview/webview?url=" + encodeURIComponent(url) + "&title=" + encodeURIComponent(title),
+			fail: (e) => {
+				console.error(e)
+			}
+		})
+	}
+
+	function setAgree(event : CheckboxGroupChangeEvent) {
+		accepted.value = event.detail.value.includes('agreement')
+		state.pendingAgreements = !accepted.value
+	}
+
+	function showPopupAgreements(callback : () => void) {
+		if (popupShow.value) return
+		state.pendingAgreements = !!needAgreements.value && !accepted.value
+		if (!state.pendingAgreements) {
+			callback()
+			return
+		}
+		confirmCallBack = callback
+		popupShow.value = true
+		popup.value?.open()
+	}
+
+	function closePopup() {
+		popupShow.value = false
+		popup.value?.close()
+	}
+
+	function cancel() {
+		state.pendingAgreements = true
+		closePopup()
+	}
+
+	function confirm() {
+		if (!popupShow.value) return
+		accepted.value = true
+		state.pendingAgreements = false
+		closePopup()
+		confirmCallBack()
+	}
+
+	onMounted(() => {
+		state.pendingAgreements = !!needAgreements.value
+	})
+	onBackPress(() => {
+		if (!popupShow.value) return false
+		cancel()
+		return true
+	})
+
+	defineExpose({
+		showPopupAgreements
+	})
+</script>
+
+<style lang="scss" scoped>
+	.agreements-root {
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-start;
+		margin-left: -9px;
+	}
+
+	.checkbox-text {
+		transform: scale(1.3);
+		margin-left: 3px;
+		color: #8a8f8b;
+		font-size: 12px;
+	}
+
+	.agreements-item {
+		flex-direction: row;
+	}
+
+	.text {
+		line-height: 26px;
+		font-size: 12px;
+	}
+
+	.popup-text {
+		line-height: 30px;
+		font-size: 14px;
+	}
+
+	.agreement {
+		color: #23744e;
+		/* #ifdef WEB */
+		cursor: pointer;
+		/* #endif */
+	}
+
+	.content {
+		padding: 5px 0;
+		flex-wrap: wrap;
+		flex-direction: row;
+	}
+
+	.popup-content {
+		background-color: #FFF;
+		padding-bottom: 0;
+		border-radius: 10px;
+		width: 84%;
+		max-width: 360px;
+		padding: 15px;
+	}
+
+	.popup-header {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding-top: 5px;
+	}
+
+	.popup-title {
+		color: #1f2d26;
+		font-size: 16px;
+		margin: 15px 0;
+		padding-left: 5px;
+	}
+
+	.popup-btn-group {
+		border-top: 1px solid #eee;
+		flex-direction: row;
+		justify-content: space-around;
+		margin-top: 10px;
+	}
+
+	.popup-btn {
+		flex: 1;
+		text-align: center;
+		color: #666;
+		height: 45px;
+		line-height: 45px;
+		font-size: 14px;
+	}
+
+	.popup-btn-confirm {
+		color: #23744e;
+		border-left: solid 1px #eee;
+	}
+</style>

@@ -1,0 +1,178 @@
+<template>
+	<uni-id-pages-x-auth-layout title="个人资料">
+		<view class="list">
+			<view class="item">
+				<text class="item-title">头像</text>
+				<uni-id-pages-x-avatar ref="avatar" width="60px" height="60px" :border="false"
+					:readOnly="!isLogin"></uni-id-pages-x-avatar>
+			</view>
+			<view class="item">
+				<text class="item-title">昵称</text>
+				<view @click="setNickname" class="item-content">
+					<text class="item-unset" v-if="!isLogin">未登录</text>
+					<text class="item-value" v-else-if="hasNickname">{{nickname}}</text>
+					<text class="item-unset" v-else>未设置</text>
+					<uni-id-pages-x-icons v-if="isLogin" :size="16" type="right-arrow"
+						class="link-icon"></uni-id-pages-x-icons>
+				</view>
+			</view>
+			<view class="item">
+				<text class="item-title">手机号码</text>
+				<view @click="bindmobile" class="item-content">
+					<text class="item-value" v-if="userInfo['mobile'] != null">{{userInfo['mobile']}}</text>
+					<text class="item-unset" v-else>未绑定</text>
+					<uni-id-pages-x-icons :size="16" type="right-arrow" class="link-icon"></uni-id-pages-x-icons>
+				</view>
+			</view>
+			<view class="item" v-if="isLogin && userInfo.email">
+				<text class="item-title">电子邮箱</text><text class="item-value">{{ userInfo.email }}</text>
+			</view>
+			<!-- #ifdef APP -->
+			<view class="item" v-if="isLogin" @click="openRealname">
+				<text class="item-title">实名认证</text>
+				<text class="item-value">{{ userInfo.realNameInfo?.authStatus == 2 ? '已认证' : '未认证' }}</text>
+				<uni-id-pages-x-icons :size="16" type="right-arrow" class="link-icon" />
+			</view>
+			<!-- #endif -->
+			<view class="item" v-if="isLogin && hasPassword" @click="changePassword">
+				<text class="item-title">修改密码</text><uni-id-pages-x-icons :size="16" type="right-arrow" class="link-icon" />
+			</view>
+		</view>
+		<view class="list">
+			<view v-if="isLogin" @click="deactivate" class="item">
+				<text class="item-title">注销账号</text>
+				<uni-id-pages-x-icons :size="16" type="right-arrow" class="link-icon"></uni-id-pages-x-icons>
+			</view>
+			<view class="item"  v-if="isLogin && showLoginManage" @click="logout">
+				<text class="item-title">退出登录</text>
+				<uni-id-pages-x-icons :size="16" type="right-arrow" class="link-icon"></uni-id-pages-x-icons>
+			</view>
+		</view>
+		<button v-if="showLoginManage && !isLogin" @click="login" type="primary" class="auth-submit">去登录</button>
+	</uni-id-pages-x-auth-layout>
+</template>
+
+<script setup lang="ts">
+	import { state } from '@/uni_modules/uni-id-pages-x/store.uts';
+	import { logout as doLogout } from '@/uni_modules/uni-id-pages-x/common/common.uts';
+	import { requireSuccess, showError } from '../auth-form.js'
+
+	const showLoginManage = ref(true)
+	const hasPassword = ref(false)
+
+	const userInfo = computed(() : Record<string, any> => {
+		return state.userInfo
+	})
+
+	const isLogin = computed(() : boolean => {
+		return state.isLogin
+	})
+
+	const nickname = computed(() : string => {
+		const value = userInfo.value.nickname
+		return value == null ? '' : value
+	})
+
+	const hasNickname = computed(() : boolean => {
+		return nickname.value.trim().length > 0
+	})
+
+	onLoad((options : OnLoadOptions) => {
+		const value = options["showLoginManage"]
+		showLoginManage.value = value == null ? true : value == "true"
+	})
+	onPageShow(async () => {
+		hasPassword.value = false
+		if (!state.isLogin) return
+		try {
+			const co = uniCloud.importObject('uni-id-co', { customUI: true })
+			const account = await co.getAccountInfo()
+			requireSuccess(account)
+			hasPassword.value = account.isPasswordSet === true
+		} catch (error) {
+			showError(error, '未能读取账号信息')
+		}
+	})
+	function changePassword() { uni.navigateTo({ url: '/pages/ucenter/change-password' }) }
+	function openRealname() { uni.navigateTo({ url: '/uni_modules/uni-id-pages-x/pages/userinfo/realnameAuth/realnameAuth' }) }
+
+	function setNickname() {
+		if (!isLogin.value) return login()
+		uni.navigateTo({
+			"url": "/uni_modules/uni-id-pages-x/pages/userinfo/setNickname/setNickname"
+		})
+	}
+
+	function bindmobile() {
+		if (!isLogin.value) return login()
+		uni.navigateTo({
+			url: "/uni_modules/uni-id-pages-x/pages/userinfo/bindMobile/bindMobile"
+		})
+	}
+
+	function deactivate() {
+		uni.navigateTo({
+			url: "/uni_modules/uni-id-pages-x/pages/userinfo/deactivate/deactivate"
+		})
+	}
+
+	function logout() {
+		doLogout()
+	}
+
+	function login() {
+		uni.navigateTo({
+			url: "/uni_modules/uni-id-pages-x/pages/login/login"
+		})
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '../../common/common.scss';
+
+	.list {
+		position: relative;
+		background-color: #fff;
+		margin-bottom: 14px;
+		border-radius: 12px;
+		border: 1px solid #d9e4db;
+		overflow: hidden;
+	}
+
+	.item {
+		display: flex;
+		flex-direction: row;
+		border-bottom: 1px solid #eef3ef;
+		align-items: center;
+		padding: 15px 15px;
+	}
+
+	.item-title {
+		font-size: 14px;
+		flex: 1;
+		color: #1f2d26;
+	}
+
+	.item-content {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.item-value {
+		color: #486754;
+		font-size: 12px;
+	}
+
+	.item-unset {
+		color: #aaa;
+		font-size: 12px;
+	}
+
+	.link-icon {
+		margin-left: 5px;
+		width: 13px;
+	}
+
+</style>

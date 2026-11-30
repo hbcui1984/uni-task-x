@@ -81,7 +81,8 @@
 	// #ifdef WEB
 	import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 	import store from '@/store/index.js'
-	import { store as uniIdStore, mutations as uniIdMutations } from '@/uni_modules/uni-id-pages/common/store.js'
+	import { state as account } from '@/uni_modules/uni-id-pages-x/store.uts'
+	import { logout as logoutAccount } from '@/uni_modules/uni-id-pages-x/common/common.uts'
 	// 保留 Web 弹窗的居中布局和 Esc 关闭行为。
 	import WebPopup from '@/uni_modules/uni-popup/components/uni-popup/uni-popup.vue'
 	import ErrorLog from './components/error-log.uvue'
@@ -97,7 +98,14 @@
 	const errorLogsPopup = ref(null)
 	const appName = computed(() => store.state.app.appName)
 	const logs = computed(() => store.state.error.logs)
-	const userInfo = computed(() => uniIdStore.userInfo)
+	const userInfo = computed(() => account.userInfo)
+	const themeIndex = computed(() => store.state.app.theme === 'green' ? 1 : 0)
+
+	function changeTheme(event) {
+		const index = Number(event?.detail?.value ?? event)
+		const theme = index === 1 ? 'green' : 'default'
+		if (store.state.app.theme !== theme) store.commit('app/SET_THEME', theme)
+	}
 
 	function showErrorLogs() {
 		popupMenuOpened.value = false
@@ -106,7 +114,7 @@
 
 	function logout() {
 		popupMenuOpened.value = false
-		uniIdMutations.logout()
+		logoutAccount()
 	}
 
 	function toggleSidebar() {
@@ -123,7 +131,7 @@
 
 	function changePassword() {
 		uni.navigateTo({
-			url: '/uni_modules/uni-id-pages/pages/userinfo/change_pwd/change_pwd',
+			url: '/pages/ucenter/change-password',
 			complete: () => {
 				popupMenuOpened.value = false
 			}
@@ -196,6 +204,7 @@
 		height: 100%;
 		padding: 0 24px;
 		display: flex;
+		flex-direction: row;
 		justify-content: space-between;
 		align-items: center;
 	}
@@ -203,6 +212,7 @@
 	.logo {
 		min-width: 223px;
 		display: flex;
+		flex-direction: row;
 		align-items: center;
 		transition: all 0.25s ease;
 
@@ -259,10 +269,12 @@
 
 	.navbar-left {
 		display: flex;
+		flex-direction: row;
 		align-items: center;
 
 		.nav-links {
 			display: flex;
+			flex-direction: row;
 			align-items: center;
 			margin-left: 32px;
 			gap: 8px;
@@ -316,6 +328,7 @@
 
 	.username {
 		display: flex;
+		flex-direction: row;
 		align-items: center;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -328,6 +341,7 @@
 
 	.navbar-menu {
 		display: flex;
+		flex-direction: column;
 	}
 
 	.menu-item {
@@ -367,6 +381,7 @@
 
 	.navbar-right {
 		display: flex;
+		flex-direction: row;
 		justify-content: flex-end;
 		align-items: center;
 	}
@@ -422,6 +437,7 @@
 
 	.navbar-user {
 		display: flex;
+		flex-direction: row;
 		justify-content: center;
 		align-items: center;
 	}
@@ -459,6 +475,7 @@
 	/* 小屏时，弹出下拉菜单 */
 	.popup-menu .navbar-menu {
 		display: flex;
+		flex-direction: column;
 	}
 
 	.popup-menu .popup-menu__arrow,

@@ -1,0 +1,45 @@
+<template>
+	<uni-id-pages-x-input ref="inputRef" title="图形验证码" placeholder="请输入图形验证码" :maxlength="4"
+		:model-value="modelValue" @update:modelValue="emit('update:modelValue', $event)" @confirm="emit('confirm')">
+		<template #suffix>
+			<view class="captcha-image" @click="refresh(true)">
+				<image v-if="src" class="captcha-image" :src="src" mode="aspectFit" />
+				<text v-else class="captcha-reload">{{ loading ? '加载中' : '换一张' }}</text>
+			</view>
+		</template>
+	</uni-id-pages-x-input>
+</template>
+
+<script setup>
+	import { showError } from '../../pages/auth-form.js'
+	const props = defineProps({ scene: { type: String, required: true }, modelValue: { type: String, default: '' } })
+	const emit = defineEmits(['update:modelValue', 'confirm'])
+	const inputRef = ref(null)
+	const src = ref('')
+	const loading = ref(false)
+	function setFocus(value) { inputRef.value?.setFocus(value) }
+	async function refresh(focus = false) {
+		if (loading.value) return
+		loading.value = true
+		src.value = ''
+		emit('update:modelValue', '')
+		if (focus) setFocus(true)
+		try {
+			const co = uniCloud.importObject('uni-captcha-co', { customUI: true })
+			const result = await co.getImageCaptcha({ scene: props.scene, isUniAppX: true })
+			if (!result?.captchaBase64 || result.errCode) throw result
+			src.value = result.captchaBase64
+		} catch (error) {
+			showError(error, '验证码加载失败，请点击换一张')
+		} finally {
+			loading.value = false
+		}
+	}
+	onMounted(() => refresh())
+	defineExpose({ setFocus, refresh })
+</script>
+
+<style scoped>
+	.captcha-image { width: 90px; height: 36px; justify-content: center; align-items: center; }
+	.captcha-reload { color: #23744e; font-size: 13px; }
+</style>

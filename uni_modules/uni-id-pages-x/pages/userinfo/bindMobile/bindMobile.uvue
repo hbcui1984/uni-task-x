@@ -1,0 +1,35 @@
+<template>
+	<uni-id-pages-x-auth-layout title="绑定手机号码">
+		<uni-id-pages-x-smsCode ref="smsCodeRef" scene="bind-mobile-by-sms" title="验证并绑定手机号"
+			@request="sendSmsCode" @input="bindMobileBySms" />
+		<button class="auth-submit" :class="{ 'auth-submit-disabled': busy }" type="primary" :loading="busy" :disabled="busy" @click="sendSmsCode">获取验证码</button>
+	</uni-id-pages-x-auth-layout>
+</template>
+
+<script setup>
+	import { mutations } from '../../../store.uts'
+	import { needsCaptcha, requireSuccess, showError } from '../../auth-form.js'
+	const smsCodeRef = ref(null)
+	const busy = ref(false)
+	function sendSmsCode() { if (!busy.value) smsCodeRef.value?.sendSmsCode() }
+	async function bindMobileBySms(params) {
+		if (busy.value) return
+		busy.value = true
+		try {
+			const uniIdCo = uniCloud.importObject('uni-id-co', { customUI: true })
+			requireSuccess(await uniIdCo.bindMobileBySms(params))
+			smsCodeRef.value?.hideCodeInput()
+			mutations.updateUserInfo({ mobile: params.mobile })
+			uni.showModal({ title: '手机号已绑定', content: params.mobile, showCancel: false, confirmColor: '#23744e', success: () => uni.navigateBack() })
+		} catch (error) {
+			busy.value = false
+			if (needsCaptcha(error)) smsCodeRef.value?.requestCaptcha()
+			else smsCodeRef.value?.clearCodeInput()
+			showError(error, '绑定手机号失败')
+		}
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '../../../common/common.scss';
+</style>

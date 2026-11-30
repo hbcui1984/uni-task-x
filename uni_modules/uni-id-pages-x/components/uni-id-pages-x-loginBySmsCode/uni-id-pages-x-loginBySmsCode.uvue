@@ -1,0 +1,40 @@
+<template>
+	<view style="overflow: visible">
+		<text class="auth-tip">未注册的手机号验证通过后将自动注册</text>
+		<uni-id-pages-x-smsCode ref="smsCodeRef" scene="login-by-sms" @request="sendSmsCode" @input="login" />
+		<uni-id-pages-x-agreements ref="agreementsRef" scope="login" />
+		<button class="auth-submit" :class="{ 'auth-submit-disabled': busy }" type="primary" :disabled="busy" :loading="busy" @click="sendSmsCode">获取手机验证码</button>
+	</view>
+</template>
+
+<script setup>
+	import { finishLogin, needsCaptcha, showError, usePageEnter } from '../../pages/auth-form.js'
+	const smsCodeRef = ref(null)
+	const agreementsRef = ref(null)
+	const busy = ref(false)
+	usePageEnter(sendSmsCode)
+	function sendSmsCode() {
+		if (busy.value) return
+		agreementsRef.value?.showPopupAgreements(() => smsCodeRef.value?.sendSmsCode())
+	}
+	function login(params) {
+		agreementsRef.value?.showPopupAgreements(async () => {
+			if (busy.value) return
+			busy.value = true
+			try {
+				const uniIdCo = uniCloud.importObject('uni-id-co', { customUI: true })
+				finishLogin(await uniIdCo.loginBySms(params))
+				smsCodeRef.value?.hideCodeInput()
+			} catch (error) {
+				busy.value = false
+				if (needsCaptcha(error)) smsCodeRef.value?.requestCaptcha()
+				else smsCodeRef.value?.clearCodeInput()
+				showError(error, '短信验证失败')
+			}
+		})
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '../../common/common.scss';
+</style>
