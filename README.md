@@ -1,6 +1,6 @@
-# uni-task
+# uni-task-x
 
-基于 uni-app + uniCloud 的轻量级团队任务管理系统，适用于中小型团队的项目协作。一套代码，多端运行。
+基于 uni-app x 和 uniCloud 的团队任务管理系统。App 使用蒸汽字节码，桌面 Web 保留项目导航、筛选和任务拖拽。升级步骤、Vue 绿登录页定制和各端验收结果见[迁移记录](docs/uni-app-x-migration.md)。
 
 ## 功能特性
 
@@ -57,24 +57,24 @@
 
 | 类别 | 技术 |
 |------|------|
-| 前端框架 | uni-app (Vue 3) |
+| 前端框架 | uni-app x、Vue 3 组合式 API |
 | 状态管理 | Vuex |
 | UI 组件库 | uni-ui |
 | 后端服务 | uniCloud |
-| 用户认证 | uni-id |
+| 用户认证 | uni-id-pages-x、uni-id-co |
 
 ## 支持平台
 
 - H5
-- 各家小程序
+- 微信小程序
 - iOS App
 - Android App
-- HarmonyOS
+- HarmonyOS 的运行验收待完成
 
 ## 项目结构
 
 ```
-uni-task/
+uni-task-x/
 ├── components/              # 自定义组件
 │   ├── TaskList/           # 任务列表组件（支持拖拽）
 │   └── TaskDetail/         # 任务详情组件集
@@ -87,7 +87,7 @@ uni-task/
 │   └── modules/            # 模块：task/user/app/error
 ├── utils/                   # 工具函数
 ├── common/                  # 公共样式与主题配置
-├── uniCloud-aliyun/        # 云开发
+├── uniCloud-alipay/        # 云开发
 │   └── cloudfunctions/     # 云函数/云对象
 │       ├── task-co/        # 任务云对象
 │       ├── project-co/     # 项目云对象
@@ -107,10 +107,10 @@ uni-task/
 
 ```bash
 # 克隆项目
-git clone https://github.com/hbcui1984/uni-task.git
+git clone https://github.com/hbcui1984/uni-task-x.git
 
 # 进入项目目录
-cd uni-task
+cd uni-task-x
 
 # 安装依赖
 npm install
@@ -119,21 +119,11 @@ npm install
 ### 云服务配置
 
 1. 使用 HBuilderX 打开项目
-2. 右键点击 `uniCloud-aliyun` 目录 → 「关联云服务空间」
-3. 右键点击 `cloudfunctions` 目录 → 「上传所有云函数、公共模块及 actions」
-4. 右键点击 `database` 目录 → 「初始化云数据库」
+2. 在 `uniCloud-alipay` 目录检查支付宝云服务空间关联。开发使用 uniCloud 本地调试。
 
 ### 运行项目
 
-```bash
-# H5
-npm run dev:h5
-
-# 微信小程序
-npm run dev:mp-weixin
-
-# App（使用 HBuilderX 运行到模拟器或真机）
-```
+在 HBuilderX 的「运行」菜单选择浏览器、微信开发者工具、模拟器或真机。桌面 Web 优先使用 Chrome。云对象单测可运行 `npm run test:unit`。
 
 ## 数据库设计
 

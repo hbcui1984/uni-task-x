@@ -2,44 +2,44 @@
 
 ## 项目概述
 
-**uni-task** 是一个基于 uni-app + uniCloud 的轻量级团队任务管理系统，适用于中小型团队的项目协作。
+**uni-task-x** 是基于 uni-app x 蒸汽模式与 uniCloud 的团队任务管理系统。当前页面、认证插件定制和验收范围见 [迁移记录](docs/uni-app-x-migration.md)。
 
 - **版本**: 2.1.5
-- **框架**: uni-app (Vue 3)
-- **后端**: uniCloud (阿里云/腾讯云)
+- **框架**: uni-app x (Vue 3，App 使用蒸汽字节码)
+- **后端**: uniCloud（本项目关联支付宝云）
 - **状态管理**: Vuex
-- **用户认证**: uni-id
+- **用户认证**: uni-id-pages-x 前端，沿用 uni-id-co 云对象
 - **主题色**: Vue 绿 (#42b983)
 
 ## 目录结构
 
 ```
-uni-task/
+uni-task-x/
 ├── components/              # 自定义组件
 │   ├── CustomNavBar/       # 自定义导航栏
 │   ├── TaskDetail/         # 任务详情组件集
-│   │   ├── SubTaskList.vue     # 子任务列表
-│   │   ├── TaskAttachments.vue # 附件管理
-│   │   ├── TaskDescription.vue # 任务描述
-│   │   ├── TaskHeader.vue      # 任务头部
-│   │   └── TaskInfo.vue        # 任务信息
+│   │   ├── SubTaskList.uvue     # 子任务列表
+│   │   ├── TaskAttachments.uvue # 附件管理
+│   │   ├── TaskDescription.uvue # 任务描述
+│   │   ├── TaskHeader.uvue      # 任务头部
+│   │   └── TaskInfo.uvue        # 任务信息
 │   └── TaskList/           # 任务列表组件（支持拖拽）
 ├── pages/                   # 页面
 │   ├── opendb-projects/    # 项目管理页面
-│   │   ├── list.vue        # 项目列表（首页）
-│   │   ├── list-archived.vue # 已归档项目列表
-│   │   ├── add.vue         # 新建项目
-│   │   ├── edit.vue        # 编辑项目
-│   │   ├── member.vue      # 成员管理
-│   │   └── join.vue        # 加入项目
+│   │   ├── list.uvue        # 项目列表（首页）
+│   │   ├── list-archived.uvue # 已归档项目列表
+│   │   ├── add.uvue         # 新建项目
+│   │   ├── edit.uvue        # 编辑项目
+│   │   ├── member.uvue      # 成员管理
+│   │   └── join.uvue        # 加入项目
 │   ├── opendb-task/        # 任务管理页面
-│   │   ├── list.vue        # 任务列表（主页面，39KB+）
-│   │   ├── detail.vue      # 任务详情（最大页面，87KB+）
-│   │   ├── add.vue         # 新建任务
-│   │   ├── edit.vue        # 编辑任务
-│   │   ├── myTask.vue      # 我的任务
-│   │   ├── list-done.vue   # 已完成任务
-│   │   └── list-archived.vue # 已归档任务
+│   │   ├── list.uvue        # 任务列表
+│   │   ├── detail.uvue      # 任务详情
+│   │   ├── add.uvue         # 新建任务
+│   │   ├── edit.uvue        # 编辑任务
+│   │   ├── myTask.uvue      # 我的任务
+│   │   ├── list-done.uvue   # 已完成任务
+│   │   └── list-archived.uvue # 已归档任务
 │   ├── task-logs/          # 项目动态
 │   ├── ucenter/            # 用户中心
 │   └── error/              # 错误页面
@@ -64,8 +64,8 @@ uni-task/
 │   ├── uni.css             # uni-app 公共样式
 │   └── appInit.js          # 应用初始化
 ├── js_sdk/                  # JS SDK
-│   └── uni-id-pages/       # uni-id 页面 store
-├── uniCloud-aliyun/        # 云开发
+│   └── validator/          # 业务表单校验
+├── uniCloud-alipay/        # 云开发
 │   ├── cloudfunctions/     # 云函数/云对象
 │   │   ├── task-co/        # 任务云对象
 │   │   ├── project-co/     # 项目云对象
@@ -141,7 +141,7 @@ uni-task/
 
 ### pages.json
 - 首页：`pages/opendb-projects/list`
-- 登录页：`uni_modules/uni-id-pages/pages/login/login-withpwd`
+- 登录页：`uni_modules/uni-id-pages-x/pages/login/login`
 - 支持 topWindow（宽屏适配，≥800px）
 - uniIdRouter 配置自动登录拦截
 
@@ -158,14 +158,14 @@ uni-task/
 - 不要提示用户上传云对象/云函数
 
 ### 代码规范
-1. Vue 3 Composition API 与 Options API 混用
+1. 注册业务页面使用 `.uvue` 和 Vue 3 `<script setup>`，蒸汽模式使用组合式组件
 2. 条件编译：`#ifdef VUE3` / `#ifdef H5` 等
 3. 使用 Vuex 进行状态管理
 4. 云对象调用使用 `uniCloud.importObject()`
 
 ### 样式规范
 - 主题色：Vue 绿 `#42b983`
-- 全局样式在 `App.vue` 中统一覆盖
+- 全局主题从 `App.uvue` 引入，认证组件自身负责输入焦点、协议和按钮的颜色
 - 支持 SCSS 预处理
 - 响应式布局支持
 
