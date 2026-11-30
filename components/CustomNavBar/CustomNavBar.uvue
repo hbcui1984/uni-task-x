@@ -1,17 +1,17 @@
 <template>
-	<view class="custom-navbar" :style="{ paddingTop: statusBarHeight + 'px' }">
-		<view class="navbar-container" :style="capsuleRightPadding ? { paddingRight: capsuleRightPadding + 'px' } : {}">
+	<view class="custom-navbar" :class="{ 'custom-navbar-wide': wide }" :style="{ paddingTop: statusBarHeight + 'px' }">
+		<view class="navbar-container" :class="{ 'navbar-container-wide': wide }" :style="capsuleRightPadding ? { paddingRight: capsuleRightPadding + 'px' } : {}">
 			<!-- 左侧返回按钮 -->
 			<view class="navbar-left" @click="handleBack">
-				<view class="back-button">
-					<text class="back-icon">‹</text>
+				<view class="back-button" :class="{ 'back-button-wide': wide }" hover-class="back-button-pressed">
+					<text class="back-icon" :class="{ 'back-icon-small': small }">‹</text>
 				</view>
 				<text v-if="showBackText" class="back-text">返回</text>
 			</view>
 
 			<!-- 中间标题 -->
-			<view class="navbar-center">
-				<text class="navbar-title">{{ title }}</text>
+			<view class="navbar-center" :class="{ 'navbar-center-small': small }">
+				<text class="navbar-title" :class="{ 'navbar-title-small': small }">{{ title }}</text>
 				<text v-if="subtitle" class="navbar-subtitle">{{ subtitle }}</text>
 			</view>
 
@@ -24,6 +24,8 @@
 </template>
 
 <script setup>
+	import { BREAKPOINTS } from '@/utils/responsive.js'
+
 	defineOptions({ name: 'CustomNavBar' })
 
 	const props = defineProps({
@@ -61,6 +63,10 @@
 	const emit = defineEmits(['back'])
 	const statusBarHeight = ref(0)
 	const capsuleRightPadding = ref(0)
+	const windowWidth = ref(uni.getWindowInfo().windowWidth)
+	const small = computed(() => windowWidth.value <= BREAKPOINTS.SMALL_MOBILE)
+	const wide = computed(() => windowWidth.value >= BREAKPOINTS.TABLET)
+	onResize(({ size }) => { windowWidth.value = size.windowWidth })
 
 	onMounted(() => {
 		const windowInfo = uni.getWindowInfo()
@@ -114,7 +120,6 @@
 	align-items: center;
 	min-width: 60px;
 	flex-shrink: 0;
-	cursor: pointer;
 	position: relative;
 	z-index: 1;
 }
@@ -131,14 +136,18 @@
 	transition: var(--transition-base);
 }
 
-.back-button:hover {
-	background-color: var(--color-gray-1);
-}
-
-.back-button:active {
+.back-button-pressed {
 	background-color: var(--color-gray-2);
 	transform: scale(0.95);
 }
+
+/* #ifdef WEB */
+.navbar-left { cursor: pointer; }
+.back-button:hover {
+	background-color: var(--color-gray-1);
+}
+.back-button-wide:hover { background-color: var(--color-bg-hover); }
+/* #endif */
 
 .back-icon {
 	font-size: 32px;
@@ -193,7 +202,9 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
+	/* #ifndef APP */
 	gap: var(--spacing-sm);
+	/* #endif */
 	min-width: 60px;
 	justify-content: flex-end;
 	flex-shrink: 0;
@@ -202,34 +213,17 @@
 }
 
 /* ===== 响应式优化 ===== */
-@media (max-width: 375px) {
-	.navbar-title {
-		font-size: var(--font-size-base);
-	}
-
-	.back-icon {
-		font-size: 28px;
-	}
-
-	.navbar-center {
-		width: 50%;
-	}
-}
+.navbar-title-small { font-size: var(--font-size-base); }
+.back-icon-small { font-size: 28px; }
+.navbar-center-small { width: 50%; }
 
 /* PC 端优化 */
-@media (min-width: 800px) {
-	.custom-navbar {
-		box-shadow: var(--shadow-sm);
-	}
-
-	.navbar-container {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 0 var(--spacing-xl);
-	}
-
-	.back-button:hover {
-		background-color: var(--color-bg-hover);
-	}
+.custom-navbar-wide { box-shadow: var(--shadow-sm); }
+.navbar-container-wide {
+	width: 100%;
+	max-width: 1200px;
+	box-sizing: border-box;
+	margin: 0 auto;
+	padding: 0 var(--spacing-xl);
 }
 </style>

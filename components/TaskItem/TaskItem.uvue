@@ -3,7 +3,7 @@
 		<checkbox class="mobile-checkbox" :checked="task.status === 2" color="#42b983" @click.stop="emit('finish', task._id)" />
 		<view class="mobile-task-content">
 			<view class="mtask-title-row">
-				<text class="task-title" :class="{ 'task-completed': task.status === 2 }">{{ task.title }}</text>
+				<text class="task-title" :max-lines="2" :class="{ 'task-completed': task.status === 2 }">{{ task.title }}</text>
 				<text v-if="task.status === 1" class="task-in-progress">{{ getStatusText(task.status) }}</text>
 				<view v-if="task.subtaskCount?.total > 0" class="mtask-subtask">
 					<TaskGlyph type="list" :size="11" color="#9ca3af" />
@@ -16,7 +16,7 @@
 					<view v-else class="mtask-avatar" :style="{ backgroundColor: getAvatarColor(assigneeName) }">
 						<text class="mtask-initial">{{ assigneeName.trim().slice(0, 1).toUpperCase() }}</text>
 					</view>
-					<text class="mtask-chip-text mtask-assignee-name">{{ assigneeName }}</text>
+					<text class="mtask-chip-text mtask-assignee-name" :max-lines="1">{{ assigneeName }}</text>
 				</view>
 				<view v-if="task.deadline" @click.stop>
 					<picker mode="date" :value="deadlineValue" @change="onDeadlineChange">
@@ -78,8 +78,8 @@ function onDeadlineChange(event) {
 .mobile-checkbox { flex-shrink: 0; margin-top: 3px; margin-right: 8px; transform: scale(0.88); }
 .mobile-task-content { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .mtask-title-row { display: flex; flex-direction: row; align-items: center; }
-.task-title { flex: 1; min-width: 0; lines: 2; text-overflow: ellipsis; font-size: 14px; line-height: 19px; font-weight: 600; color: #1f2937; }
-.task-completed { text-decoration: line-through; color: #9ca3af; }
+.task-title { flex: 1; min-width: 0; text-overflow: ellipsis; font-size: 14px; line-height: 19px; font-weight: 600; color: #1f2937; }
+.task-completed { text-decoration-line: line-through; color: #9ca3af; }
 .task-in-progress { margin-left: 6px; font-size: 11px; color: #53759a; }
 .mtask-subtask { display: flex; flex-direction: row; align-items: center; margin-left: 6px; padding: 1px 6px; border-radius: 10px; background-color: #f3f4f6; }
 .mtask-subtask-text { margin-left: 3px; font-size: 11px; font-weight: 500; color: #9ca3af; }
@@ -87,7 +87,7 @@ function onDeadlineChange(event) {
 .mtask-meta-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 4px; }
 .mtask-chip { display: flex; flex-direction: row; align-items: center; min-height: 20px; margin-right: 8px; }
 .mtask-chip-text { font-size: 11px; line-height: 14px; color: #7b8794; margin-left: 3px; }
-.mtask-assignee-name { max-width: 112px; lines: 1; text-overflow: ellipsis; }
+.mtask-assignee-name { max-width: 112px; text-overflow: ellipsis; }
 .mtask-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 8px; }
 .mtask-initial { font-size: 8px; font-weight: 600; color: #fff; }
 .mtask-overdue { background-color: #fff4f3; padding: 1px 6px; border-radius: 10px; }

@@ -12,12 +12,15 @@
  * 路由：/pages/opendb-task/list?id={projectId}&name={projectName}
 -->
 <template>
-	<view class="container">
+	<view
+		class="container"
+		:class="{ 'container--narrow': isNarrowScreen, 'container--desktop': windowWidth >= BREAKPOINTS.DESKTOP }"
+	>
 		<!-- 自定义导航栏（仅移动端非微信小程序显示） -->
 		<!-- #ifndef MP-WEIXIN -->
 		<CustomNavBar v-if="!isWideScreen" :title="project_name" subtitle="任务管理">
 			<template #right>
-				<view class="nav-action-btn" @click="openProjectMenu">
+				<view class="nav-action-btn" hover-class="action-pressed" @click="openProjectMenu">
 					<uni-icons type="more-filled" size="20" color="#42b983"></uni-icons>
 				</view>
 			</template>
@@ -36,7 +39,7 @@
 				</view>
 			</view>
 			<view class="pc-header-right">
-				<view class="nav-action-btn" @click="openProjectMenu">
+				<view class="nav-action-btn" hover-class="action-pressed" @click="openProjectMenu">
 					<uni-icons type="more-filled" size="20" color="#42b983"></uni-icons>
 				</view>
 			</view>
@@ -45,7 +48,10 @@
 		<!-- 任务操作栏 - PC端完整版 -->
 		<view class="task-actions" v-if="isWideScreen">
 			<view class="task-actions__left">
-				<view class="task-label">任务</view>
+				<view class="task-label">
+					<view class="task-label__marker"></view>
+					<text class="task-label__text">任务</text>
+				</view>
 				<view class="task-btns">
 					<button type="default" @click="addTask()" class="add-task-btn" size="mini">+ 任务</button>
 					<button type="default" @click="addGroup" class="add-group-btn" size="mini">+ 分组</button>
@@ -70,6 +76,7 @@
 			<view class="mobile-header-actions">
 				<view
 					class="mobile-filter-btn"
+					hover-class="action-pressed"
 					:class="{ 'mobile-filter-btn--active': hasActiveFilter }"
 					@click="openFilterPopup"
 				>
@@ -95,7 +102,7 @@
 					</view>
 				</view>
 				<view class="filter-popup__content">
-					<view class="filter-popup__item">
+					<view class="filter-popup__item filter-popup__item--spaced">
 						<text class="filter-popup__label">负责人</text>
 						<TaskOptionPicker
 							v-model="filterAssignee"
@@ -148,14 +155,23 @@
 		</view>
 
 		<!-- 底部快捷链接 -->
-		<view class="bottom-links">
-			<view class="bottom-link" @click="goToArchivedGroups">
+		<view class="bottom-links" :class="{ 'bottom-links--narrow': isNarrowScreen }">
+			<view
+				class="bottom-link bottom-link--archived"
+				:class="{ 'bottom-link--narrow': isNarrowScreen }"
+				@click="goToArchivedGroups"
+			>
 				<uni-icons type="folder" size="16" color="#6c757d"></uni-icons>
-				<text class="bottom-link-label">已归档清单</text>
+				<text class="bottom-link-label" :class="{ 'bottom-link-label--narrow': isNarrowScreen }">已归档清单</text>
 			</view>
-			<view class="bottom-link" @click="goToCompletedTasks">
+			<view
+				class="bottom-link bottom-link--completed"
+				:class="{ 'bottom-link--narrow': isNarrowScreen }"
+				:style="{ marginLeft: isNarrowScreen ? '8px' : '12px' }"
+				@click="goToCompletedTasks"
+			>
 				<uni-icons type="checkmarkempty" size="16" color="#42b983"></uni-icons>
-				<text class="bottom-link-label completed-link-label">已完成任务</text>
+				<text class="bottom-link-label completed-link-label" :class="{ 'bottom-link-label--narrow': isNarrowScreen }">已完成任务</text>
 			</view>
 		</view>
 
@@ -291,7 +307,9 @@
 	const addGroupPopup = ref(null)
 	const editGroupPopup = ref(null)
 	const quickEdit = ref(null)
-	const isWideScreen = ref(getWindowWidth() >= BREAKPOINTS.TABLET)
+	const windowWidth = ref(getWindowWidth())
+	const isNarrowScreen = computed(() => windowWidth.value < BREAKPOINTS.MOBILE)
+	const isWideScreen = computed(() => windowWidth.value >= BREAKPOINTS.TABLET)
 
 	const assigneeOptions = computed(() => {
 		return [
@@ -1055,7 +1073,7 @@
 	}
 
 	onResize(() => {
-		isWideScreen.value = getWindowWidth() >= BREAKPOINTS.TABLET
+		windowWidth.value = getWindowWidth()
 	})
 
 	onLoad((event) => {
@@ -1119,6 +1137,9 @@
 	font-size: 30px;
 	box-shadow: 0 4px 16px rgba(66, 185, 131, 0.4);
 }
+.action-pressed {
+	transform: scale(0.95);
+}
 /* #endif */
 .container {
 	padding: 0 24px;
@@ -1141,20 +1162,13 @@
 	box-sizing: border-box;
 }
 
-/* 移动端适配 */
-@media (max-width: 767px) {
-	.container {
-		padding: 0 12px;
-		padding-bottom: calc(12px + var(--safe-area-bottom, 0px));
-	}
+.container--narrow {
+	padding: 0 12px;
+	padding-bottom: calc(12px + var(--safe-area-bottom, 0px));
 }
 
-/* 大屏幕适配 */
-@media (min-width: 1200px) {
-	.container {
-		padding: 0 40px;
-		padding-bottom: 40px;
-	}
+.container--desktop {
+	padding: 0 40px 40px;
 }
 
 /* ===== PC端页面标题栏 ===== */
@@ -1171,28 +1185,24 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12px;
 }
 
 .pc-back-btn {
 	width: 36px;
 	height: 36px;
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	justify-content: center;
 	border-radius: 8px;
 	background-color: #e6fcf5;
-	cursor: pointer;
 	transition: all 0.2s ease;
-}
-
-.pc-back-btn:hover {
-	background-color: #d1f7e8;
 }
 
 .pc-header-title {
 	display: flex;
 	flex-direction: column;
+	margin-left: 12px;
 }
 
 .pc-title {
@@ -1209,8 +1219,8 @@
 
 .pc-header-right {
 	display: flex;
+	flex-direction: row;
 	align-items: center;
-	gap: 8px;
 }
 
 /* ===== 导航栏操作按钮 ===== */
@@ -1218,45 +1228,23 @@
 	width: 36px;
 	height: 36px;
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	justify-content: center;
 	border-radius: var(--radius-full);
 	background-color: var(--color-bg-hover);
-	cursor: pointer;
 	transition: var(--transition-base);
-}
-
-.nav-action-btn:hover {
-	background-color: var(--color-bg-active);
-}
-
-.nav-action-btn:active {
-	transform: scale(0.95);
 }
 
 /* 底部快捷链接 */
 .bottom-links {
 	display: flex;
 	flex-direction: row;
-	gap: 12px;
 	margin: 24px var(--spacing-base);
 }
 
-/* 移动端底部链接 */
-@media (max-width: 767px) {
-	.bottom-links {
-		gap: 8px;
-		margin: 16px 0;
-	}
-
-	.bottom-link {
-		padding: 12px 14px;
-		border-radius: 8px;
-	}
-
-	.bottom-link-label {
-		font-size: 13px;
-	}
+.bottom-links--narrow {
+	margin: 16px 0;
 }
 
 .bottom-link {
@@ -1265,29 +1253,15 @@
 	flex-direction: row;
 	align-items: center;
 	justify-content: center;
-	gap: 8px;
 	padding: 14px 20px;
 	background-color: #ffffff;
 	border-radius: 10px;
 	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-	cursor: pointer;
 	transition: all 0.25s ease;
 }
 
-.bottom-link:hover {
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-	transform: translateY(-1px);
-}
-
-.bottom-link:first-child:hover {
-	background-color: #f8f9fa;
-}
-
-.bottom-link:last-child:hover {
-	background-color: #f0fdf7;
-}
-
 .bottom-link-label {
+	margin-left: 8px;
 	font-size: 14px;
 	font-weight: 500;
 	color: #6c757d;
@@ -1296,6 +1270,17 @@
 .completed-link-label {
 	color: #42b983;
 }
+
+/* #ifdef APP */
+.bottom-link--narrow {
+	padding: 12px 14px;
+	border-radius: 8px;
+}
+
+.bottom-link-label--narrow {
+	font-size: 13px;
+}
+/* #endif */
 
 /* 任务操作栏 */
 .task-actions {
@@ -1306,91 +1291,44 @@
 	align-items: center;
 	justify-content: space-between;
 	padding: 18px 24px;
-	background: linear-gradient(135deg, #42b983 0%, #359568 100%);
+	background-color: #42b983;
+	background-image: linear-gradient(to bottom right, #42b983, #359568);
 	border-radius: 12px;
 	box-shadow: 0 2px 8px rgba(66, 185, 131, 0.25);
 	transition: all 0.25s ease;
-}
-
-/* 移动端操作栏 */
-@media (max-width: 767px) {
-	.task-actions {
-		flex-wrap: wrap;
-		padding: 14px 16px;
-		gap: 12px;
-		margin: 12px 0;
-	}
-
-	.task-actions__left {
-		width: 100%;
-		justify-content: space-between;
-	}
-
-	.task-label {
-		font-size: 14px;
-	}
-
-	.task-label::before {
-		width: 3px;
-		height: 14px;
-		margin-right: 8px;
-	}
-
-	.task-btns {
-		gap: 8px;
-	}
-
-	.add-task-btn,
-	.add-group-btn {
-		padding: 6px 12px !important;
-		font-size: 12px !important;
-	}
-
-	.filter-trigger {
-		position: absolute;
-		right: 28px;
-		top: 14px;
-	}
-}
-
-.task-actions:hover {
-	box-shadow: 0 4px 12px rgba(66, 185, 131, 0.35);
-	transform: translateY(-1px);
 }
 
 .task-actions__left {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 20px;
 }
 
 .task-label {
-	color: #ffffff;
-	font-weight: 600;
-	font-size: 16px;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 }
 
-/* #ifndef APP */
-.task-label::before {
-	content: '';
-	display: inline-block;
+.task-label__marker {
 	width: 4px;
 	height: 18px;
-	background: rgba(255, 255, 255, 0.6);
+	background-color: rgba(255, 255, 255, 0.6);
 	margin-right: 10px;
 	border-radius: 2px;
 }
-/* #endif */
+
+.task-label__text {
+	color: #ffffff;
+	font-weight: 600;
+	font-size: 16px;
+}
 
 .task-btns {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 10px;
+	margin-left: 20px;
 }
 
 .add-task-btn,
@@ -1398,7 +1336,6 @@
 	display: flex !important;
 	flex-direction: row;
 	align-items: center !important;
-	gap: 5px !important;
 	border-radius: 8px !important;
 	font-weight: 600 !important;
 	transition: all 0.25s ease !important;
@@ -1414,22 +1351,11 @@
 	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1) !important;
 }
 
-.add-task-btn:hover {
-	background-color: #f0fdf7 !important;
-	transform: translateY(-2px) !important;
-	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15) !important;
-}
-
 .add-group-btn {
+	margin-left: 10px;
 	background-color: rgba(255, 255, 255, 0.15) !important;
 	color: #ffffff !important;
 	border: 1.5px solid rgba(255, 255, 255, 0.8) !important;
-}
-
-.add-group-btn:hover {
-	background-color: rgba(255, 255, 255, 0.25) !important;
-	border-color: #ffffff !important;
-	transform: translateY(-2px) !important;
 }
 
 .filter-trigger {
@@ -1437,16 +1363,12 @@
 	width: 32px;
 	height: 32px;
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	justify-content: center;
 	border-radius: 8px;
 	background-color: rgba(255, 255, 255, 0.15);
-	cursor: pointer;
 	transition: all 0.2s ease;
-}
-
-.filter-trigger:hover {
-	background-color: rgba(255, 255, 255, 0.25);
 }
 
 .filter-trigger--active {
@@ -1490,15 +1412,11 @@
 	width: 28px;
 	height: 28px;
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 	justify-content: center;
 	border-radius: 6px;
-	cursor: pointer;
 	transition: all 0.2s ease;
-}
-
-.filter-popup__close:hover {
-	background-color: #f7f8fa;
 }
 
 .filter-popup__content {
@@ -1506,12 +1424,8 @@
 	overflow: visible;
 }
 
-.filter-popup__item {
+.filter-popup__item--spaced {
 	margin-bottom: 16px;
-}
-
-.filter-popup__item:last-child {
-	margin-bottom: 0;
 }
 
 .filter-popup__label {
@@ -1531,7 +1445,6 @@
 .filter-popup__footer {
 	display: flex;
 	flex-direction: row;
-	gap: 12px;
 	padding: 16px 20px;
 	border-top: 1px solid #f0f0f0;
 	background-color: #fafafa;
@@ -1552,18 +1465,11 @@
 	border: 1px solid #e9ecef !important;
 }
 
-.filter-popup__btn--reset:hover {
-	background-color: #e9ecef !important;
-}
-
 .filter-popup__btn--confirm {
+	margin-left: 12px;
 	background-color: #42b983 !important;
 	color: #ffffff !important;
 	border: none !important;
-}
-
-.filter-popup__btn--confirm:hover {
-	background-color: #359568 !important;
 }
 
 /* 弹出层下拉样式 - 已移至无 scoped 块 */
@@ -1592,6 +1498,7 @@
 
 .popup-title {
 	display: flex;
+	flex-direction: row;
 	justify-content: center;
 	font-weight: 600;
 	font-size: 17px;
@@ -1603,6 +1510,7 @@
 
 .popup-content {
 	display: flex;
+	flex-direction: row;
 	justify-content: center;
 	margin-bottom: 24px;
 }
@@ -1612,7 +1520,6 @@
 	display: flex;
 	flex-direction: row;
 	justify-content: center;
-	gap: 12px;
 }
 
 .popup-btn {
@@ -1623,20 +1530,10 @@
 }
 
 .popup-btn-primary {
+	margin-right: 12px;
 	background-color: #42b983 !important;
 	border-color: #42b983 !important;
 }
-
-/* #ifndef APP */
-.popup-btn-primary:hover {
-	background-color: #359568 !important;
-	box-shadow: 0 4px 14px rgba(66, 185, 131, 0.2) !important;
-}
-
-.popup-btn-default:hover {
-	background-color: #f7f8fa !important;
-}
-/* #endif */
 
 /* 分组弹出层 */
 .group-popup {
@@ -1683,7 +1580,6 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 4px;
 }
 
 .mobile-task-title {
@@ -1693,6 +1589,7 @@
 }
 
 .task-total-count {
+	margin-left: 4px;
 	font-size: 14px;
 	color: #6c757d;
 	font-weight: 500;
@@ -1702,23 +1599,17 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 8px;
 }
 
 .mobile-filter-btn {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 4px;
 	padding: 0 10px;
 	height: 32px;
 	border-radius: 16px;
 	background-color: #f7f8fa;
 	transition: all 0.2s ease;
-}
-
-.mobile-filter-btn:active {
-	transform: scale(0.95);
 }
 
 .mobile-filter-btn--active {
@@ -1728,8 +1619,9 @@
 /* #ifdef MP-WEIXIN */
 .mobile-menu-btn {
 	display: flex;
+	flex-direction: row;
 	align-items: center;
-	gap: 4px;
+	margin-left: 8px;
 	padding: 0 10px;
 	height: 32px;
 	border-radius: 16px;
@@ -1742,10 +1634,89 @@
 /* #endif */
 
 .mobile-btn-label {
+	margin-left: 4px;
 	font-size: 13px;
 	color: #6c757d;
 	line-height: 1;
 }
+
+/* #ifndef APP */
+.pc-back-btn,
+.nav-action-btn,
+.bottom-link,
+.filter-trigger,
+.filter-popup__close {
+	cursor: pointer;
+}
+
+.pc-back-btn:hover {
+	background-color: #d1f7e8;
+}
+
+.nav-action-btn:hover {
+	background-color: var(--color-bg-active);
+}
+
+.nav-action-btn:active,
+.mobile-filter-btn:active {
+	transform: scale(0.95);
+}
+
+.bottom-link:hover {
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+	transform: translateY(-1px);
+}
+
+.bottom-link--archived:hover {
+	background-color: #f8f9fa;
+}
+
+.bottom-link--completed:hover {
+	background-color: #f0fdf7;
+}
+
+.task-actions:hover {
+	box-shadow: 0 4px 12px rgba(66, 185, 131, 0.35);
+	transform: translateY(-1px);
+}
+
+.add-task-btn:hover {
+	background-color: #f0fdf7 !important;
+	transform: translateY(-2px) !important;
+	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15) !important;
+}
+
+.add-group-btn:hover {
+	background-color: rgba(255, 255, 255, 0.25) !important;
+	border-color: #ffffff !important;
+	transform: translateY(-2px) !important;
+}
+
+.filter-trigger:hover {
+	background-color: rgba(255, 255, 255, 0.25);
+}
+
+.filter-popup__close:hover {
+	background-color: #f7f8fa;
+}
+
+.filter-popup__btn--reset:hover {
+	background-color: #e9ecef !important;
+}
+
+.filter-popup__btn--confirm:hover {
+	background-color: #359568 !important;
+}
+
+.popup-btn-primary:hover {
+	background-color: #359568 !important;
+	box-shadow: 0 4px 14px rgba(66, 185, 131, 0.2) !important;
+}
+
+.popup-btn-default:hover {
+	background-color: #f7f8fa !important;
+}
+/* #endif */
 
 </style>
 
@@ -1763,7 +1734,7 @@
 	width: 56px !important;
 	height: 56px !important;
 	border-radius: 28px !important;
-	background: linear-gradient(135deg, #42b983 0%, #359568 100%) !important;
+	background: linear-gradient(to bottom right, #42b983, #359568) !important;
 	box-shadow: 0 4px 16px rgba(66, 185, 131, 0.4) !important;
 	z-index: 100 !important;
 	transition: all 0.25s ease !important;

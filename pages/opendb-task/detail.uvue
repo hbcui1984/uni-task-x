@@ -54,8 +54,11 @@
 		<!-- #ifdef APP -->
 		<scroll-view class="detail-scroll" direction="vertical">
 		<!-- #endif -->
-		<view class="content-wrapper">
+		<view class="content-wrapper" :class="{ 'content-wrapper-mobile': isMobileLayout }">
 			<unicloud-db ref="udb" v-slot:default="{data, loading, error}"
+				<!-- #ifdef APP-IOS && VUE3-VAPOR -->
+				v-bind="unicloudDbDefaults"
+				<!-- #endif -->
 				collection="opendb-task" field="title,content,assignee,deadline,status,priority,attachments,group_id,parent_id"
 				:where="queryWhere" :page-size="1" page-data="replace" :manual="true" loadtime="manual" @load="handleLoad">
 
@@ -77,23 +80,23 @@
 					</view>
 
 					<!-- 任务标题卡片 -->
-					<view class="card task-header-card">
+					<view class="card task-header-card" :class="{ 'card-mobile': isMobileLayout, 'card-section-mobile': isMobileLayout }">
 						<view class="task-title-row">
 							<checkbox-group @change="checkboxChange" class="checkbox-wrapper">
 								<label class="task-title-label">
 									<checkbox :checked="data[0].status==2" :value="data[0].status+''" class="task-checkbox" color="#42b983" />
-									<text class="task-title" :class="{'task-completed': data[0].status==2}">{{data[0].title}}</text>
+									<text class="task-title" :class="{'task-completed': data[0].status==2, 'task-title-mobile': isMobileLayout}">{{data[0].title}}</text>
 								</label>
 							</checkbox-group>
 						</view>
 
 						<!-- 任务元信息 -->
-						<view class="task-meta-grid">
+						<view class="task-meta-grid" :class="{ 'task-meta-grid-wide': !isMobileLayout }">
 							<!-- 负责人 -->
-							<view class="meta-item">
+							<view class="meta-item" :class="metaItemClass">
 								<view class="meta-label">
 									<uni-icons type="contact" size="16" color="#6c757d"></uni-icons>
-									<text class="meta-label-text">负责人</text>
+									<text class="meta-label-text" :class="{ 'meta-label-mobile': isMobileLayout }">负责人</text>
 								</view>
 								<view class="meta-value">
 									<view class="assignee-selector-wrapper">
@@ -109,7 +112,7 @@
 											<uni-icons type="bottom" size="12" color="#9ca3af"></uni-icons>
 										</view>
 										<!-- 负责人下拉选择 -->
-										<view v-if="showMainAssigneeDropdown" class="assignee-dropdown" @click.stop>
+										<view v-if="showMainAssigneeDropdown" class="assignee-dropdown" :class="dropdownClass" @click.stop>
 											<view class="assignee-dropdown-search">
 												<uni-icons type="search" size="16" color="#999"></uni-icons>
 												<input
@@ -117,6 +120,7 @@
 													v-model="mainAssigneeSearchKeyword"
 													placeholder="搜索成员"
 													class="assignee-search-input"
+													:class="{ 'input-mobile': isMobileLayout }"
 												/>
 											</view>
 											<scroll-view direction="vertical" class="assignee-dropdown-list">
@@ -130,7 +134,7 @@
 														<uni-icons type="person" size="20" color="#9ca3af"></uni-icons>
 													</view>
 													<text class="assignee-option-name">未分配</text>
-													<uni-icons v-if="!assignee" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
+													<uni-icons v-if="!assignee" class="option-check" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
 												</view>
 												<!-- 成员列表 -->
 												<view
@@ -147,7 +151,7 @@
 														<text class="avatar-letter">{{member.text.slice(0,1)}}</text>
 													</view>
 													<text class="assignee-option-name">{{member.text}}</text>
-													<uni-icons v-if="assignee === member.value" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
+													<uni-icons v-if="assignee === member.value" class="option-check" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
 												</view>
 											</scroll-view>
 										</view>
@@ -156,10 +160,10 @@
 							</view>
 
 							<!-- 截止日期 -->
-							<view class="meta-item">
+							<view class="meta-item" :class="metaItemClass">
 								<view class="meta-label">
 									<uni-icons type="calendar" size="16" color="#6c757d"></uni-icons>
-									<text class="meta-label-text">截止日期</text>
+									<text class="meta-label-text" :class="{ 'meta-label-mobile': isMobileLayout }">截止日期</text>
 								</view>
 								<view class="meta-value">
 									<view class="deadline-value-row">
@@ -185,10 +189,10 @@
 							</view>
 
 							<!-- 优先级 -->
-							<view class="meta-item">
+							<view class="meta-item" :class="metaItemClass">
 								<view class="meta-label">
 									<uni-icons type="flag" size="16" color="#6c757d"></uni-icons>
-									<text class="meta-label-text">优先级</text>
+									<text class="meta-label-text" :class="{ 'meta-label-mobile': isMobileLayout }">优先级</text>
 								</view>
 								<view class="meta-value">
 									<view class="priority-selector-wrapper">
@@ -196,10 +200,10 @@
 											<text class="priority-badge" :class="'priority-' + priority">
 												{{priorityArray[priority]}}
 											</text>
-											<uni-icons type="bottom" size="12" color="#9ca3af"></uni-icons>
+											<uni-icons class="icon-spaced" type="bottom" size="12" color="#9ca3af"></uni-icons>
 										</view>
 										<!-- 优先级下拉选择 -->
-										<view v-if="showPriorityDropdown" class="priority-dropdown" @click.stop>
+										<view v-if="showPriorityDropdown" class="priority-dropdown" :class="dropdownClass" @click.stop>
 											<view
 												v-for="(item, index) in priorityArray"
 												:key="index"
@@ -218,10 +222,10 @@
 							</view>
 
 							<!-- 分组 -->
-							<view class="meta-item meta-item-last">
+							<view class="meta-item" :class="isMobileLayout ? 'meta-item-mobile-last' : 'meta-item-wide'">
 								<view class="meta-label">
 									<uni-icons type="folder" size="16" color="#6c757d"></uni-icons>
-									<text class="meta-label-text">分组</text>
+									<text class="meta-label-text" :class="{ 'meta-label-mobile': isMobileLayout }">分组</text>
 								</view>
 								<view class="meta-value">
 									<view class="group-selector-wrapper">
@@ -230,7 +234,7 @@
 											<uni-icons type="bottom" size="12" color="#9ca3af"></uni-icons>
 										</view>
 										<!-- 分组下拉选择 -->
-										<scroll-view v-if="showGroupDropdown" direction="vertical" class="group-dropdown" @click.stop>
+										<scroll-view v-if="showGroupDropdown" direction="vertical" class="group-dropdown" :class="dropdownClass" @click.stop>
 											<!-- 未分组选项 -->
 											<view
 												class="group-option"
@@ -238,7 +242,7 @@
 												@click.stop="selectGroupInline(null)"
 											>
 												<text class="group-option-name">未分组</text>
-												<uni-icons v-if="!groupId" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
+												<uni-icons v-if="!groupId" class="option-check" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
 											</view>
 											<!-- 分组列表 -->
 											<view
@@ -249,7 +253,7 @@
 												@click.stop="selectGroupInline(group._id)"
 											>
 												<text class="group-option-name">{{ group.name }}</text>
-												<uni-icons v-if="groupId === group._id" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
+												<uni-icons v-if="groupId === group._id" class="option-check" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
 											</view>
 										</scroll-view>
 									</view>
@@ -259,30 +263,31 @@
 					</view>
 
 					<!-- 任务描述卡片 -->
-					<view class="card">
-						<view class="card-header">
+					<view class="card" :class="{ 'card-mobile': isMobileLayout }">
+						<view class="card-header" :class="{ 'card-section-mobile': isMobileLayout }">
 							<uni-icons type="paperclip" size="18" color="#42b983"></uni-icons>
 							<text class="card-title">任务描述</text>
 						</view>
-						<view class="card-body">
+						<view class="card-body" :class="{ 'card-section-mobile': isMobileLayout }">
 							<text class="task-description">{{data[0].content || '暂无描述'}}</text>
 						</view>
 					</view>
 
 					<!-- 附件卡片 -->
-					<view class="card">
-						<view class="card-header">
+					<view class="card" :class="{ 'card-mobile': isMobileLayout }">
+						<view class="card-header" :class="{ 'card-section-mobile': isMobileLayout }">
 							<uni-icons type="paperclip" size="18" color="#42b983"></uni-icons>
 							<text class="card-title">附件</text>
 							<text class="card-badge" v-if="attachments.length > 0">{{attachments.length}}</text>
 						</view>
-						<view class="card-body">
-							<view v-if="attachments && attachments.length > 0" class="attachment-grid">
+						<view class="card-body" :class="{ 'card-section-mobile': isMobileLayout }">
+							<view v-if="attachments && attachments.length > 0" class="attachment-grid" :class="{ 'attachment-grid-large': largeAttachments }">
 								<!-- 图片附件 -->
 								<view
 									v-for="(item, index) in imageAttachments"
 									:key="item.fileID || item.path || index"
 									class="attachment-grid-item image-attachment-item"
+									:class="{ 'attachment-image-large': largeAttachments }"
 									@click="previewImage(item.url, index)"
 								>
 									<image :src="item.url" mode="aspectFill" class="image-thumbnail"></image>
@@ -299,6 +304,7 @@
 									v-for="(item, index) in nonImageAttachments"
 									:key="item.fileID || item.path || index"
 									class="attachment-grid-item file-attachment-item"
+									:class="{ 'attachment-file-large': largeAttachments }"
 								>
 									<view class="file-icon-wrapper" :class="'file-icon--' + getFileType(item)">
 										<image v-if="getFileType(item) === 'pdf'" class="file-type-icon" src="/static/icons/pdf.svg" mode="aspectFit"></image>
@@ -311,7 +317,7 @@
 										<image v-else-if="getFileType(item) === 'text'" class="file-type-icon" src="/static/icons/text.svg" mode="aspectFit"></image>
 										<image v-else class="file-type-icon" src="/static/icons/file.svg" mode="aspectFit"></image>
 									</view>
-									<text class="file-name">{{item.name}}</text>
+									<text class="file-name" :max-lines="1">{{item.name}}</text>
 									<!-- #ifdef APP || WEB -->
 									<view class="file-actions">
 										<text class="file-action" @click="downloadFile(item)">下载</text>
@@ -338,23 +344,23 @@
 			</unicloud-db>
 
 			<!-- 子任务卡片 -->
-			<view class="card">
-				<view class="card-header">
+			<view class="card" :class="{ 'card-mobile': isMobileLayout }">
+				<view class="card-header" :class="{ 'card-section-mobile': isMobileLayout }">
 					<uni-icons type="list" size="18" color="#42b983"></uni-icons>
-					<text class="card-title">子任务</text>
-					<text class="card-badge" v-if="subTasks.length > 0">{{completedSubTasksCount}}/{{subTasks.length}}</text>
+					<text class="card-title" :class="{ 'before-card-action': subTasks.length === 0 }">子任务</text>
+					<text class="card-badge before-card-action" v-if="subTasks.length > 0">{{completedSubTasksCount}}/{{subTasks.length}}</text>
 					<view class="card-header-action" @click="enableAddSub">
 						<uni-icons type="plusempty" size="14" color="#42b983"></uni-icons>
 						<text class="card-action-text">添加</text>
 					</view>
 				</view>
-				<view class="card-body">
+				<view class="card-body" :class="{ 'card-section-mobile': isMobileLayout }">
 					<view v-if="subTasks.length === 0 && !addSubStatus" class="empty-placeholder">
 						<text class="empty-text">暂无子任务</text>
 					</view>
 
 					<view class="subtask-list">
-						<view v-for="(item, index) in subTasks" :key="item._id" class="subtask-item" :class="{ 'subtask-last': index === subTasks.length - 1 }">
+						<view v-for="(item, index) in subTasks" :key="item._id" class="subtask-item" :class="{ 'subtask-last': index === subTasks.length - 1, 'subtask-item-compact': isCompactLayout }">
 							<!-- 编辑模式 -->
 							<view v-if="editingSubTaskId === item._id" class="subtask-edit-form">
 								<view class="checkbox-placeholder"></view>
@@ -363,6 +369,7 @@
 									v-model="editTaskContent"
 									:placeholder="subTaskEditPlaceholder"
 									class="add-subtask-input"
+									:class="{ 'input-mobile': isMobileLayout }"
 									:focus="true"
 									@confirm="saveSubTaskEdit"
 									@blur="handleEditBlur"
@@ -370,7 +377,7 @@
 							</view>
 							<!-- 显示模式 -->
 							<template v-else>
-								<view class="subtask-main">
+								<view class="subtask-main" :class="{ 'subtask-main-inline': !isCompactLayout }">
 									<checkbox
 										@click.stop="finish(item)"
 										:checked="item.status > 0"
@@ -387,7 +394,7 @@
 									</view>
 								</view>
 
-								<view v-if="!item.status" class="subtask-meta">
+								<view v-if="!item.status" class="subtask-meta" :class="{ 'subtask-meta-compact': isCompactLayout }">
 									<!-- 截止日期 -->
 									<view class="subtask-deadline"
 										:class="{'deadline-overdue': isPastDeadline(item.deadline)}"
@@ -416,7 +423,7 @@
 														<uni-icons type="person" size="16" color="#9ca3af"></uni-icons>
 													</view>
 													<text class="assignee-option-name subtask-option-name">未分配</text>
-													<uni-icons v-if="!item.assignee?.length" type="checkmarkempty" size="14" color="#42b983"></uni-icons>
+													<uni-icons v-if="!item.assignee?.length" class="icon-spaced" type="checkmarkempty" size="14" color="#42b983"></uni-icons>
 												</view>
 												<!-- 成员列表 -->
 												<view
@@ -433,7 +440,7 @@
 														<text class="avatar-letter">{{member.text.slice(0,1)}}</text>
 													</view>
 													<text class="assignee-option-name subtask-option-name">{{member.text}}</text>
-													<uni-icons v-if="item.assignee?.[0]?._id === member.value" type="checkmarkempty" size="14" color="#42b983"></uni-icons>
+													<uni-icons v-if="item.assignee?.[0]?._id === member.value" class="icon-spaced" type="checkmarkempty" size="14" color="#42b983"></uni-icons>
 												</view>
 											</scroll-view>
 										</view>
@@ -442,7 +449,7 @@
 									<!-- 操作按钮 -->
 									<view class="subtask-actions">
 										<uni-icons type="compose" size="16" color="#6c757d" @click="startInlineEdit(item._id, item.title)"></uni-icons>
-										<uni-icons type="trash" size="16" color="#e74c3c" @click="delSubTask(item._id)"></uni-icons>
+										<uni-icons class="icon-spaced" type="trash" size="16" color="#e74c3c" @click="delSubTask(item._id)"></uni-icons>
 									</view>
 								</view>
 							</template>
@@ -457,6 +464,7 @@
 								v-model="subTaskForm.title"
 								:placeholder="subTaskCreatePlaceholder"
 								class="add-subtask-input"
+								:class="{ 'input-mobile': isMobileLayout }"
 								:focus="subTaskInputFocus"
 								@confirm="addSubTask"
 							/>
@@ -466,19 +474,19 @@
 			</view>
 
 			<!-- 评论区卡片 -->
-			<view class="card">
-				<view class="card-header">
+			<view class="card" :class="{ 'card-mobile': isMobileLayout }">
+				<view class="card-header" :class="{ 'card-section-mobile': isMobileLayout }">
 					<uni-icons type="chatbubble" size="18" color="#42b983"></uni-icons>
 					<text class="card-title">评论</text>
 					<text class="card-badge" v-if="commentList.length > 0">{{commentList.length}}</text>
 				</view>
-				<view class="card-body">
+				<view class="card-body" :class="{ 'card-section-mobile': isMobileLayout }">
 					<view v-if="commentList.length === 0" class="empty-placeholder">
 						<text class="empty-text">暂无评论，快来发表第一条评论吧</text>
 					</view>
 
 					<view class="comment-list">
-						<view v-for="item in commentList" :key="item._id" class="comment-item">
+						<view v-for="(item, index) in commentList" :key="item._id" class="comment-item" :class="{ 'comment-item-spaced': index > 0 }">
 							<view class="comment-avatar">
 								<text class="avatar-letter">{{(item.user_id?.[0]?.nickname || '未知用户').slice(0, 1)}}</text>
 							</view>
@@ -487,7 +495,7 @@
 									<text class="comment-author">{{item.user_id?.[0]?.nickname || '未知用户'}}</text>
 									<view class="comment-actions" v-if="isCommentAuthor(item.user_id?.[0]?._id)">
 										<uni-icons type="compose" size="14" color="#6c757d" @click="openCommentPopup(item._id, item.content)"></uni-icons>
-										<uni-icons type="trash" size="14" color="#e74c3c" @click="delComment(item._id)"></uni-icons>
+										<uni-icons class="icon-spaced" type="trash" size="14" color="#e74c3c" @click="delComment(item._id)"></uni-icons>
 									</view>
 								</view>
 								<text class="comment-text">
@@ -508,6 +516,7 @@
 						<textarea
 							placeholder="写下你的评论，输入@提及成员..."
 							class="comment-textarea"
+							:class="{ 'input-mobile': isMobileLayout }"
 							v-model="comment"
 							:maxlength="commentMaxLength"
 							@input="handleCommentInput"
@@ -546,13 +555,13 @@
 			</view>
 
 			<!-- 任务动态卡片 -->
-			<view class="card">
-				<view class="card-header">
+			<view class="card" :class="{ 'card-mobile': isMobileLayout }">
+				<view class="card-header" :class="{ 'card-section-mobile': isMobileLayout }">
 					<uni-icons type="loop" size="18" color="#42b983"></uni-icons>
 					<text class="card-title">任务动态</text>
 					<text class="card-badge" v-if="taskLogs.length > 0">{{taskLogs.length}}</text>
 				</view>
-				<view class="card-body">
+				<view class="card-body" :class="{ 'card-section-mobile': isMobileLayout }">
 					<view v-if="taskLogs.length === 0" class="empty-placeholder">
 						<text class="empty-text">暂无动态记录</text>
 					</view>
@@ -587,7 +596,7 @@
 					<text class="popup-title">修改子任务</text>
 				</view>
 				<view class="popup-body">
-					<textarea class="popup-textarea" v-model="editTaskContent" placeholder="输入子任务内容"></textarea>
+					<textarea class="popup-textarea" :class="{ 'input-mobile': isMobileLayout }" v-model="editTaskContent" placeholder="输入子任务内容"></textarea>
 				</view>
 				<view class="popup-footer">
 					<button class="popup-btn popup-btn--primary" @click="editSubTask">确定</button>
@@ -624,7 +633,7 @@
 					<text class="popup-title">修改评论</text>
 				</view>
 				<view class="popup-body">
-					<textarea class="popup-textarea" v-model="editCommentContent" :maxlength="commentMaxLength" placeholder="输入评论内容"></textarea>
+					<textarea class="popup-textarea" :class="{ 'input-mobile': isMobileLayout }" v-model="editCommentContent" :maxlength="commentMaxLength" placeholder="输入评论内容"></textarea>
 				</view>
 				<view class="popup-footer">
 					<button class="popup-btn popup-btn--primary" @click="editComment">确定</button>
@@ -651,13 +660,13 @@
 								<uni-icons type="minus" size="16" color="#9ca3af"></uni-icons>
 							</view>
 							<text class="member-option-name">无分组</text>
-							<uni-icons v-if="!groupId" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
+							<uni-icons v-if="!groupId" class="option-check" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
 						</view>
 						<!-- 分组列表 -->
 						<view
 							v-for="group in groups"
 							:key="group._id"
-							class="member-option"
+							class="member-option member-option-spaced"
 							:class="{'member-option--selected': groupId === group._id}"
 							@click="selectGroup(group._id)"
 						>
@@ -665,7 +674,7 @@
 								<uni-icons type="folder" size="16" color="#42b983"></uni-icons>
 							</view>
 							<text class="member-option-name">{{ group.name }}</text>
-							<uni-icons v-if="groupId === group._id" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
+							<uni-icons v-if="groupId === group._id" class="option-check" type="checkmarkempty" size="16" color="#42b983"></uni-icons>
 						</view>
 					</scroll-view>
 				</view>
@@ -704,6 +713,7 @@
 			<view class="mp-bar-inner">
 				<textarea
 					class="mp-comment-textarea"
+					:class="{ 'input-mobile': isMobileLayout }"
 					placeholder="写下评论，@提及成员..."
 					v-model="comment"
 					:maxlength="commentMaxLength"
@@ -734,6 +744,9 @@ import { formatDate } from '@/utils/date.js'
 import { BREAKPOINTS } from '@/utils/responsive.js'
 import { getCurrentUserId } from '@/utils/auth.js'
 import { getAvatarColor } from '@/utils/task.js'
+// #ifdef APP-IOS && VUE3-VAPOR
+import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
+// #endif
 
 const page = getCurrentInstance()?.proxy
 const db = uniCloud.databaseForJQL()
@@ -744,7 +757,17 @@ const taskEditPopup = ref(null)
 const assigneePopup = ref(null)
 const commentPopup = ref(null)
 const groupPopup = ref(null)
-const isWideScreen = ref(uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET)
+const windowWidth = ref(uni.getWindowInfo().windowWidth)
+const isWideScreen = computed(() => windowWidth.value >= BREAKPOINTS.TABLET)
+const isMobileLayout = computed(() => windowWidth.value <= 767)
+const dropdownClass = computed(() => isMobileLayout.value ? 'dropdown-mobile' : 'dropdown-wide')
+const isCompactLayout = computed(() => windowWidth.value <= 600)
+const largeAttachments = computed(() => windowWidth.value >= 600)
+const metaItemClass = computed(() => ({
+	'meta-item-wide': !isMobileLayout.value,
+	'meta-item-mobile': isMobileLayout.value,
+	'meta-item-spaced': isCompactLayout.value
+}))
 const timers = new Set()
 
 const taskId = ref('')
@@ -2149,7 +2172,7 @@ onLoad(options => {
 	currentUserId.value = getCurrentUserId()
 })
 onResize(() => {
-	isWideScreen.value = uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET
+	windowWidth.value = uni.getWindowInfo().windowWidth
 })
 onReady(reloadDetail)
 onUnload(() => {
@@ -2201,69 +2224,8 @@ onUnload(() => {
 	padding: 16px;
 }
 
-/* 移动端适配 */
-@media (max-width: 767px) {
-	.content-wrapper {
-		padding: 12px;
-	}
-
-	.card {
-		margin-bottom: 12px;
-		border-radius: 10px;
-	}
-
-	.card-header {
-		padding: 14px 16px;
-	}
-
-	.card-body {
-		padding: 14px 16px;
-	}
-
-	.task-header-card {
-		padding: 14px 16px;
-	}
-
-	.task-title {
-		font-size: 18px;
-	}
-
-	.task-meta-grid {
-		flex-direction: column;
-		gap: 0;
-	}
-
-	.meta-item {
-		justify-content: space-between;
-		padding: 12px 0;
-		border-bottom: 1px solid #f0f0f0;
-	}
-
-	.meta-item-last {
-		border-bottom: none;
-	}
-
-	.meta-label-text {
-		font-size: 14px;
-	}
-
-	/* 下拉菜单移动端优化 */
-	.assignee-dropdown,
-	.priority-dropdown,
-	.group-dropdown {
-		width: 220px;
-		left: auto;
-		right: 0;
-	}
-
-	/* 防止 iOS 输入框缩放 */
-	.add-subtask-input,
-	.popup-textarea,
-	.comment-textarea,
-	.mp-comment-textarea,
-	.assignee-search-input {
-		font-size: 16px;
-	}
+.content-wrapper-mobile {
+	padding: 12px;
 }
 
 /* ===== PC端页面标题栏 ===== */
@@ -2282,7 +2244,6 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12px;
 }
 
 .pc-back-btn {
@@ -2294,11 +2255,11 @@ onUnload(() => {
 	justify-content: center;
 	border-radius: 8px;
 	background-color: #e6fcf5;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
 .pc-title {
+	margin-left: 12px;
 	font-size: 18px;
 	font-weight: 600;
 	color: #2c3e50;
@@ -2308,14 +2269,12 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 8px;
 }
 
 /* ===== 导航栏操作按钮 ===== */
 .nav-actions {
 	display: flex;
 	flex-direction: row;
-	gap: 8px;
 }
 
 .nav-action-btn {
@@ -2327,11 +2286,11 @@ onUnload(() => {
 	justify-content: center;
 	border-radius: 50%;
 	background-color: #f0fdf7;
-	cursor: pointer;
 	transition: all 0.25s ease;
 }
 
 .nav-action-btn--danger {
+	margin-left: 8px;
 	background-color: #fef2f2;
 }
 
@@ -2351,16 +2310,17 @@ onUnload(() => {
 	align-items: center;
 	padding: 16px 20px;
 	border-bottom: 1px solid #f0f0f0;
-	gap: 8px;
 }
 
 .card-title {
+	margin-left: 8px;
 	font-size: 15px;
 	font-weight: 600;
 	color: #2c3e50;
 }
 
 .card-badge {
+	margin-left: 8px;
 	background-color: #e6fcf5;
 	color: #42b983;
 	font-size: 12px;
@@ -2374,14 +2334,17 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 4px;
-	cursor: pointer;
 	padding: 4px 10px;
 	border-radius: 6px;
 	transition: all 0.2s ease;
 }
 
+.before-card-action {
+	margin-right: 8px;
+}
+
 .card-action-text {
+	margin-left: 4px;
 	color: #42b983;
 	font-size: 13px;
 }
@@ -2391,13 +2354,11 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 8px;
 	padding: 12px 16px;
 	margin-bottom: 16px;
 	background-color: #fff;
 	border-radius: 8px;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
@@ -2412,6 +2373,7 @@ onUnload(() => {
 
 .parent-task-title {
 	flex: 1;
+	margin: 0 8px;
 	font-size: 14px;
 	color: #42b983;
 	font-weight: 500;
@@ -2447,8 +2409,6 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12px;
-	cursor: pointer;
 }
 
 .task-checkbox {
@@ -2456,6 +2416,7 @@ onUnload(() => {
 }
 
 .task-title {
+	margin-left: 12px;
 	font-size: 20px;
 	font-weight: 600;
 	color: #2c3e50;
@@ -2464,39 +2425,63 @@ onUnload(() => {
 
 .task-completed {
 	color: #9ca3af;
-	text-decoration: line-through;
+	text-decoration-line: line-through;
 }
 
 /* ===== 任务元信息 ===== */
 .task-meta-grid {
 	display: flex;
+	flex-direction: column;
+}
+
+/* 抵消每行首项和第一行的外边距，换行时仍与卡片内容对齐。 */
+.task-meta-grid-wide {
 	flex-direction: row;
 	flex-wrap: wrap;
-	gap: 16px 32px;
+	margin-left: -32px;
+	margin-top: -16px;
 }
 
 .meta-item {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12px;
+}
+
+.meta-item-wide {
+	margin-left: 32px;
+	margin-top: 16px;
+}
+
+.meta-item-mobile,
+.meta-item-mobile-last {
+	justify-content: space-between;
+	padding: 12px 0;
+}
+
+.meta-item-mobile {
+	border-bottom: 1px solid #f0f0f0;
+}
+
+.meta-item-spaced {
+	margin-bottom: 12px;
 }
 
 .meta-label {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 6px;
 }
 
 .meta-label-text {
+	margin-left: 6px;
 	font-size: 13px;
 	color: #6c757d;
 	white-space: nowrap;
 }
 
 .meta-value {
-	/* 移除 padding-left，改为 flex 布局 */
+	margin-left: 12px;
 }
 
 /* ===== 负责人选择器 ===== */
@@ -2508,11 +2493,9 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 8px;
 	padding: 6px 12px;
 	background-color: #f7f8fa;
 	border-radius: 20px;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
@@ -2520,7 +2503,6 @@ onUnload(() => {
 .assignee-dropdown {
 	position: absolute;
 	top: 100%;
-	left: 0;
 	margin-top: 8px;
 	width: 240px;
 	background-color: #fff;
@@ -2534,15 +2516,14 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 8px;
 	padding: 12px 16px;
 	border-bottom: 1px solid #f0f0f0;
 }
 
 .assignee-search-input {
 	flex: 1;
+	margin-left: 8px;
 	border: none;
-	outline: none;
 	font-size: 14px;
 	color: #333;
 	background-color: transparent;
@@ -2557,9 +2538,7 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12px;
 	padding: 10px 16px;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
@@ -2596,8 +2575,17 @@ onUnload(() => {
 
 .assignee-option-name {
 	flex: 1;
+	margin-left: 12px;
 	font-size: 14px;
 	color: #333;
+}
+
+.option-check {
+	margin-left: 12px;
+}
+
+.icon-spaced {
+	margin-left: 8px;
 }
 
 .assignee-avatar {
@@ -2605,7 +2593,7 @@ onUnload(() => {
 	height: 28px;
 	border-radius: 50%;
 	overflow: hidden;
-	background-image: linear-gradient(135deg, #42b983 0%, #359568 100%);
+	background-image: linear-gradient(to bottom right, #42b983, #359568);
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -2631,6 +2619,7 @@ onUnload(() => {
 }
 
 .assignee-name {
+	margin: 0 8px;
 	font-size: 14px;
 	color: #2c3e50;
 }
@@ -2644,7 +2633,6 @@ onUnload(() => {
 .member-grid {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
 	max-height: 280px;
 }
 
@@ -2652,11 +2640,13 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12px;
 	padding: 10px 12px;
 	border-radius: 8px;
-	cursor: pointer;
 	transition: all 0.2s ease;
+}
+
+.member-option-spaced {
+	margin-top: 8px;
 }
 
 .member-option--selected {
@@ -2668,7 +2658,7 @@ onUnload(() => {
 	height: 36px;
 	border-radius: 50%;
 	overflow: hidden;
-	background-image: linear-gradient(135deg, #42b983 0%, #359568 100%);
+	background-image: linear-gradient(to bottom right, #42b983, #359568);
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -2678,24 +2668,7 @@ onUnload(() => {
 
 .member-option-name {
 	flex: 1;
-	font-size: 14px;
-	color: #2c3e50;
-}
-
-/* ===== 分组选择器 ===== */
-.group-selector {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 8px;
-	padding: 6px 12px;
-	background-color: #f7f8fa;
-	border-radius: 6px;
-	cursor: pointer;
-	transition: all 0.2s ease;
-}
-
-.group-name {
+	margin-left: 12px;
 	font-size: 14px;
 	color: #2c3e50;
 }
@@ -2712,14 +2685,6 @@ onUnload(() => {
 	flex-shrink: 0;
 }
 
-/* 移动端换行显示 */
-@media (max-width: 600px) {
-	.task-meta-grid {
-		flex-direction: column;
-		gap: 12px;
-	}
-}
-
 .meta-select {
 	width: 100%;
 }
@@ -2728,10 +2693,10 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 4px;
 }
 
 .deadline-clear-btn {
+	margin-left: 4px;
 	width: 24px;
 	height: 24px;
 	display: flex;
@@ -2740,7 +2705,6 @@ onUnload(() => {
 	justify-content: center;
 	border-radius: 50%;
 	background-color: #f0f0f0;
-	cursor: pointer;
 	flex-shrink: 0;
 }
 
@@ -2750,7 +2714,6 @@ onUnload(() => {
 	padding: 6px 12px;
 	background-color: #f7f8fa;
 	border-radius: 6px;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
@@ -2775,7 +2738,6 @@ onUnload(() => {
 	border-radius: 12px;
 	font-size: 12px;
 	font-weight: 500;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
@@ -2812,36 +2774,48 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	flex-wrap: wrap;
-	gap: 12px;
 	margin-bottom: 16px;
 }
 
+/* #ifdef APP */
+.attachment-grid {
+	margin-top: -12px;
+	margin-left: -12px;
+}
+
 .attachment-grid-item {
+	margin-top: 12px;
+	margin-left: 12px;
 	width: 100px;
+}
+
+.image-attachment-item {
 	height: 100px;
 }
 
-@media (min-width: 600px) {
-	.attachment-grid-item {
-		width: 120px;
-		height: 120px;
-	}
+.attachment-image-large,
+.attachment-file-large {
+	width: 120px;
 }
+
+.attachment-image-large {
+	height: 120px;
+}
+/* #endif */
 
 /* #ifndef APP */
 .attachment-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+	gap: 12px;
+}
+.attachment-grid-large {
+	grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
 }
 .attachment-grid-item {
 	width: auto;
 	height: auto;
 	aspect-ratio: 1;
-}
-@media (min-width: 600px) {
-	.attachment-grid {
-		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-	}
 }
 /* #endif */
 
@@ -2849,7 +2823,6 @@ onUnload(() => {
 	position: relative;
 	border-radius: 8px;
 	overflow: hidden;
-	cursor: pointer;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 	transition: all 0.25s ease;
 }
@@ -2899,7 +2872,6 @@ onUnload(() => {
 	background-color: #f7f8fa;
 	border-radius: 8px;
 	transition: all 0.25s ease;
-	cursor: pointer;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 	/* #ifdef APP */
 	height: auto;
@@ -2977,7 +2949,6 @@ onUnload(() => {
 .file-actions {
 	display: flex;
 	flex-direction: row;
-	gap: 8px;
 	margin-top: 8px;
 	transition: opacity 0.2s ease;
 }
@@ -2985,10 +2956,10 @@ onUnload(() => {
 .file-action {
 	font-size: 12px;
 	color: #42b983;
-	cursor: pointer;
 }
 
 .file-action--danger {
+	margin-left: 8px;
 	color: #e74c3c;
 }
 
@@ -3007,7 +2978,6 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 8px;
 }
 
 .attachment-name {
@@ -3018,13 +2988,11 @@ onUnload(() => {
 .attachment-actions {
 	display: flex;
 	flex-direction: row;
-	gap: 12px;
 }
 
 .attachment-action {
 	font-size: 13px;
 	color: #42b983;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
@@ -3037,14 +3005,12 @@ onUnload(() => {
 	flex-direction: row;
 	align-items: center;
 	justify-content: center;
-	gap: 6px;
 	padding: 10px 20px;
 	background-color: #e6fcf5;
 	color: #42b983;
 	border: 1px dashed #42b983;
 	border-radius: 8px;
 	font-size: 14px;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
@@ -3075,7 +3041,6 @@ onUnload(() => {
 	padding: 12px 0;
 	border-bottom: 1px solid #f0f0f0;
 	transition: all 0.2s ease;
-	cursor: pointer;
 	overflow: visible;
 }
 
@@ -3087,7 +3052,9 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: flex-start;
-	gap: 12px;
+}
+
+.subtask-main-inline {
 	flex: 1;
 }
 
@@ -3097,7 +3064,7 @@ onUnload(() => {
 
 .subtask-content {
 	flex: 1;
-	cursor: pointer;
+	margin-left: 12px;
 }
 
 .subtask-title {
@@ -3116,7 +3083,6 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12px;
 	overflow: visible;
 }
 
@@ -3124,7 +3090,6 @@ onUnload(() => {
 	padding: 4px 8px;
 	background-color: #f7f8fa;
 	border-radius: 4px;
-	cursor: pointer;
 }
 
 .subtask-date-text {
@@ -3134,13 +3099,13 @@ onUnload(() => {
 
 .subtask-assignee-wrapper {
 	position: relative;
+	margin: 0 12px;
 }
 
 .subtask-assignee {
 	padding: 4px 8px;
 	background-color: #e6fcf5;
 	border-radius: 4px;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
@@ -3169,7 +3134,6 @@ onUnload(() => {
 
 .subtask-option {
 	padding: 8px 12px;
-	gap: 8px;
 }
 
 .subtask-option-avatar {
@@ -3178,13 +3142,13 @@ onUnload(() => {
 }
 
 .subtask-option-name {
+	margin-left: 8px;
 	font-size: 13px;
 }
 
 .subtask-actions {
 	display: flex;
 	flex-direction: row;
-	gap: 8px;
 	transition: opacity 0.2s ease;
 }
 
@@ -3193,7 +3157,6 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12px;
 	padding: 12px 0;
 }
 
@@ -3205,11 +3168,11 @@ onUnload(() => {
 
 .add-subtask-input {
 	flex: 1;
+	margin-left: 12px;
 	padding: 8px 12px;
 	border: none;
 	border-radius: 6px;
 	font-size: 14px;
-	outline: none;
 	background-color: transparent;
 }
 
@@ -3226,21 +3189,23 @@ onUnload(() => {
 .comment-list {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
 	margin-bottom: 20px;
 }
 
 .comment-item {
 	display: flex;
 	flex-direction: row;
-	gap: 12px;
+}
+
+.comment-item-spaced {
+	margin-top: 16px;
 }
 
 .comment-avatar {
 	width: 36px;
 	height: 36px;
 	border-radius: 50%;
-	background-image: linear-gradient(135deg, #42b983 0%, #359568 100%);
+	background-image: linear-gradient(to bottom right, #42b983, #359568);
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -3253,6 +3218,7 @@ onUnload(() => {
 
 .comment-content {
 	flex: 1;
+	margin-left: 12px;
 	background-color: #f7f8fa;
 	border-radius: 8px;
 	padding: 12px 16px;
@@ -3275,7 +3241,6 @@ onUnload(() => {
 .comment-actions {
 	display: flex;
 	flex-direction: row;
-	gap: 8px;
 	transition: opacity 0.2s ease;
 }
 
@@ -3307,8 +3272,6 @@ onUnload(() => {
 	border: 1px solid #e0e0e0;
 	border-radius: 8px;
 	font-size: 14px;
-	resize: vertical;
-	outline: none;
 	transition: all 0.2s ease;
 	box-sizing: border-box;
 }
@@ -3316,13 +3279,12 @@ onUnload(() => {
 .comment-submit-btn {
 	margin-top: 12px;
 	padding: 10px 24px;
-	background-image: linear-gradient(135deg, #42b983 0%, #359568 100%);
+	background-image: linear-gradient(to bottom right, #42b983, #359568);
 	color: #ffffff;
 	border: none;
 	border-radius: 8px;
 	font-size: 14px;
 	font-weight: 500;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
@@ -3378,7 +3340,6 @@ onUnload(() => {
 	flex-direction: row;
 	align-items: center;
 	padding: 12px 16px;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
@@ -3386,7 +3347,7 @@ onUnload(() => {
 	width: 32px;
 	height: 32px;
 	border-radius: 50%;
-	background-image: linear-gradient(135deg, #42b983, #35495e);
+	background-image: linear-gradient(to bottom right, #42b983, #35495e);
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -3444,8 +3405,6 @@ onUnload(() => {
 	border: 1px solid #e0e0e0;
 	border-radius: 8px;
 	font-size: 14px;
-	resize: vertical;
-	outline: none;
 	box-sizing: border-box;
 }
 
@@ -3457,22 +3416,22 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	justify-content: center;
-	gap: 12px;
 	padding: 16px 20px;
 	border-top: 1px solid #f0f0f0;
 }
 
 .popup-btn {
+	margin: 0;
 	padding: 10px 24px;
 	border-radius: 8px;
 	font-size: 14px;
 	font-weight: 500;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
 .popup-btn--primary {
-	background-image: linear-gradient(135deg, #42b983 0%, #359568 100%);
+	margin-right: 12px;
+	background-image: linear-gradient(to bottom right, #42b983, #359568);
 	color: #ffffff;
 	border: none;
 }
@@ -3493,7 +3452,6 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: flex-start;
-	gap: 12px;
 	padding: 12px 0;
 	border-bottom: 1px solid #f0f0f0;
 	position: relative;
@@ -3526,23 +3484,24 @@ onUnload(() => {
 }
 
 .activity-icon--create {
-	background-image: linear-gradient(135deg, #42b983 0%, #359568 100%);
+	background-image: linear-gradient(to bottom right, #42b983, #359568);
 }
 
 .activity-icon--update {
-	background-image: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+	background-image: linear-gradient(to bottom right, #3498db, #2980b9);
 }
 
 .activity-icon--delete {
-	background-image: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+	background-image: linear-gradient(to bottom right, #e74c3c, #c0392b);
 }
 
 .activity-icon--complete {
-	background-image: linear-gradient(135deg, #9b59b6 0%, #8e44ad 100%);
+	background-image: linear-gradient(to bottom right, #9b59b6, #8e44ad);
 }
 
 .activity-content {
 	flex: 1;
+	margin-left: 12px;
 	min-width: 0;
 }
 
@@ -3580,7 +3539,6 @@ onUnload(() => {
 	flex-direction: row;
 	align-items: center;
 	justify-content: center;
-	gap: 12px;
 	padding: 24px;
 	background-color: #fef2f2;
 	border-radius: 12px;
@@ -3588,6 +3546,7 @@ onUnload(() => {
 }
 
 .error-text {
+	margin-left: 12px;
 	color: #e74c3c;
 	font-size: 14px;
 }
@@ -3601,9 +3560,7 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 8px;
 	padding: 4px 8px;
-	cursor: pointer;
 	border-radius: 8px;
 	transition: all 0.2s ease;
 }
@@ -3611,7 +3568,6 @@ onUnload(() => {
 .priority-dropdown {
 	position: absolute;
 	top: 100%;
-	left: 0;
 	margin-top: 8px;
 	width: 160px;
 	background-color: #fff;
@@ -3628,7 +3584,6 @@ onUnload(() => {
 	align-items: center;
 	justify-content: space-between;
 	padding: 10px 16px;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
@@ -3645,15 +3600,14 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 8px;
 	padding: 6px 12px;
 	background-color: #f7f8fa;
 	border-radius: 8px;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
 .group-name {
+	margin-right: 8px;
 	font-size: 14px;
 	color: #2c3e50;
 }
@@ -3661,7 +3615,6 @@ onUnload(() => {
 .group-dropdown {
 	position: absolute;
 	top: 100%;
-	left: 0;
 	margin-top: 8px;
 	min-width: 200px;
 	max-width: 280px;
@@ -3678,9 +3631,7 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12px;
 	padding: 10px 16px;
-	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
@@ -3704,28 +3655,40 @@ onUnload(() => {
 }
 
 /* ===== 响应式优化 ===== */
-@media (max-width: 600px) {
-	.content-wrapper {
-		padding: 12px;
-	}
+.card-mobile {
+	margin-bottom: 12px;
+	border-radius: 10px;
+}
 
-	.subtask-item {
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 8px;
-	}
+.card-section-mobile {
+	padding: 14px 16px;
+}
 
-	.subtask-meta {
-		margin-left: 32px;
-	}
+.task-title-mobile {
+	font-size: 18px;
+}
 
-	.subtask-actions {
-		opacity: 1;
-	}
+.meta-label-mobile {
+	font-size: 14px;
+}
 
-	.comment-actions {
-		opacity: 1;
-	}
+.dropdown-wide {
+	left: 0;
+}
+
+.dropdown-mobile {
+	width: 220px;
+	right: 0;
+}
+
+.subtask-item-compact {
+	flex-direction: column;
+	align-items: stretch;
+}
+
+.subtask-meta-compact {
+	margin-top: 8px;
+	margin-left: 32px;
 }
 
 /* #ifdef MP-WEIXIN */
@@ -3749,7 +3712,6 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 8px;
 	background-color: #f7f8fa;
 	border-radius: 20px;
 	padding: 6px 8px 6px 12px;
@@ -3766,11 +3728,12 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 6px;
+	margin-left: 8px;
 	flex-shrink: 0;
 }
 
 .mp-send-btn {
+	margin-right: 6px;
 	background-color: #42b983;
 	padding: 4px 14px;
 	border-radius: 14px;
@@ -3835,7 +3798,6 @@ onUnload(() => {
 	flex-direction: row;
 	align-items: center;
 	padding: 10px 12px;
-	gap: 8px;
 }
 
 .mp-mention-avatar {
@@ -3856,12 +3818,60 @@ onUnload(() => {
 }
 
 .mp-mention-name {
+	margin-left: 8px;
 	font-size: 14px;
 	color: #333;
 }
 /* #endif */
 
+/* 防止 iOS 浏览器聚焦输入框时缩放。 */
+.input-mobile {
+	font-size: 16px;
+}
+
 /* #ifdef WEB */
+.pc-back-btn,
+.nav-action-btn,
+.card-header-action,
+.parent-task-link,
+.task-title-label,
+.assignee-selector,
+.assignee-option,
+.member-option,
+.group-selector,
+.deadline-clear-btn,
+.deadline-picker,
+.priority-badge,
+.image-attachment-item,
+.file-attachment-item,
+.file-action,
+.attachment-action,
+.upload-btn,
+.subtask-item,
+.subtask-content,
+.subtask-deadline,
+.subtask-assignee,
+.comment-submit-btn,
+.mention-item,
+.popup-btn,
+.priority-selector,
+.priority-option,
+.group-option {
+	cursor: pointer;
+}
+
+.assignee-search-input,
+.add-subtask-input,
+.comment-textarea,
+.popup-textarea {
+	outline: none;
+}
+
+.comment-textarea,
+.popup-textarea {
+	resize: vertical;
+}
+
 @media (hover: hover) and (pointer: fine) {
 	.file-actions,
 	.image-delete {
@@ -3954,7 +3964,7 @@ onUnload(() => {
 	}
 
 	.file-action:hover {
-		text-decoration: underline;
+		text-decoration-line: underline;
 	}
 
 	.attachment-item:hover {
@@ -3962,7 +3972,7 @@ onUnload(() => {
 	}
 
 	.attachment-action:hover {
-		text-decoration: underline;
+		text-decoration-line: underline;
 	}
 
 	.upload-btn:hover {

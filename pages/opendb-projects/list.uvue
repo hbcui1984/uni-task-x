@@ -12,19 +12,23 @@
  * 路由：/pages/opendb-projects/list
 -->
 <template>
-	<view class="container" :class="{ 'container--immersive': useImmersiveHeader }">
-		<view class="uni-header" :class="{ 'uni-header--immersive': useImmersiveHeader }" :style="headerStyle">
+	<view class="container" :class="{ 'container--immersive': useImmersiveHeader, 'container--desktop': isDesktopLayout, 'container--wide': isWideLayout }">
+		<view class="uni-header" :class="{ 'uni-header--immersive': useImmersiveHeader, 'uni-header--desktop': isDesktopLayout, 'uni-header--wide': isWideLayout }" :style="headerStyle">
 			<!-- #ifndef MP-WEIXIN -->
-			<view class="header-title">
-				<text class="title-text">我的项目</text>
-				<text class="title-subtitle">管理和跟踪您的所有项目</text>
+			<view class="header-title" :class="{ 'header-title--desktop': isDesktopLayout }">
+				<text class="title-text" :class="{ 'title-text--desktop': isDesktopLayout, 'title-text--wide': isWideLayout }">我的项目</text>
+				<text class="title-subtitle" :class="{ 'title-subtitle--desktop': isDesktopLayout, 'title-subtitle--wide': isWideLayout }">管理和跟踪您的所有项目</text>
 			</view>
 			<!-- #endif -->
-			<view class="header-actions">
-				<button type="default" @click="addProject" class="uni-button">新建项目</button>
+			<view class="header-actions" :class="{ 'header-actions--desktop': isDesktopLayout }">
+				<button type="default" @click="addProject" class="uni-button" :class="{ 'uni-button--desktop': isDesktopLayout, 'uni-button--wide': isWideLayout }">新建项目</button>
 			</view>
 		</view>
-		<unicloud-db ref="udb" v-slot:default="{data, loading, error}" collection="opendb-projects"
+		<unicloud-db ref="udb" v-slot:default="{data, loading, error}"
+			<!-- #ifdef APP-IOS && VUE3-VAPOR -->
+			v-bind="unicloudDbDefaults"
+			<!-- #endif -->
+			collection="opendb-projects"
 			where="(managers==$cloudEnv_uid || members==$cloudEnv_uid) && archived != true"
 			field="_id,name,cover,description" page-data="replace" @load="finishPullRefresh" @error="finishPullRefresh">
 			<view v-if="error" class="error-message"><text>{{error.message}}</text></view>
@@ -32,7 +36,7 @@
 				<uni-load-more status="loading" color="#42b983"></uni-load-more>
 			</view>
 			<view v-else-if="data && data.length > 0">
-				<ProjectRow v-for="item in data" :key="item._id" :project="item" />
+				<ProjectRow v-for="item in data" :key="item._id" :project="item" :desktop="isDesktopLayout" :wide="isWideLayout" />
 			</view>
 			<view v-else class="empty-state">
 				<TaskGlyph type="folder" :size="48" color="#e9ecef" />
@@ -53,22 +57,27 @@
 	import ProjectRow from '@/components/ProjectRow/ProjectRow.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
 	import { createTopInsetStyle, getLayoutMetrics } from '@/utils/layout.js'
+	// #ifdef APP-IOS && VUE3-VAPOR
+	import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
+	// #endif
 
 	const udb = ref(null)
 	let pullRefreshing = false
 	const safeAreaTop = ref(0)
-	const isMobileLayout = ref(false)
+	const isDesktopLayout = ref(false)
+	const isWideLayout = ref(false)
 	const useImmersiveHeader = ref(false)
 	const headerStyle = computed(() => {
 		// #ifdef WEB
-		if (!isMobileLayout.value) return {}
+		if (isDesktopLayout.value) return {}
 		// #endif
-		return createTopInsetStyle({ safeAreaTop: safeAreaTop.value, isMobile: isMobileLayout.value })
+		return createTopInsetStyle({ safeAreaTop: safeAreaTop.value, isMobile: !isDesktopLayout.value })
 	})
 
 	function updateLayout() {
 		const metrics = getLayoutMetrics()
-		isMobileLayout.value = metrics.isMobile
+		isDesktopLayout.value = !metrics.isMobile
+		isWideLayout.value = metrics.windowWidth >= 1200
 		// #ifndef MP
 		safeAreaTop.value = metrics.safeAreaTop
 		useImmersiveHeader.value = metrics.isMobile
@@ -125,146 +134,106 @@
 		flex-grow: 1;
 		/* #endif */
 		background: linear-gradient(to bottom, #fafdfb, #f7f8fa);
-		padding: 24px;
-		padding-bottom: calc(24px + var(--tabbar-height, 50px) + var(--safe-area-bottom, 0px));
+		padding: 16px;
+		padding-bottom: calc(16px + var(--tabbar-height, 50px) + var(--safe-area-bottom, 0px));
 		max-width: 1400px;
 		margin: 0 auto;
-	}
-
-	/* 移动端容器优化 */
-	@media screen and (max-width: 767px) {
-		.container {
-			padding: 16px;
-			padding-bottom: calc(16px + var(--tabbar-height, 50px) + var(--safe-area-bottom, 0px));
-		}
 	}
 
 	.container--immersive {
 		padding-top: 0;
 	}
 
-	/* PC 端容器优化 */
-	@media screen and (min-width: 768px) {
-		.container {
-			padding: 32px 48px;
-			padding-bottom: 32px;
-		}
+	.container--desktop {
+		padding: 32px 48px;
 	}
 
-	@media screen and (min-width: 1200px) {
-		.container {
-			padding: 40px 64px;
-		}
+	.container--wide {
+		padding: 40px 64px;
 	}
 
 	.uni-header {
 		display: flex;
-		flex-direction: row;
-		align-items: center;
+		flex-direction: column;
+		align-items: stretch;
 		justify-content: space-between;
 		margin-bottom: 24px;
-		padding: 24px;
-		padding-top: calc(24px + var(--safe-area-top, 0px));
-		background: linear-gradient(135deg, #42b983 0%, #359568 100%);
+		padding: 16px;
+		padding-top: calc(16px + var(--safe-area-top, 0px));
+		background: linear-gradient(to bottom right, #42b983, #359568);
 		border-radius: 12px;
 		box-shadow: 0 4px 14px rgba(66, 185, 131, 0.2);
+	}
+
+	.uni-header--immersive {
+		margin: 0 -16px 24px;
+		padding: 16px 20px 20px;
+		border-radius: 0;
+	}
+
+	.uni-header--desktop {
+		flex-direction: row;
+		align-items: center;
+		padding: 28px 36px;
+		margin-bottom: 28px;
+	}
+
+	.uni-header--wide {
+		padding: 32px 42px;
+		margin-bottom: 32px;
+		border-radius: 16px;
 	}
 
 	.header-title {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		align-items: center;
+		margin-bottom: 16px;
+	}
+
+	.header-title--desktop {
+		align-items: flex-start;
+		margin-bottom: 0;
 	}
 
 	.title-text {
 		color: #ffffff;
-		font-size: 24px;
+		font-size: 20px;
 		font-weight: 700;
 		letter-spacing: 0.5px;
 	}
 
+	.title-text--desktop {
+		font-size: 28px;
+		letter-spacing: 1px;
+	}
+
+	.title-text--wide {
+		font-size: 32px;
+	}
+
 	.title-subtitle {
+		margin-top: 6px;
 		color: rgba(255, 255, 255, 0.85);
-		font-size: 13px;
+		font-size: 12px;
 		font-weight: 400;
 	}
 
-	/* PC 端标题优化 */
-	@media screen and (min-width: 768px) {
-		.uni-header {
-			padding: 28px 36px;
-			margin-bottom: 28px;
-		}
-
-		.title-text {
-			font-size: 28px;
-			letter-spacing: 1px;
-		}
-
-		.title-subtitle {
-			font-size: 14px;
-		}
+	.title-subtitle--desktop {
+		font-size: 14px;
 	}
 
-	@media screen and (min-width: 1200px) {
-		.uni-header {
-			padding: 32px 42px;
-			margin-bottom: 32px;
-			border-radius: 16px;
-		}
-
-		.title-text {
-			font-size: 32px;
-		}
-
-		.title-subtitle {
-			font-size: 15px;
-		}
+	.title-subtitle--wide {
+		font-size: 15px;
 	}
 
 	.header-actions {
 		display: flex;
-		flex-direction: row;
-		gap: 12px;
+		flex-direction: column;
 	}
 
-	/* 移动端头部和按钮优化 */
-	@media screen and (max-width: 767px) {
-		.uni-header {
-			flex-direction: column;
-			align-items: stretch;
-			gap: 16px;
-			padding: 16px;
-			padding-top: calc(16px + var(--safe-area-top, 0px));
-		}
-
-		.uni-header--immersive {
-			margin: 0 -16px 24px;
-			padding: 16px 20px 20px;
-			border-radius: 0;
-		}
-
-		.header-title {
-			text-align: center;
-		}
-
-		.title-text {
-			font-size: 20px;
-		}
-
-		.title-subtitle {
-			font-size: 12px;
-		}
-
-		.header-actions {
-			flex-direction: column;
-			gap: 10px;
-		}
-
-		.header-actions .uni-button {
-			width: 100%;
-			padding: 14px 20px;
-		}
+	.header-actions--desktop {
+		flex-direction: row;
 	}
 
 	.uni-button {
@@ -272,28 +241,29 @@
 		color: #42b983 !important;
 		border: 2px solid #ffffff !important;
 		border-radius: 6px;
-		padding: 12px 24px;
+		width: 100%;
+		padding: 14px 20px;
 		font-size: 14px;
 		font-weight: 600;
-		transition: all 0.25s ease;
 		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 	}
 
-	/* PC 端按钮优化 */
-	@media screen and (min-width: 768px) {
-		.uni-button {
-			padding: 14px 28px;
-			font-size: 15px;
-			border-radius: 8px;
-		}
+	.uni-button--desktop {
+		width: auto;
+		padding: 14px 28px;
+		font-size: 15px;
+		border-radius: 8px;
 	}
 
-	@media screen and (min-width: 1200px) {
-		.uni-button {
-			padding: 16px 32px;
-			font-size: 16px;
-			border-radius: 10px;
-		}
+	.uni-button--wide {
+		padding: 16px 32px;
+		font-size: 16px;
+		border-radius: 10px;
+	}
+
+	/* #ifdef WEB */
+	.uni-button {
+		transition: all 0.25s ease;
 	}
 
 	.uni-button:hover {
@@ -306,17 +276,7 @@
 	.uni-button:active {
 		transform: translateY(0);
 	}
-
-	.uni-button.secondary {
-		background-color: transparent !important;
-		color: #ffffff !important;
-		border: 2px solid #ffffff !important;
-	}
-
-	.uni-button.secondary:hover {
-		background-color: rgba(255, 255, 255, 0.15) !important;
-		color: #ffffff !important;
-	}
+	/* #endif */
 
 	/* 错误提示 */
 	.error-message {
@@ -366,9 +326,18 @@
 		flex-direction: row;
 		align-items: center;
 		justify-content: center;
-		gap: 6px;
 		margin-top: 24px;
 		padding: 12px;
+	}
+
+	.archived-link-text {
+		margin-left: 6px;
+		color: #adb5bd;
+		font-size: 13px;
+	}
+
+	/* #ifdef WEB */
+	.archived-link {
 		cursor: pointer;
 		transition: all 0.25s ease;
 	}
@@ -377,12 +346,6 @@
 		opacity: 0.8;
 	}
 
-	.archived-link-text {
-		color: #adb5bd;
-		font-size: 13px;
-	}
-
-	/* #ifdef WEB */
 	.archived-link:hover .archived-link-text {
 		color: #6c757d;
 	}

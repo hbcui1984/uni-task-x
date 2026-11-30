@@ -386,7 +386,7 @@
 	.back-button { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0 12px 0 0; padding: 0; border-radius: 8px; background-color: #e6fcf5; }
 	.pc-title { font-size: 18px; font-weight: 600; color: #2c3e50; }
 	.card { width: 100%; background-color: #ffffff; overflow: hidden; }
-	.page-header { padding: 32px 24px 24px; background-color: #42b983; background-image: linear-gradient(135deg, #42b983, #359568); }
+	.page-header { padding: 32px 24px 24px; background-color: #42b983; background-image: linear-gradient(to bottom right, #42b983, #359568); }
 	.header-title { font-size: 24px; font-weight: 600; color: #ffffff; }
 	.header-subtitle { margin-top: 8px; font-size: 14px; color: #e6fcf5; }
 	.section { padding: 24px; border-bottom: 1px solid #e9ecef; }
@@ -418,14 +418,14 @@
 	.stats-row { flex-wrap: wrap; margin: -6px; }
 	.stat-cell { width: 50%; padding: 6px; }
 	.stat-cell-wide { width: 25%; }
-	.stat-card { align-items: center; padding: 20px 6px; border-radius: 12px; background-color: #e6fcf5; background-image: linear-gradient(135deg, #f0fdf7, #e6fcf5); }
+	.stat-card { align-items: center; padding: 20px 6px; border-radius: 12px; background-color: #e6fcf5; background-image: linear-gradient(to bottom right, #f0fdf7, #e6fcf5); }
 	.stat-value { margin-bottom: 8px; font-size: 28px; font-weight: 700; color: #42b983; }
 	.stat-label, .member-count { font-size: 14px; color: #6c757d; }
 	.manage-button { margin: 0; padding: 0 14px; border: 1px solid #42b983; border-radius: 6px; background-color: #ffffff; color: #359568; font-size: 13px; }
 	.member-summary { flex-wrap: wrap; padding: 16px; border-radius: 8px; background-color: #f7f8fa; }
 	.avatars { margin-right: 24px; }
-	.avatar { align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: -8px; border: 2px solid #ffffff; border-radius: 20px; background-color: #42b983; background-image: linear-gradient(135deg, #42b983, #359568); }
-	.avatar-more { background-color: #6c757d; background-image: linear-gradient(135deg, #6c757d, #495057); }
+	.avatar { align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: -8px; border: 2px solid #ffffff; border-radius: 20px; background-color: #42b983; background-image: linear-gradient(to bottom right, #42b983, #359568); }
+	.avatar-more { background-color: #6c757d; background-image: linear-gradient(to bottom right, #6c757d, #495057); }
 	.avatar-text { font-size: 14px; font-weight: 600; color: #ffffff; }
 	.empty-members { align-items: center; padding: 24px; border-radius: 8px; background-color: #f7f8fa; }
 	.empty-text { margin-top: 6px; font-size: 14px; color: #76818a; }

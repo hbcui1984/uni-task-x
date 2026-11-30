@@ -9,15 +9,19 @@
  * 路由：/pages/opendb-projects/list-archived
 -->
 <template>
-	<view class="container">
-		<view class="uni-header">
+	<view class="container" :class="{ 'container--desktop': isDesktopLayout }">
+		<view class="uni-header" :class="{ 'uni-header--desktop': isDesktopLayout }">
 			<view class="header-title">
-				<text class="title-text">已归档项目</text>
-				<text class="title-subtitle">查看已归档的历史项目</text>
+				<text class="title-text" :class="{ 'title-text--desktop': isDesktopLayout }">已归档项目</text>
+				<text class="title-subtitle" :class="{ 'title-subtitle--desktop': isDesktopLayout }">查看已归档的历史项目</text>
 			</view>
 		</view>
 
-		<unicloud-db ref="udb" v-slot:default="{data, loading, error}" collection="opendb-projects"
+		<unicloud-db ref="udb" v-slot:default="{data, loading, error}"
+			<!-- #ifdef APP-IOS && VUE3-VAPOR -->
+			v-bind="unicloudDbDefaults"
+			<!-- #endif -->
+			collection="opendb-projects"
 			where="(managers==$cloudEnv_uid || members==$cloudEnv_uid) && archived == true"
 			field="_id,name,cover,description,archived_date,managers">
 			<view v-if="error" class="error-message"><text>{{error.message}}</text></view>
@@ -25,7 +29,7 @@
 				<uni-load-more status="loading"></uni-load-more>
 			</view>
 			<view v-else-if="data && data.length > 0">
-				<ProjectRow v-for="item in data" :key="item._id" :project="item" :archived="true" />
+				<ProjectRow v-for="item in data" :key="item._id" :project="item" :archived="true" :desktop="isDesktopLayout" :wide="isWideLayout" />
 			</view>
 			<view v-else class="empty-state">
 				<TaskGlyph type="folder" :size="48" color="#e9ecef" />
@@ -37,8 +41,24 @@
 </template>
 
 <script setup>
+	import { getLayoutMetrics } from '@/utils/layout.js'
 	import ProjectRow from '@/components/ProjectRow/ProjectRow.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
+	// #ifdef APP-IOS && VUE3-VAPOR
+	import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
+	// #endif
+
+	const isDesktopLayout = ref(false)
+	const isWideLayout = ref(false)
+
+	function updateLayout() {
+		const metrics = getLayoutMetrics()
+		isDesktopLayout.value = !metrics.isMobile
+		isWideLayout.value = metrics.windowWidth >= 1200
+	}
+
+	onLoad(updateLayout)
+	onResize(updateLayout)
 </script>
 
 <style scoped>
@@ -57,21 +77,13 @@
 		flex-grow: 1;
 		/* #endif */
 		background: linear-gradient(to bottom, #fafdfb, #f7f8fa);
-		padding: 24px;
+		padding: 16px;
 		max-width: 1400px;
 		margin: 0 auto;
 	}
 
-	@media screen and (max-width: 767px) {
-		.container {
-			padding: 16px;
-		}
-	}
-
-	@media screen and (min-width: 768px) {
-		.container {
-			padding: 32px 48px;
-		}
+	.container--desktop {
+		padding: 32px 48px;
 	}
 
 	.uni-header {
@@ -80,53 +92,41 @@
 		align-items: center;
 		justify-content: space-between;
 		margin-bottom: 24px;
-		padding: 24px;
-		background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+		padding: 16px;
+		background: linear-gradient(to bottom right, #6c757d, #495057);
 		border-radius: 12px;
 		box-shadow: 0 4px 14px rgba(108, 117, 125, 0.2);
+	}
+
+	.uni-header--desktop {
+		padding: 28px 36px;
 	}
 
 	.header-title {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
 	}
 
 	.title-text {
 		color: #ffffff;
-		font-size: 24px;
+		font-size: 20px;
 		font-weight: 700;
 		letter-spacing: 0.5px;
 	}
 
+	.title-text--desktop {
+		font-size: 28px;
+	}
+
 	.title-subtitle {
+		margin-top: 6px;
 		color: rgba(255, 255, 255, 0.85);
-		font-size: 13px;
+		font-size: 12px;
 		font-weight: 400;
 	}
 
-	@media screen and (max-width: 767px) {
-		.uni-header {
-			padding: 16px;
-		}
-
-		.title-text {
-			font-size: 20px;
-		}
-
-		.title-subtitle {
-			font-size: 12px;
-		}
-	}
-
-	@media screen and (min-width: 768px) {
-		.uni-header {
-			padding: 28px 36px;
-		}
-
-		.title-text {
-			font-size: 28px;
-		}
+	.title-subtitle--desktop {
+		font-size: 13px;
 	}
 
 	.empty-state {

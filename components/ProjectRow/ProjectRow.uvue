@@ -1,8 +1,8 @@
 <template>
 	<navigator :url="taskListUrl" hover-class="none">
-		<view class="project-row" :class="{ 'archived-row': archived }" hover-class="project-row-pressed">
+		<view class="project-row" :class="{ 'archived-row': archived, 'project-row--desktop': desktop, 'project-row--wide': wide }" hover-class="project-row-pressed">
 			<view class="project-info">
-				<text class="project-name">{{ project.name }}</text>
+				<text class="project-name" :class="{ 'project-name--desktop': desktop, 'project-name--wide': wide }">{{ project.name }}</text>
 				<text v-if="archived && project.archived_date" class="archived-date">归档于 {{ formatDate(project.archived_date) }}</text>
 			</view>
 			<TaskGlyph type="right" color="#adb5bd" />
@@ -16,7 +16,9 @@ import { formatDate } from '@/utils/date.js'
 
 const props = defineProps({
 	project: { type: Object, required: true },
-	archived: { type: Boolean, default: false }
+	archived: { type: Boolean, default: false },
+	desktop: { type: Boolean, default: false },
+	wide: { type: Boolean, default: false }
 })
 const taskListUrl = computed(() => `/pages/opendb-task/list?id=${encodeURIComponent(props.project._id)}&name=${encodeURIComponent(props.project.name)}`)
 </script>
@@ -37,14 +39,10 @@ const taskListUrl = computed(() => `/pages/opendb-task/list?id=${encodeURICompon
 .project-name { color: #2c3e50; font-size: 15px; font-weight: 500; }
 .archived-date { color: #adb5bd; font-size: 12px; margin-top: 4px; }
 .project-row-pressed { background-color: #f7f8fa; }
-@media (min-width: 768px) {
-	.project-row { padding: 20px 24px; margin-bottom: 14px; border-radius: 10px; }
-	.project-name { font-size: 16px; }
-}
-@media (min-width: 1200px) {
-	.project-row { padding: 24px 28px; margin-bottom: 16px; border-radius: 12px; }
-	.project-name { font-size: 18px; }
-}
+.project-row--desktop { padding: 20px 24px; margin-bottom: 14px; border-radius: 10px; }
+.project-name--desktop { font-size: 16px; }
+.project-row--wide { padding: 24px 28px; margin-bottom: 16px; border-radius: 12px; }
+.project-name--wide { font-size: 18px; }
 /* #ifdef WEB */
 @media (min-width: 800px) {
 	.project-row { padding: 12px 16px; }

@@ -12,7 +12,7 @@
       <view class="content-body">
         <view class="content-body-title">
           <text class="text title">{{subTitle}}</text>
-          <text class="text version">v{{version}}</text>
+          <text class="text upgrade-version">v{{version}}</text>
         </view>
         <view class="body">
           <scroll-view class="box-des-scroll" direction="vertical">
@@ -464,7 +464,7 @@
     align-items: center;
   }
 
-  .content-body-title .version {
+  .upgrade-version {
     padding-left: 10px;
     color: #fff;
     font-size: 10px;

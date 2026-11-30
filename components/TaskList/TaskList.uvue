@@ -7,9 +7,21 @@
 				<text class="group-title">{{ group.name }}</text>
 				<text class="task-count">({{ group.tasks.length }})</text>
 				<view class="group-actions" @click.stop>
-					<view class="group-action-btn" title="编辑分组" @click.stop="emit('edit-group', group)"><TaskGlyph type="compose" /></view>
-					<view class="group-action-btn" title="归档分组" @click.stop="emit('archive-group', group)"><TaskGlyph type="download" color="#b8860b" /></view>
-					<view class="group-action-btn" title="删除分组" @click.stop="emit('delete-group', group)"><TaskGlyph type="trash" color="#e74c3c" /></view>
+					<view class="group-action-btn"
+						<!-- #ifdef WEB -->
+						title="编辑分组" aria-label="编辑分组"
+						<!-- #endif -->
+						@click.stop="emit('edit-group', group)"><TaskGlyph type="compose" /></view>
+					<view class="group-action-btn"
+						<!-- #ifdef WEB -->
+						title="归档分组" aria-label="归档分组"
+						<!-- #endif -->
+						@click.stop="emit('archive-group', group)"><TaskGlyph type="download" color="#b8860b" /></view>
+					<view class="group-action-btn"
+						<!-- #ifdef WEB -->
+						title="删除分组" aria-label="删除分组"
+						<!-- #endif -->
+						@click.stop="emit('delete-group', group)"><TaskGlyph type="trash" color="#e74c3c" /></view>
 				</view>
 			</view>
 			<view v-show="!collapsedGroups[group._id]" class="group-content">
@@ -44,8 +56,16 @@
 								<TaskGlyph v-else type="person" :size="14" color="#42b983" />
 							</view>
 							<view class="task-hover-actions">
-								<view class="hover-action" title="删除任务" @click.stop="emit('delete-task', item._id)"><TaskGlyph type="trash" :size="14" color="#e74c3c" /></view>
-								<view class="hover-action" title="编辑任务" @click.stop="emit('edit-task', item._id)"><TaskGlyph type="compose" :size="14" /></view>
+								<view class="hover-action"
+									<!-- #ifdef WEB -->
+									title="删除任务" aria-label="删除任务"
+									<!-- #endif -->
+									@click.stop="emit('delete-task', item._id)"><TaskGlyph type="trash" :size="14" color="#e74c3c" /></view>
+								<view class="hover-action"
+									<!-- #ifdef WEB -->
+									title="编辑任务" aria-label="编辑任务"
+									<!-- #endif -->
+									@click.stop="emit('edit-task', item._id)"><TaskGlyph type="compose" :size="14" /></view>
 							</view>
 						</view>
 
@@ -351,7 +371,7 @@ defineExpose({ closeAllDropdowns, closePriorityDropdown, closeAssigneeDropdown, 
 .drag-handle { padding: 4px; margin-right: 4px; }
 .task-title-row { display: flex; flex-direction: row; flex: 1; min-width: 0; align-items: center; margin-left: 8px; }
 .task-title { font-size: 14px; line-height: 21px; color: #2c3e50; font-weight: 500; flex-shrink: 1; }
-.completed-title { color: #9ca3af; text-decoration: line-through; }
+.completed-title { color: #9ca3af; text-decoration-line: line-through; }
 .in-progress { margin-left: 6px; font-size: 11px; color: #53759a; }
 .subtask-badge { display: flex; flex-direction: row; align-items: center; margin-left: 8px; padding: 2px 8px; background-color: #f3f4f6; border-radius: 10px; }
 .subtask-count { font-size: 11px; font-weight: 500; color: #6c757d; margin-left: 4px; }
