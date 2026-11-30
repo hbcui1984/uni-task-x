@@ -46,6 +46,10 @@ const taskListUrl = computed(() => `/pages/opendb-task/list?id=${encodeURICompon
 	.project-name { font-size: 18px; }
 }
 /* #ifdef WEB */
+@media (min-width: 800px) {
+	.project-row { padding: 12px 16px; }
+	.project-name { font-size: 16px; line-height: 22px; font-weight: 400; }
+}
 .project-row { cursor: pointer; transition: all 0.25s ease; }
 .project-row:hover { border-color: #42b983; box-shadow: 0 4px 12px rgba(66, 185, 131, 0.15); transform: translateY(-2px); }
 .archived-row:hover { border-color: #6c757d; box-shadow: 0 4px 12px rgba(108, 117, 125, 0.15); }

@@ -41,17 +41,20 @@
 				</view>
 
 				<view class="" style="position: relative;">
-					<view v-show="userInfo.nickname || userInfo.username || userInfo.mobile || userInfo.email"
+					<view v-show="account.isLogin"
 						class="navbar-user" @click="togglePopupMenu">
 						<uni-icons type="person-filled" size="20" color="#666" class="user-icon"></uni-icons>
 						<view class="username ml-s">
-							<text>{{userInfo.nickname || userInfo.username || userInfo.mobile || userInfo.email}}</text>
+							<text>{{userInfo.nickname || userInfo.username || userInfo.mobile || userInfo.email || '账号'}}</text>
 						</view>
 						<uni-icons class="arrowdown" type="arrowdown" color="#666" size="13"></uni-icons>
 					</view>
 					<view class="uni-mask" @click="togglePopupMenu" />
 					<view class="navbar-menu">
-						<template v-if="userInfo.nickname || userInfo.username || userInfo.mobile || userInfo.email">
+						<template v-if="account.isLogin">
+							<view class="menu-item hover-highlight" @click="navTo('/pages/ucenter/ucenter')">
+								<text>设置</text>
+							</view>
 							<view class="menu-item hover-highlight" @click="changePassword">
 								<text>修改密码</text>
 							</view>
@@ -80,6 +83,7 @@
 <script setup>
 	// #ifdef WEB
 	import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+	import { BREAKPOINTS } from '@/utils/responsive.js'
 	import store from '@/store/index.js'
 	import { state as account } from '@/uni_modules/uni-id-pages-x/store.uts'
 	import { logout as logoutAccount } from '@/uni_modules/uni-id-pages-x/common/common.uts'
@@ -93,6 +97,11 @@
 	})
 
 	const logo = '/static/logo.png'
+	const desktop = window.matchMedia(`(min-width: ${BREAKPOINTS.TABLET}px)`)
+	const tabPaths = [
+		'/pages/opendb-projects/list', '/pages/opendb-task/myTask',
+		'/pages/task-logs/task-logs', '/pages/ucenter/ucenter'
+	]
 	const popupMenuOpened = ref(false)
 	const currentPath = ref('')
 	const errorLogsPopup = ref(null)
@@ -142,52 +151,39 @@
 		uni.reLaunch({ url: '/' })
 	}
 
-	function updateCurrentPath() {
-		const pages = getCurrentPages()
-		if (pages.length > 0) {
-			const currentPage = pages[pages.length - 1]
-			currentPath.value = '/' + currentPage.route
-		}
+	function syncNavigation() {
+		const paths = getCurrentPages().map(page => '/' + page.route)
+		const current = paths[paths.length - 1]
+		currentPath.value = paths.reverse().find(path => tabPaths.includes(path)) || ''
+		// 由框架同步底栏及其 50px 占位，窗口跨过顶栏断点时也要更新。
+		if (!tabPaths.includes(current)) return
+		if (desktop.matches) uni.hideTabBar({ animation: false })
+		else uni.showTabBar({ animation: false })
 	}
 
 	function navTo(path) {
-		// TabBar 页面需要使用 switchTab
-		const tabBarPages = [
-			'/pages/opendb-projects/list',
-			'/pages/opendb-task/myTask',
-			'/pages/task-logs/task-logs',
-			'/pages/ucenter/ucenter'
-		]
-		const options = {
-			url: path,
-			complete: () => {
-				currentPath.value = path
-			}
-		}
-
-		if (tabBarPages.includes(path)) {
-			uni.switchTab(options)
-		} else {
-			uni.navigateTo(options)
-		}
+		popupMenuOpened.value = false
+		uni.switchTab({ url: path })
 	}
 
 	defineExpose({ themeIndex, changeTheme })
 
 	onMounted(() => {
-		updateCurrentPath()
-		uni.$on('routeChange', updateCurrentPath)
+		uni.onAppRoute(syncNavigation)
+		desktop.addEventListener('change', syncNavigation)
+		syncNavigation()
 	})
 
 	onBeforeUnmount(() => {
-		uni.$off('routeChange', updateCurrentPath)
+		uni.offAppRoute(syncNavigation)
+		desktop.removeEventListener('change', syncNavigation)
 	})
 	// #endif
 </script>
 
 <style lang="scss">
 	.header {
-		height: 64px;
+		height: 100%;
 		width: 100%;
 		box-sizing: border-box;
 		border-bottom: 2px solid #e6fcf5;
@@ -284,8 +280,8 @@
 				font-size: 15px;
 				color: #6c757d;
 				cursor: pointer;
-				height: 64px;
-				line-height: 64px;
+				height: 60px;
+				line-height: 60px;
 				transition: all 0.25s ease;
 				position: relative;
 				font-weight: 500;

@@ -112,7 +112,7 @@
 }
 
 /* #ifdef WEB */
-:root { @include theme-tokens; }
+:global(:root) { @include theme-tokens; }
 /* #endif */
 /* #ifndef WEB */
 page { @include theme-tokens; }
@@ -562,16 +562,6 @@ page {
 
 	.compact-mobile {
 		padding: var(--spacing-sm) !important;
-	}
-}
-/* #endif */
-
-/* ===== H5 端 TabBar 响应式控制 ===== */
-/* #ifdef H5 */
-@media screen and (min-width: 800px) {
-	uni-tabbar,
-	.uni-tabbar {
-		display: none !important;
 	}
 }
 /* #endif */

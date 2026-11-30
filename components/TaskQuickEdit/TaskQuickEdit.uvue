@@ -129,7 +129,7 @@ function openDeadlineEditor(task, position) {
 	closeEditor()
 	editor.value = { type: 'deadline', taskId: task._id, date: formatDate(task.deadline), nativeDate: false, saving: false }
 	// #ifdef WEB
-	if (uni.getWindowInfo().windowWidth >= BREAKPOINTS.MOBILE) openPCDatePicker(task.deadline, position)
+	if (uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET) openPCDatePicker(task.deadline, position)
 	// #endif
 }
 

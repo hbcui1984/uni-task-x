@@ -59,10 +59,12 @@
 	const safeAreaTop = ref(0)
 	const isMobileLayout = ref(false)
 	const useImmersiveHeader = ref(false)
-	const headerStyle = computed(() => createTopInsetStyle({
-		safeAreaTop: safeAreaTop.value,
-		isMobile: isMobileLayout.value
-	}))
+	const headerStyle = computed(() => {
+		// #ifdef WEB
+		if (!isMobileLayout.value) return {}
+		// #endif
+		return createTopInsetStyle({ safeAreaTop: safeAreaTop.value, isMobile: isMobileLayout.value })
+	})
 
 	function updateLayout() {
 		const metrics = getLayoutMetrics()
@@ -109,12 +111,18 @@
 
 <style scoped>
 	.container {
-		/* #ifdef APP */
-		width: 100%;
-		flex-grow: 1;
-		/* #endif */
 		/* #ifndef APP */
 		min-height: 100vh;
+		/* #endif */
+		/* #ifdef WEB || APP */
+		width: 100%;
+		/* #endif */
+		/* #ifdef WEB */
+		box-sizing: border-box;
+		min-height: 100%;
+		/* #endif */
+		/* #ifdef APP */
+		flex-grow: 1;
 		/* #endif */
 		background: linear-gradient(to bottom, #fafdfb, #f7f8fa);
 		padding: 24px;

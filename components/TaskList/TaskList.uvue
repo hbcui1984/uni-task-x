@@ -125,7 +125,7 @@ const filteredMembers = computed(() => {
 
 function desktopLayout() {
 	// #ifdef WEB
-	return uni.getWindowInfo().windowWidth >= BREAKPOINTS.MOBILE
+	return uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET
 	// #endif
 	// #ifndef WEB
 	return ['windows', 'mac', 'linux'].includes(uni.getDeviceInfo().platform)

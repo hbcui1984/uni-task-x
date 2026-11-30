@@ -47,7 +47,7 @@
 			<view class="task-actions__left">
 				<view class="task-label">任务</view>
 				<view class="task-btns">
-					<button type="primary" @click="addTask()" class="add-task-btn" size="mini">+ 任务</button>
+					<button type="default" @click="addTask()" class="add-task-btn" size="mini">+ 任务</button>
 					<button type="default" @click="addGroup" class="add-group-btn" size="mini">+ 分组</button>
 				</view>
 			</view>
@@ -1124,12 +1124,17 @@
 	padding: 0 24px;
 	padding-bottom: 24px;
 	background-color: #f7f8fa;
-	/* #ifdef APP */
+	/* #ifdef WEB || APP */
 	width: 100%;
+	/* #endif */
+	/* #ifdef APP */
 	flex-grow: 1;
 	/* #endif */
 	/* #ifndef APP */
 	min-height: 100vh;
+	/* #endif */
+	/* #ifdef WEB */
+	min-height: 100%;
 	/* #endif */
 	max-width: 1200px;
 	margin: 0 auto;
@@ -1365,6 +1370,7 @@
 	font-weight: 600;
 	font-size: 16px;
 	display: flex;
+	flex-direction: row;
 	align-items: center;
 }
 
@@ -1390,6 +1396,7 @@
 .add-task-btn,
 .add-group-btn {
 	display: flex !important;
+	flex-direction: row;
 	align-items: center !important;
 	gap: 5px !important;
 	border-radius: 8px !important;

@@ -43,12 +43,18 @@
 
 <style scoped>
 	.container {
-		/* #ifdef APP */
-		width: 100%;
-		flex-grow: 1;
-		/* #endif */
 		/* #ifndef APP */
 		min-height: 100vh;
+		/* #endif */
+		/* #ifdef WEB || APP */
+		width: 100%;
+		/* #endif */
+		/* #ifdef WEB */
+		box-sizing: border-box;
+		min-height: 100%;
+		/* #endif */
+		/* #ifdef APP */
+		flex-grow: 1;
 		/* #endif */
 		background: linear-gradient(to bottom, #fafdfb, #f7f8fa);
 		padding: 24px;
@@ -70,6 +76,7 @@
 
 	.uni-header {
 		display: flex;
+		flex-direction: row;
 		align-items: center;
 		justify-content: space-between;
 		margin-bottom: 24px;
