@@ -2412,6 +2412,8 @@ onUnload(() => {
 }
 
 .task-checkbox {
+	/* 为缩放后的边框预留布局空间。 */
+	margin: 4px;
 	transform: scale(1.2);
 }
 
