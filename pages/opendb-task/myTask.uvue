@@ -1,18 +1,37 @@
 <!-- 我的未完成任务，按项目及分组显示。子任务沿用父任务分组。 -->
 <template>
 	<view class="my-task-page">
-		<view class="body">
+		<!-- #ifdef APP -->
+		<view class="task-hero">
+			<view class="hero-content" :style="headerStyle">
+				<view class="hero-heading">
+					<text class="hero-title">我的任务</text>
+					<text v-if="projectList.length" class="hero-caption">来自 {{ projectList.length }} 个项目</text>
+				</view>
+				<view v-if="!loading || totalCount" class="hero-total">
+					<text class="hero-number">{{ totalCount }}</text>
+					<text class="hero-unit">项待办</text>
+				</view>
+			</view>
+		</view>
+		<!-- #endif -->
+		<view class="body" :style="bodyStyle">
+			<!-- #ifndef APP -->
 			<view class="page-header" :class="{ immersive: immersive }" :style="headerStyle">
 				<!-- #ifndef MP-WEIXIN -->
 				<text class="page-title" :class="{ 'mobile-title': immersive }">我的任务</text>
 				<!-- #endif -->
 				<text v-if="totalCount" class="summary">共 {{ totalCount }} 项待办</text>
 			</view>
+			<!-- #endif -->
 			<!-- #ifdef APP -->
 			<list-view class="task-list" direction="vertical" :refresher-enabled="true" :refresher-triggered="refreshing" @refresherrefresh="pullToRefresh">
-				<list-item>
+				<list-item v-if="loading || !totalCount">
 			<!-- #endif -->
 					<view v-if="loading || !totalCount" class="empty-state">
+						<!-- #ifdef APP -->
+						<view v-if="!loading" class="empty-icon"><TaskGlyph type="checkmarkempty" :size="24" color="#28724e" /></view>
+						<!-- #endif -->
 						<text class="empty-text">{{ loading ? '加载中...' : '暂无分配给你的任务' }}</text>
 						<text v-if="!loading" class="hint">当有人将任务分配给你时，会显示在这里</text>
 					</view>
@@ -25,11 +44,16 @@
 			<!-- #endif -->
 					<view v-if="row.kind === 'project'" class="project-header" @tap="toggleProject(row.projectId)">
 						<view class="project-info">
-							<text class="fold">{{ collapsed[row.projectId] ? '›' : '⌄' }}</text>
-							<text class="project-name">{{ row.name }}</text>
+							<view class="project-fold"><TaskGlyph :type="collapsed[row.projectId] ? 'right' : 'bottom'" :size="14" color="#28724e" /></view>
+							<text class="project-name" :max-lines="1">{{ row.name }}</text>
 							<text class="count">({{ row.count }})</text>
 						</view>
-						<text class="project-action" @tap.stop="goToProject(row.projectId, row.name)">›</text>
+						<view class="project-action" @tap.stop="goToProject(row.projectId, row.name)">
+							<!-- #ifdef APP -->
+							<text class="project-action-label">进入项目</text>
+							<!-- #endif -->
+							<TaskGlyph type="right" :size="14" color="#28724e" />
+						</view>
 					</view>
 					<view v-else-if="row.kind === 'group'" class="group-header">
 						<text class="group-name">{{ row.name }}</text>
@@ -56,8 +80,11 @@
 
 <script setup>
 import TaskItem from '@/components/TaskItem/TaskItem.uvue'
+import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
 import { getCurrentUserId } from '@/utils/auth.js'
+// #ifndef APP
 import { createTopInsetStyle } from '@/utils/layout.js'
+// #endif
 
 const db = uniCloud.databaseForJQL()
 const loading = ref(true)
@@ -65,8 +92,11 @@ const refreshing = ref(false)
 const projectList = ref([])
 const collapsed = reactive({})
 const memberList = []
+// #ifndef APP
 const immersive = ref(false)
+// #endif
 const headerStyle = ref({})
+const bodyStyle = ref({})
 const finishing = new Set()
 let currentUserId = ''
 let requestId = 0
@@ -97,6 +127,19 @@ const rows = computed(() => {
 
 function updateLayout() {
 	const info = uni.getWindowInfo()
+	// #ifdef APP
+	const insets = info.safeAreaInsets
+	const top = Math.max(insets?.top || 0, info.statusBarHeight || 0)
+	const left = insets?.left || 0
+	const right = insets?.right || 0
+	headerStyle.value = {
+		paddingTop: `${top + 12}px`,
+		paddingLeft: `${left + 20}px`,
+		paddingRight: `${right + 20}px`
+	}
+	bodyStyle.value = { paddingLeft: `${left}px`, paddingRight: `${right}px` }
+	// #endif
+	// #ifndef APP
 	const isMobile = info.windowWidth < 768
 	let safeAreaTop = 0
 	// #ifndef MP
@@ -104,6 +147,7 @@ function updateLayout() {
 	immersive.value = isMobile
 	// #endif
 	headerStyle.value = createTopInsetStyle({ safeAreaTop, isMobile }, { mobileBase: 16, desktopBase: 0 })
+	// #endif
 }
 
 function organizeTasks(tasks, projects, parents, groups) {
@@ -280,9 +324,9 @@ onUnload(() => { requestId++ })
 .hint { margin-top: 8px; font-size: 13px; color: #738176; }
 .project-header { display: flex; flex-direction: row; align-items: center; margin-top: 14px; padding: 8px 12px; border-left: 4px solid #42b983; background-color: #ffffff; border-radius: 8px; }
 .project-info { flex: 1; display: flex; flex-direction: row; align-items: center; }
-.fold, .project-action { color: #28724e; font-size: 21px; }
-.project-name { margin-left: 8px; font-size: 16px; color: #243447; font-weight: 600; }
-.count { margin-left: 6px; color: #6c757d; font-size: 13px; }
+.project-fold, .project-action { display: flex; flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; }
+.project-name { min-width: 0; flex-shrink: 1; margin-left: 8px; font-size: 16px; color: #243447; font-weight: 600; text-overflow: ellipsis; }
+.count { flex-shrink: 0; margin-left: 6px; color: #6c757d; font-size: 13px; }
 .project-action { padding: 4px 8px; }
 .group-header { display: flex; flex-direction: row; align-items: center; padding: 10px 16px 8px 28px; background-color: #edf5f0; }
 .group-name { color: #2c3e50; font-size: 14px; font-weight: 600; }
@@ -292,6 +336,42 @@ onUnload(() => { requestId++ })
 .parent-assignee { margin-left: 8px; color: #66727f; font-size: 12px; }
 .task-row { display: flex; flex-direction: column; padding-left: 16px; background-color: #ffffff; }
 .child-task { margin-left: 24px; padding-left: 8px; border-left: 2px solid #c6e9d8; }
+/* #ifdef APP */
+.my-task-page { background-color: #ffffff; }
+.body { padding: 0; }
+.task-hero {
+	flex-shrink: 0;
+	background-color: #d8efe1;
+	background-image: linear-gradient(to right, #e3f4e9, #c8e9d6);
+	border-bottom: 1px solid #c3dfce;
+}
+.hero-content {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-end;
+	justify-content: space-between;
+	padding-bottom: 20px;
+}
+.hero-heading { flex: 1; min-width: 0; }
+.hero-title { font-size: 30px; line-height: 38px; font-weight: 700; color: #193d30; }
+.hero-caption, .hero-unit { font-size: 13px; line-height: 18px; color: #3f6855; }
+.hero-caption { margin-top: 3px; }
+.hero-total { align-items: flex-end; margin-left: 16px; }
+.hero-number { font-size: 38px; line-height: 42px; font-weight: 700; color: #216144; }
+.project-header { min-height: 56px; margin-top: 0; padding: 0 16px 0 20px; border-left-width: 0; border-radius: 0; border-bottom: 1px solid #e0eae4; }
+.project-info { min-width: 0; }
+.project-fold { width: 24px; height: 24px; border-radius: 7px; background-color: #e8f5ec; }
+.project-name { color: #203d30; }
+.count { color: #5b7064; }
+.project-action { min-height: 44px; margin-left: 8px; padding: 0 4px 0 8px; }
+.project-action-label { margin-right: 3px; font-size: 12px; font-weight: 500; color: #28724e; }
+.group-header { margin: 8px 20px 0; padding: 6px 10px; border-radius: 5px; background-color: #f1f6f3; }
+.group-name { color: #435c50; }
+.parent-task { margin: 6px 16px 0 20px; background-color: #f1f5f2; }
+.task-row { padding: 0 8px; }
+.child-task { margin-left: 28px; padding-left: 4px; }
+.empty-icon { align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: 16px; border-radius: 24px; background-color: #e7f4ec; }
+/* #endif */
 /* #ifdef WEB */
 .my-task-page { min-height: 100vh; }
 .body { align-self: center; width: 100%; max-width: 1200px; padding-bottom: calc(16px + var(--tabbar-height, 50px) + var(--safe-area-bottom, 0px)); box-sizing: border-box; }
