@@ -211,13 +211,11 @@ module.exports = {
 
 ### Git 提交规范
 
-本工作区属于 `hbcui1984/uni-task-x`，维护主分支为 `main`。收到推送指令时，先用 `git remote get-url --push origin` 和 `git branch --show-current` 核对目标，再推送至 `origin/main`。`hbcui1984/uni-task` 是复制来源。
+本工作区属于 `hbcui1984/uni-task-x`，维护主分支为 `main`。`hbcui1984/uni-task` 是复制来源。
 
-**重要**：
-1. **不要主动提交到 GitHub**
-2. 每次提交前必须**列出待提交的文件清单**
-3. **等待用户确认后**才能执行 `git add` 和 `git commit`
-4. 推送到远程仓库前也需要用户确认
+1. 每轮代码修改完成并验证后，自动创建本地提交并推送到 GitHub。用户当次另有指示时，按当次指示执行。
+2. 提交前列出待提交文件，仅暂存本轮相关改动；独立修复分别提交。
+3. 推送前用 `git remote get-url --push origin` 和 `git branch --show-current` 核对目标，推送到 `origin/main` 后告知提交号和验证结果。
 
 ### 依赖说明
 - `sortablejs` - 任务拖拽排序
