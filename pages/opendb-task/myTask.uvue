@@ -63,8 +63,8 @@
 						</view>
 					</view>
 					<view v-else-if="row.kind === 'group'" class="group-header">
-						<text class="group-name">{{ row.name }}</text>
-						<text class="count">({{ row.count }})</text>
+						<text class="group-name" :max-lines="1">{{ row.name }}</text>
+						<text class="count group-count">({{ row.count }})</text>
 					</view>
 					<view v-else-if="row.kind === 'parent'" class="parent-task" @tap="goToTaskDetail(row.task._id, row.projectId)">
 						<checkbox disabled class="checkbox-disabled" />
@@ -378,15 +378,16 @@ onUnload(() => { requestId++ })
 .hero-caption { margin-top: 3px; }
 .hero-total { align-items: flex-end; margin-left: 16px; }
 .hero-number { font-size: 38px; line-height: 42px; font-weight: 700; color: #216144; }
-.project-header { min-height: 56px; margin-top: 0; padding: 0 16px 0 20px; border-left-width: 0; border-radius: 0; border-bottom: 1px solid #e0eae4; }
+.project-header { min-height: 56px; margin-top: 0; padding: 0 16px 0 20px; border-left-width: 0; border-radius: 0; background-color: #eaf4ee; border-bottom: 1px solid #d6e6db; }
 .project-info { min-width: 0; }
-.project-fold { width: 24px; height: 24px; border-radius: 7px; background-color: #e8f5ec; }
-.project-name { color: #203d30; }
+.project-fold { width: 24px; height: 24px; border-radius: 7px; background-color: #d6eadd; }
+.project-name { font-size: 17px; font-weight: 700; color: #203d30; }
 .count { color: #5b7064; }
 .project-action { min-height: 44px; margin-left: 8px; padding: 0 4px 0 8px; }
 .project-action-label { margin-right: 3px; font-size: 12px; font-weight: 500; color: #28724e; }
-.group-header { margin: 8px 20px 0; padding: 6px 10px; border-radius: 5px; background-color: #f1f6f3; }
-.group-name { color: #435c50; }
+.group-header { min-height: 22px; margin: 8px 20px 4px 38px; padding: 0 0 0 10px; border-left: 2px solid #c5d5ca; background-color: transparent; }
+.group-name { min-width: 0; flex-shrink: 1; font-size: 13px; font-weight: 500; color: #536459; text-overflow: ellipsis; }
+.group-count { font-size: 12px; color: #65746a; }
 .parent-task { margin: 6px 16px 0 20px; background-color: #f1f5f2; }
 .task-row { padding: 0 8px; }
 .child-task { margin-left: 28px; padding-left: 4px; }
