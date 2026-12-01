@@ -24,7 +24,11 @@
 				<text v-if="totalCount" class="summary">共 {{ totalCount }} 项待办</text>
 			</view>
 			<!-- #endif -->
-			<!-- #ifdef APP -->
+			<!-- #ifdef APP-IOS -->
+			<scroll-view class="task-list" direction="vertical" :refresher-enabled="true" :refresher-triggered="refreshing"
+				@refresherrefresh="pullToRefresh" :lower-threshold="200" @scrolltolower="showMoreRows">
+			<!-- #endif -->
+			<!-- #ifdef APP-ANDROID || APP-HARMONY -->
 			<list-view class="task-list" direction="vertical" :refresher-enabled="true" :refresher-triggered="refreshing" @refresherrefresh="pullToRefresh">
 				<list-item v-if="loading || !totalCount">
 			<!-- #endif -->
@@ -35,9 +39,12 @@
 						<text class="empty-text">{{ loading ? '加载中...' : '暂无分配给你的任务' }}</text>
 						<text v-if="!loading" class="hint">当有人将任务分配给你时，会显示在这里</text>
 					</view>
-			<!-- #ifdef APP -->
+			<!-- #ifdef APP-ANDROID || APP-HARMONY -->
 				</list-item>
 				<list-item v-for="row in rows" :key="row.key" :type="row.type">
+			<!-- #endif -->
+			<!-- #ifdef APP-IOS -->
+				<view v-for="row in visibleRows" :key="row.key">
 			<!-- #endif -->
 			<!-- #ifndef APP -->
 				<view v-for="row in rows" :key="row.key">
@@ -67,12 +74,15 @@
 					<view v-else class="task-row" :class="{ 'child-task': row.child }" @click="goToTaskDetail(row.task._id, row.projectId)">
 						<TaskItem :task="row.task" :members="memberList" :show-assignee="false" @finish="finishTask" @save-deadline="saveDeadline" />
 					</view>
-			<!-- #ifndef APP -->
+			<!-- #ifndef APP-ANDROID || APP-HARMONY -->
 				</view>
 			<!-- #endif -->
-			<!-- #ifdef APP -->
+			<!-- #ifdef APP-ANDROID || APP-HARMONY -->
 				</list-item>
 			</list-view>
+			<!-- #endif -->
+			<!-- #ifdef APP-IOS -->
+			</scroll-view>
 			<!-- #endif -->
 		</view>
 	</view>
@@ -103,7 +113,7 @@ let requestId = 0
 let refreshOnShow = true
 const totalCount = computed(() => projectList.value.reduce((sum, project) => sum + project.count, 0))
 
-// 原生列表复用单行，展开/折叠不改变任务数据，重复出现的灰色父行按对应子任务区分。
+// 同一父任务可能出现在多个子任务前，父行按对应子任务区分。
 const rows = computed(() => {
 	const result = []
 	if (loading.value) return result
@@ -124,6 +134,16 @@ const rows = computed(() => {
 	}
 	return result
 })
+
+// #ifdef APP-IOS
+// iOS 混排行复用时会覆盖相邻分组。按普通文档流布局，滚动接近底部时再挂载下一批。
+const rowBatchSize = 48
+const rowLimit = ref(rowBatchSize)
+const visibleRows = computed(() => rows.value.slice(0, rowLimit.value))
+function showMoreRows() {
+	if (rowLimit.value < rows.value.length) rowLimit.value += rowBatchSize
+}
+// #endif
 
 function updateLayout() {
 	const info = uni.getWindowInfo()
