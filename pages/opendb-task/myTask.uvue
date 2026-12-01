@@ -1,29 +1,13 @@
 <!-- 我的未完成任务，按项目及分组显示。子任务沿用父任务分组。 -->
 <template>
 	<view class="my-task-page">
-		<!-- #ifdef APP -->
-		<view class="task-hero">
-			<view class="hero-content" :style="headerStyle">
-				<view class="hero-heading">
-					<text class="hero-title">我的任务</text>
-					<text v-if="projectList.length" class="hero-caption">来自 {{ projectList.length }} 个项目</text>
-				</view>
-				<view v-if="!loading || totalCount" class="hero-total">
-					<text class="hero-number">{{ totalCount }}</text>
-					<text class="hero-unit">项待办</text>
-				</view>
+		<TabPageHeader title="我的任务" :subtitle="projectList.length ? `来自 ${projectList.length} 个项目` : ''">
+			<view v-if="!loading || totalCount" class="hero-total">
+				<text class="hero-number">{{ totalCount }}</text>
+				<text class="hero-unit">项待办</text>
 			</view>
-		</view>
-		<!-- #endif -->
+		</TabPageHeader>
 		<view class="body" :style="bodyStyle">
-			<!-- #ifndef APP -->
-			<view class="page-header" :class="{ immersive: immersive }" :style="headerStyle">
-				<!-- #ifndef MP-WEIXIN -->
-				<text class="page-title" :class="{ 'mobile-title': immersive }">我的任务</text>
-				<!-- #endif -->
-				<text v-if="totalCount" class="summary">共 {{ totalCount }} 项待办</text>
-			</view>
-			<!-- #endif -->
 			<!-- #ifdef APP-IOS -->
 			<scroll-view class="task-list" direction="vertical" :refresher-enabled="true" :refresher-triggered="refreshing"
 				@refresherrefresh="pullToRefresh" :lower-threshold="200" @scrolltolower="showMoreRows">
@@ -89,12 +73,10 @@
 </template>
 
 <script setup>
+import TabPageHeader from '@/components/TabPageHeader/TabPageHeader.uvue'
 import TaskItem from '@/components/TaskItem/TaskItem.uvue'
 import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
 import { getCurrentUserId } from '@/utils/auth.js'
-// #ifndef APP
-import { createTopInsetStyle } from '@/utils/layout.js'
-// #endif
 
 const db = uniCloud.databaseForJQL()
 const loading = ref(true)
@@ -102,10 +84,6 @@ const refreshing = ref(false)
 const projectList = ref([])
 const collapsed = reactive({})
 const memberList = []
-// #ifndef APP
-const immersive = ref(false)
-// #endif
-const headerStyle = ref({})
 const bodyStyle = ref({})
 const finishing = new Set()
 let currentUserId = ''
@@ -145,30 +123,14 @@ function showMoreRows() {
 }
 // #endif
 
-function updateLayout() {
-	const info = uni.getWindowInfo()
-	// #ifdef APP
-	const insets = info.safeAreaInsets
-	const top = Math.max(insets?.top || 0, info.statusBarHeight || 0)
-	const left = insets?.left || 0
-	const right = insets?.right || 0
-	headerStyle.value = {
-		paddingTop: `${top + 12}px`,
-		paddingLeft: `${left + 20}px`,
-		paddingRight: `${right + 20}px`
-	}
-	bodyStyle.value = { paddingLeft: `${left}px`, paddingRight: `${right}px` }
-	// #endif
-	// #ifndef APP
-	const isMobile = info.windowWidth < 768
-	let safeAreaTop = 0
-	// #ifndef MP
-	safeAreaTop = info.statusBarHeight || 0
-	immersive.value = isMobile
-	// #endif
-	headerStyle.value = createTopInsetStyle({ safeAreaTop, isMobile }, { mobileBase: 16, desktopBase: 0 })
-	// #endif
+// #ifdef APP
+function updateBodyInsets() {
+	const insets = uni.getWindowInfo().safeAreaInsets
+	bodyStyle.value = { paddingLeft: `${insets?.left || 0}px`, paddingRight: `${insets?.right || 0}px` }
 }
+onLoad(updateBodyInsets)
+onResize(updateBodyInsets)
+// #endif
 
 function organizeTasks(tasks, projects, parents, groups) {
 	const valid = tasks.filter(task => projects.has(task.project_id))
@@ -315,8 +277,6 @@ async function pullToRefresh() {
 	}
 }
 
-onLoad(updateLayout)
-onResize(updateLayout)
 onPageHide(markForRefresh)
 onPageShow(() => {
 	if (refreshOnShow) {
@@ -333,11 +293,9 @@ onUnload(() => { requestId++ })
 <style scoped>
 .my-task-page { flex: 1; display: flex; flex-direction: column; background-color: #f7f8fa; }
 .body { flex: 1; display: flex; flex-direction: column; padding: 0 16px 16px; }
-.page-header { display: flex; flex-direction: row; align-items: center; margin-bottom: 10px; }
-.immersive { justify-content: space-between; padding: 0 12px 10px; background-color: #edf8f2; }
-.page-title { font-size: 24px; color: #2c3e50; font-weight: 700; }
-.mobile-title { font-size: 17px; }
-.summary { margin-left: 10px; padding: 3px 8px; border-radius: 12px; background-color: #ffffff; color: #28724e; font-size: 13px; }
+.hero-total { display: flex; flex-direction: column; align-items: flex-end; margin-left: 16px; }
+.hero-number { font-size: 38px; line-height: 42px; font-weight: 700; color: #216144; }
+.hero-unit { font-size: 13px; line-height: 18px; color: #3f6855; }
 .task-list { flex: 1; }
 .empty-state { display: flex; flex-direction: column; align-items: center; padding: 64px 16px; }
 .empty-text { font-size: 15px; color: #6c757d; }
@@ -359,25 +317,6 @@ onUnload(() => { requestId++ })
 /* #ifdef APP */
 .my-task-page { background-color: #ffffff; }
 .body { padding: 0; }
-.task-hero {
-	flex-shrink: 0;
-	background-color: #d8efe1;
-	background-image: linear-gradient(to right, #e3f4e9, #c8e9d6);
-	border-bottom: 1px solid #c3dfce;
-}
-.hero-content {
-	display: flex;
-	flex-direction: row;
-	align-items: flex-end;
-	justify-content: space-between;
-	padding-bottom: 20px;
-}
-.hero-heading { flex: 1; min-width: 0; }
-.hero-title { font-size: 30px; line-height: 38px; font-weight: 700; color: #193d30; }
-.hero-caption, .hero-unit { font-size: 13px; line-height: 18px; color: #3f6855; }
-.hero-caption { margin-top: 3px; }
-.hero-total { align-items: flex-end; margin-left: 16px; }
-.hero-number { font-size: 38px; line-height: 42px; font-weight: 700; color: #216144; }
 .project-header { min-height: 56px; margin-top: 0; padding: 0 16px 0 20px; border-left-width: 0; border-radius: 0; background-color: #eaf4ee; border-bottom: 1px solid #d6e6db; }
 .project-info { min-width: 0; }
 .project-fold { width: 24px; height: 24px; border-radius: 7px; background-color: #d6eadd; }
@@ -398,7 +337,6 @@ onUnload(() => { requestId++ })
 .body { align-self: center; width: 100%; max-width: 1200px; padding-bottom: calc(16px + var(--tabbar-height, 50px) + var(--safe-area-bottom, 0px)); box-sizing: border-box; }
 @media (min-width: 768px) {
 	.body { padding: 32px 48px; }
-	.page-title { font-size: 28px; }
 }
 /* #endif */
 </style>

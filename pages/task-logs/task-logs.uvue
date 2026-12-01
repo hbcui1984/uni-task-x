@@ -1,18 +1,23 @@
 <template>
 	<view class="task-logs">
-		<view v-if="hasProjects" class="filter-bar">
-			<view class="filter-chip" :class="{ 'active-chip': selectedProjectId }" @click="pickerType = 'project'">
-				<text class="chip-text" :class="{ 'selected-text': selectedProjectId }">{{ projectLabel }}</text>
-				<text class="arrow">⌄</text>
+		<TabPageHeader title="动态" :subtitle="logs.length ? `共 ${total} 条动态` : ''">
+			<view v-if="hasProjects" class="filter-bar">
+				<view class="filter-chip" :class="{ 'active-chip': selectedProjectId }" @click="pickerType = 'project'">
+					<text class="chip-text" :max-lines="1" :class="{ 'selected-text': selectedProjectId }">{{ projectLabel }}</text>
+					<text class="arrow">⌄</text>
+				</view>
+				<view class="filter-chip" :class="{ 'active-chip': selectedMemberId }" @click="pickerType = 'member'">
+					<text class="chip-text" :max-lines="1" :class="{ 'selected-text': selectedMemberId }">{{ memberLabel }}</text>
+					<text class="arrow">⌄</text>
+				</view>
 			</view>
-			<view class="filter-chip" :class="{ 'active-chip': selectedMemberId }" @click="pickerType = 'member'">
-				<text class="chip-text" :class="{ 'selected-text': selectedMemberId }">{{ memberLabel }}</text>
-				<text class="arrow">⌄</text>
-			</view>
-		</view>
+		</TabPageHeader>
 		<!-- #ifdef APP -->
-		<list-view class="native-list" direction="vertical" :refresher-enabled="true" :refresher-triggered="refreshing"
+		<list-view class="log-feed native-list" direction="vertical" :refresher-enabled="true" :refresher-triggered="refreshing"
 			:lower-threshold="100" @refresherrefresh="refresh" @scrolltolower="loadMore">
+		<!-- #endif -->
+		<!-- #ifndef APP -->
+		<view class="log-feed">
 		<!-- #endif -->
 			<!-- #ifdef APP -->
 			<list-item v-if="logs.length === 0" :type="1">
@@ -67,6 +72,9 @@
 			</list-item>
 		</list-view>
 		<!-- #endif -->
+		<!-- #ifndef APP -->
+		</view>
+		<!-- #endif -->
 
 		<view v-if="pickerType" class="picker-mask" @click="pickerType = ''">
 			<view class="picker-panel" @click.stop>
@@ -91,6 +99,7 @@
 </template>
 
 <script setup>
+	import TabPageHeader from '@/components/TabPageHeader/TabPageHeader.uvue'
 	import { formatDateLabel, formatTime } from '@/utils/date.js'
 	import { getCurrentUserId } from '@/utils/auth.js'
 
@@ -254,16 +263,17 @@
 </script>
 
 <style scoped>
-	.task-logs { display: flex; flex-direction: column; flex: 1; padding: 16px; background-color: #f7f8fa; }
+	.task-logs { display: flex; flex-direction: column; flex: 1; background-color: #f7f8fa; }
+	.log-feed { margin: 16px; }
 	.native-list { flex: 1; border-radius: 12px; }
-	.filter-bar { display: flex; flex-direction: row; flex-wrap: wrap; margin-bottom: 12px; }
-	.filter-chip { display: flex; flex-direction: row; align-items: center; padding: 6px 12px; margin-right: 8px; border: 1px solid #e0e6e3; border-radius: 16px; background-color: #ffffff; }
+	.filter-bar { display: flex; flex-direction: row; align-items: center; justify-content: flex-end; width: 68%; max-width: 300px; }
+	.filter-chip { display: flex; flex-direction: row; align-items: center; flex-shrink: 1; min-width: 0; min-height: 40px; padding: 0 10px; margin-left: 6px; border: 1px solid #b7d8c4; border-radius: 16px; background-color: #ffffff; }
 	.active-chip { background-color: #e6fcf5; border-color: #42b983; }
-	.chip-text { max-width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: #606b70; }
-	.arrow { margin-left: 4px; font-size: 14px; color: #6c757d; }
+	.chip-text { flex-shrink: 1; min-width: 0; max-width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: #315c47; }
+	.arrow { flex-shrink: 0; margin-left: 4px; font-size: 14px; color: #3f6855; }
 	.log-group { display: flex; flex-direction: column; }
-	.date-divider { display: flex; flex-direction: row; padding: 12px 20px; background-color: #359568; }
-	.date-text { color: #ffffff; font-size: 14px; font-weight: bold; }
+	.date-divider { display: flex; flex-direction: row; padding: 12px 20px; background-color: #eaf4ee; }
+	.date-text { color: #203d30; font-size: 14px; font-weight: bold; }
 	.log-row { display: flex; flex-direction: row; align-items: flex-start; padding: 14px 16px; background-color: #ffffff; border-bottom: 1px solid #e9ecef; }
 	.log-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: 12px; border-radius: 18px; background-color: #e6fcf5; }
 	.action-icon { color: #50685b; font-size: 20px; }
@@ -292,7 +302,7 @@
 	/* #endif */
 	/* #ifdef WEB */
 	@media screen and (min-width: 768px) {
-		.task-logs { width: 100%; max-width: 1200px; margin: 0 auto; padding: 32px 48px; box-sizing: border-box; }
+		.log-feed { width: 100%; max-width: 1200px; margin: 0 auto; padding: 32px 48px; box-sizing: border-box; }
 		.log-row { padding: 16px 24px; }
 	}
 	/* #endif */

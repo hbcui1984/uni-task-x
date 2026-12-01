@@ -1,0 +1,71 @@
+<template>
+	<view class="tab-header">
+		<view class="tab-header-inner" :style="insetStyle">
+			<view class="tab-heading">
+				<!-- #ifndef MP -->
+				<text class="tab-title">{{ title }}</text>
+				<!-- #endif -->
+				<text v-if="subtitle" class="tab-subtitle" :max-lines="1">{{ subtitle }}</text>
+			</view>
+			<slot />
+		</view>
+	</view>
+</template>
+
+<script setup>
+defineProps({
+	title: { type: String, required: true },
+	subtitle: { type: String, default: '' }
+})
+
+const insetStyle = ref({})
+// #ifdef APP
+function updateInsets() {
+	const info = uni.getWindowInfo()
+	const insets = info.safeAreaInsets
+	const top = Math.max(insets?.top || 0, info.statusBarHeight || 0)
+	insetStyle.value = {
+		paddingTop: `${top + 12}px`,
+		paddingLeft: `${(insets?.left || 0) + 20}px`,
+		paddingRight: `${(insets?.right || 0) + 20}px`
+	}
+}
+updateInsets()
+onResize(updateInsets)
+// #endif
+</script>
+
+<style scoped>
+.tab-header {
+	flex-shrink: 0;
+	background-color: #d8efe1;
+	background-image: linear-gradient(to right, #e3f4e9, #c8e9d6);
+	border-bottom: 1px solid #c3dfce;
+}
+.tab-header-inner {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	align-self: center;
+	width: 100%;
+	max-width: 1200px;
+	box-sizing: border-box;
+	margin: 0 auto;
+	padding: 12px 20px 20px;
+}
+.tab-heading { display: flex; flex-direction: column; justify-content: center; flex: 1; min-width: 0; min-height: 60px; }
+.tab-title { font-size: 30px; line-height: 38px; font-weight: 700; color: #193d30; }
+.tab-subtitle { margin-top: 3px; font-size: 13px; line-height: 18px; color: #3f6855; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* #ifdef MP */
+.tab-header { background-image: none; }
+.tab-header-inner { padding: 8px 16px 12px; }
+.tab-heading { min-height: 0; }
+/* #endif */
+/* #ifdef WEB */
+.tab-header-inner { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+@media (min-width: 768px) {
+	.tab-header-inner { padding: 20px 48px; }
+}
+/* #endif */
+</style>

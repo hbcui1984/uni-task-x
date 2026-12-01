@@ -8,13 +8,3 @@ export function getLayoutMetrics() {
 		isMobile: windowWidth <= 767
 	}
 }
-
-export function createTopInsetStyle(metrics, options = {}) {
-	const mobileBase = options.mobileBase ?? 16
-	const desktopBase = options.desktopBase ?? 24
-	const basePadding = metrics.isMobile ? mobileBase : desktopBase
-
-	return {
-		paddingTop: `${metrics.safeAreaTop + basePadding}px`
-	}
-}

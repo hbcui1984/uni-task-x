@@ -4,10 +4,10 @@
 			"path": "pages/opendb-projects/list",
 			"style": {
 				// #ifdef MP
+				"navigationBarBackgroundColor": "#d8efe1",
 				"navigationBarTitleText": "我的项目"
 				// #endif
 				// #ifndef MP
-				,
 				"navigationStyle": "custom"
 				// #endif
 			}
@@ -16,10 +16,10 @@
 			"path": "pages/ucenter/ucenter",
 			"style": {
 				// #ifdef MP
+				"navigationBarBackgroundColor": "#d8efe1",
 				"navigationBarTitleText": "设置"
 				// #endif
 				// #ifndef MP
-				,
 				"navigationStyle": "custom"
 				// #endif
 			}
@@ -62,6 +62,7 @@
 			"path": "pages/opendb-task/myTask",
 			"style": {
 				// #ifdef MP
+				"navigationBarBackgroundColor": "#d8efe1",
 				"navigationBarTitleText": "我的任务",
 				// #endif
 				// #ifndef MP
@@ -216,6 +217,12 @@
 			"path": "pages/task-logs/task-logs",
 			"style": {
 				"navigationBarTitleText": "动态",
+				// #ifdef MP
+				"navigationBarBackgroundColor": "#d8efe1",
+				// #endif
+				// #ifndef MP
+				"navigationStyle": "custom",
+				// #endif
 				"enablePullDownRefresh": true,
 				"onReachBottomDistance": 100
 			}
