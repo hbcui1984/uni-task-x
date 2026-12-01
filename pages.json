@@ -5,11 +5,11 @@
 			"style": {
 				// #ifdef MP
 				"navigationBarBackgroundColor": "#d8efe1",
-				"navigationBarTitleText": "我的项目"
 				// #endif
 				// #ifndef MP
-				"navigationStyle": "custom"
+				"navigationStyle": "custom",
 				// #endif
+				"navigationBarTitleText": "我的项目"
 			}
 		},
 		{
@@ -17,11 +17,11 @@
 			"style": {
 				// #ifdef MP
 				"navigationBarBackgroundColor": "#d8efe1",
-				"navigationBarTitleText": "设置"
 				// #endif
 				// #ifndef MP
-				"navigationStyle": "custom"
+				"navigationStyle": "custom",
 				// #endif
+				"navigationBarTitleText": "设置"
 			}
 		},
 		{
@@ -95,12 +95,10 @@
 		}, {
 			"path": "pages/opendb-task/detail",
 			"style": {
-				// #ifdef MP-WEIXIN
-				"navigationBarTitleText": "任务详情"
-				// #endif
 				// #ifndef MP-WEIXIN
-				,"navigationStyle": "custom"
+				"navigationStyle": "custom",
 				// #endif
+				"navigationBarTitleText": "任务详情"
 			}
 		},
 
