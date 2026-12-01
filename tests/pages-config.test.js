@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { parse, printParseErrorCode } from 'jsonc-parser'
 import { expect, it } from 'vitest'
 
-it('pages.json 在条件编译前可按 JSONC 解析', () => {
-	const source = readFileSync(new URL('../pages.json', import.meta.url), 'utf8')
+it.each(['pages.json', 'manifest.json'])('%s 在条件编译前可按 JSONC 解析', file => {
+	const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
 	const errors = []
 	parse(source, errors)
 	expect(errors.map(({ error, offset }) => ({

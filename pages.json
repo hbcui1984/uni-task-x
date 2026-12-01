@@ -28,18 +28,7 @@
 			"path": "pages/ucenter/about/about",
 			"style": {
 				"navigationBarTitleText": "关于"
-					// #ifdef APP-PLUS
-					,
-				"app-plus": {
-					"titleNView": {
-						"buttons": [{
-							"type": "share"
-						}]
-					}
-				}
-				// #endif
 			}
-
 		},
 		{
 			"path": "pages/ucenter/settings/settings",
@@ -277,6 +266,9 @@
 	// #endif
 
 	"globalStyle": {
+		// #ifdef APP-ANDROID || APP-IOS
+		"pageOrientation": "portrait",
+		// #endif
 		"navigationBarTextStyle": "black",
 		"navigationBarTitleText": "任务管理",
 		"navigationBarBackgroundColor": "#F8F8F8",
