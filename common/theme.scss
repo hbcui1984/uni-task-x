@@ -53,13 +53,6 @@ $error-key: 'error';
 		}
 	}
 }
-@mixin uni-switch {
-	$primary-color: getTheme(#{$primary-key + '-color'});
-	.uni-switch-input.uni-switch-input-checked {
-		background-color: $primary-color !important;
-		border-color: $primary-color !important;
-	}
-}
 @mixin uni-ui-checkbox {
 	$primary-color: getTheme(#{$primary-key + '-color'});
 	.checklist-box {
@@ -241,7 +234,6 @@ body {
 			@include uni-tag($warning-key);
 			@include uni-tag($error-key);
 			@include uni-ui-checkbox;
-			@include uni-switch;
 			@include uni-ui-easyinput;
 			@include uni-menu;
 			@include uni-table;

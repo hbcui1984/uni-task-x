@@ -115,12 +115,6 @@
 		border-color: rgba(var(--color-primary-rgb), 0.3) !important;
 	}
 
-	.uni-picker-action-confirm,
-	.uni-picker__action-confirm,
-	.uni-picker-action.uni-picker-action-confirm {
-		color: var(--color-primary) !important;
-	}
-
 	.uni-picker-item-selected,
 	.picker-item-selected {
 		color: var(--color-primary) !important;
@@ -163,17 +157,14 @@
 
 	/* uni-datetime-picker 日期选择器 */
 	.uni-datetime-picker .uni-date-changed,
-	.uni-datetime-picker .uni-date-btn--ok {
+	.uni-datetime-picker .uni-date-btn--ok,
+	.uni-datetime-picker-btn-text {
 		color: var(--color-primary) !important;
 	}
 
 	.uni-calendar-item--checked,
 	.uni-calendar-item--isDay {
 		background-color: var(--color-primary) !important;
-	}
-
-	.uni-datetime-picker-btn-text {
-		color: var(--color-primary) !important;
 	}
 
 	/* uni-data-checkbox 复选框 */
@@ -190,23 +181,30 @@
 		color: var(--color-primary) !important;
 	}
 
-	/* 原生 checkbox 组件统一为 Vue 绿 */
-	checkbox {
+	/* 原生复选框和单选框的边框与选中状态 */
+	checkbox,
+	radio {
 		--HOVER-BD-COLOR: var(--color-primary-dark) !important;
 	}
 
-	checkbox .uni-checkbox-input {
+	checkbox .uni-checkbox-input,
+	radio .uni-radio-input {
 		border-color: var(--color-primary) !important;
 		border-width: 2px !important;
+	}
+
+	checkbox .uni-checkbox-input {
 		transition: all 0.2s ease;
 	}
 
-	checkbox .uni-checkbox-input:hover {
+	checkbox .uni-checkbox-input:hover,
+	radio .uni-radio-input:hover {
 		border-color: var(--color-primary-dark) !important;
 		background-color: var(--color-bg-active) !important;
 	}
 
-	checkbox .uni-checkbox-input.uni-checkbox-input-checked {
+	checkbox .uni-checkbox-input.uni-checkbox-input-checked,
+	radio .uni-radio-input.uni-radio-input-checked {
 		background-color: var(--color-primary) !important;
 		border-color: var(--color-primary) !important;
 	}
@@ -227,50 +225,10 @@
 		fill: var(--color-white) !important;
 	}
 
-	/* radio 组件统一为 Vue 绿 */
-	radio {
-		--HOVER-BD-COLOR: var(--color-primary-dark) !important;
-	}
-
-	radio .uni-radio-input {
-		border-color: var(--color-primary) !important;
-		border-width: 2px !important;
-	}
-
-	radio .uni-radio-input:hover {
-		border-color: var(--color-primary-dark) !important;
-		background-color: var(--color-bg-active) !important;
-	}
-
-	radio .uni-radio-input.uni-radio-input-checked {
-		background-color: var(--color-primary) !important;
-		border-color: var(--color-primary) !important;
-	}
-
-	/* switch 组件统一为 Vue 绿 */
-	switch .uni-switch-input.uni-switch-input-checked,
-	uni-switch .uni-switch-input.uni-switch-input-checked {
-		background-color: var(--color-primary) !important;
-		border-color: var(--color-primary) !important;
-	}
-
-	switch .uni-checkbox-input svg,
-	uni-switch .uni-checkbox-input svg {
-		color: var(--color-primary) !important;
-		fill: var(--color-primary) !important;
-	}
-
-	/* 进度条 */
-	.uni-progress-bar {
-		background-color: var(--color-primary) !important;
-	}
-
-	/* 滑块 */
+	/* 进度条与滑块 */
+	.uni-progress-bar,
 	slider .uni-slider-handle-wrapper .uni-slider-handle,
-	uni-slider .uni-slider-handle-wrapper .uni-slider-handle {
-		background-color: var(--color-primary) !important;
-	}
-
+	uni-slider .uni-slider-handle-wrapper .uni-slider-handle,
 	slider .uni-slider-track,
 	uni-slider .uni-slider-track {
 		background-color: var(--color-primary) !important;
@@ -327,11 +285,8 @@
 	.uni-system-picker-action-btn,
 	.uni-picker-action-confirm,
 	.uni-picker__action-confirm,
-	.uni-system-picker-action .confirm {
-		color: var(--color-primary) !important;
-	}
-
-	/* uni-app H5 picker 弹窗样式 */
+	.uni-picker-action.uni-picker-action-confirm,
+	.uni-system-picker-action .confirm,
 	uni-picker .uni-picker-action-confirm,
 	uni-picker .uni-picker-action.uni-picker-action-confirm {
 		color: var(--color-primary) !important;

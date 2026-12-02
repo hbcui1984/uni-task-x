@@ -434,51 +434,6 @@ textarea:focus {
 }
 /* #endif */
 
-/* ===== Switch 组件全局样式覆盖 ===== */
-/* 覆盖 uni-app switch 组件的默认蓝色 */
-switch[checked],
-.uni-switch-input:checked,
-switch:checked {
-	background-color: var(--color-primary) !important;
-	border-color: var(--color-primary) !important;
-	border-radius: 20px !important;
-}
-
-/* H5 平台 switch 样式 */
-/* #ifdef H5 */
-uni-switch .uni-switch-input {
-	background-color: #dfdfdf;
-}
-
-uni-switch .uni-switch-input:checked {
-	background-color: var(--color-primary) !important;
-	border-color: var(--color-primary) !important;
-}
-
-/* webkit 浏览器的 switch 样式 */
-input[type="checkbox"].uni-switch-input:checked {
-	background-color: var(--color-primary) !important;
-}
-
-/* 原生 checkbox 样式（用于 switch） */
-input[type="checkbox"]:checked {
-	background-color: var(--color-primary) !important;
-	border-color: var(--color-primary) !important;
-}
-
-/* 微信小程序 web-view 中的 switch */
-.wx-switch-input:checked {
-	background-color: var(--color-primary) !important;
-	border-color: var(--color-primary) !important;
-}
-/* #endif */
-
-/* 小程序平台 switch 样式 */
-/* #ifndef H5 */
-switch {
-	color: var(--color-primary) !important;
-}
-/* #endif */
 /* #endif */
 
 /* ===== 移动端响应式变量 ===== */
