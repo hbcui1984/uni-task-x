@@ -47,16 +47,18 @@
 						</view>
 					</view>
 					<view v-else-if="row.kind === 'group'" class="group-header">
+						<view class="group-icon"><TaskGlyph type="list" :size="14" color="#3e6d54" /></view>
 						<text class="group-name" :max-lines="1">{{ row.name }}</text>
-						<text class="count group-count">({{ row.count }})</text>
+						<text class="group-count">{{ row.count }} 项</text>
 					</view>
-					<view v-else-if="row.kind === 'parent'" class="parent-task" @tap="goToTaskDetail(row.task._id, row.projectId)">
+					<view v-else-if="row.kind === 'parent'" class="parent-task" :class="{ 'grouped-parent': row.grouped }" @tap="goToTaskDetail(row.task._id, row.projectId)">
 						<checkbox disabled class="checkbox-disabled" />
 						<text class="parent-title">{{ row.task.title }}</text>
 						<text class="parent-assignee">{{ row.task.assigneeName || '无负责人' }}</text>
 					</view>
-					<view v-else class="task-row" :class="{ 'child-task': row.child }" @click="goToTaskDetail(row.task._id, row.projectId)">
+					<view v-else class="task-row" :class="{ 'grouped-task': row.grouped, 'child-task': row.child }" @click="goToTaskDetail(row.task._id, row.projectId)">
 						<TaskItem :task="row.task" :members="memberList" :show-assignee="false" @finish="finishTask" @save-deadline="saveDeadline" />
+						<view v-if="row.child" class="subtask-branch" />
 					</view>
 			<!-- #ifndef APP-ANDROID || APP-HARMONY -->
 				</view>
@@ -100,12 +102,17 @@ const rows = computed(() => {
 		result.push({ kind: 'project', type: 1, key: `project-${projectId}`, projectId, name: project.name, count: project.count })
 		if (collapsed[projectId]) continue
 		for (const group of project.groups) {
-			if (group._id) result.push({ kind: 'group', type: 2, key: `group-${group._id}`, name: group.name, count: group.tasks.length })
+			const grouped = !!group._id
+			if (grouped) {
+				const count = group.tasks.reduce((sum, task) => sum + 1 + (task.children?.length || 0), 0)
+				result.push({ kind: 'group', type: 2, key: `group-${group._id}`, name: group.name, count })
+			}
 			for (const task of group.tasks) {
-				if (task.parentTask) result.push({ kind: 'parent', type: 3, key: `parent-of-${task._id}`, projectId, task: task.parentTask })
-				result.push({ kind: 'task', type: 4, key: `task-${task._id}`, projectId, task, child: !!task.parentTask })
-				for (const child of task.children || []) {
-					result.push({ kind: 'task', type: 4, key: `task-${child._id}`, projectId, task: child, child: true })
+				if (task.parentTask) result.push({ kind: 'parent', type: 3, key: `parent-of-${task._id}`, projectId, task: task.parentTask, grouped })
+				const child = !!task.parent_id
+				result.push({ kind: 'task', type: child ? 5 : 4, key: `task-${task._id}`, projectId, task, child, grouped })
+				for (const subtask of task.children || []) {
+					result.push({ kind: 'task', type: 5, key: `task-${subtask._id}`, projectId, task: subtask, child: true, grouped })
 				}
 			}
 		}
@@ -306,14 +313,57 @@ onUnload(() => { requestId++ })
 .project-name { min-width: 0; flex-shrink: 1; margin-left: 8px; font-size: 16px; color: #243447; font-weight: 600; text-overflow: ellipsis; }
 .count { flex-shrink: 0; margin-left: 6px; color: #6c757d; font-size: 13px; }
 .project-action { padding: 4px 8px; }
-.group-header { display: flex; flex-direction: row; align-items: center; padding: 10px 16px 8px 28px; background-color: #edf5f0; }
-.group-name { color: #2c3e50; font-size: 14px; font-weight: 600; }
-.parent-task { display: flex; flex-direction: row; align-items: center; padding: 8px 12px; margin: 4px 0 0 12px; background-color: #edf0f2; border-radius: 8px; }
+.group-header {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	min-height: 38px;
+	margin: 12px 20px 4px;
+	padding: 4px 10px 4px 8px;
+	border-radius: 7px;
+	background-color: #f2f6f3;
+}
+.group-icon {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 22px;
+	height: 22px;
+	border-radius: 5px;
+	background-color: #e4eee8;
+}
+.group-name {
+	flex: 1;
+	min-width: 0;
+	margin-left: 8px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-size: 15px;
+	font-weight: 700;
+	color: #28483a;
+}
+.group-count { flex-shrink: 0; margin-left: 8px; font-size: 12px; color: #54695c; }
+.parent-task { display: flex; flex-direction: row; align-items: center; padding: 8px 12px; margin: 6px 16px 0 8px; background-color: #f1f5f2; border-radius: 8px; }
+.grouped-parent { margin-left: 24px; }
 .checkbox-disabled { opacity: 0.4; }
 .parent-title { flex: 1; margin-left: 8px; color: #66727f; font-size: 13px; }
 .parent-assignee { margin-left: 8px; color: #66727f; font-size: 12px; }
-.task-row { display: flex; flex-direction: column; padding-left: 16px; background-color: #ffffff; }
-.child-task { margin-left: 24px; padding-left: 8px; border-left: 2px solid #c6e9d8; }
+.task-row { position: relative; display: flex; flex-direction: column; padding: 0 8px; background-color: #ffffff; }
+.grouped-task { margin-left: 16px; }
+.child-task { padding-left: 36px; }
+.subtask-branch {
+	position: absolute;
+	top: 0;
+	left: 30px;
+	width: 15px;
+	height: 22px;
+	border-left: 1px solid #aab9b0;
+	border-bottom: 1px solid #aab9b0;
+	border-bottom-left-radius: 4px;
+}
 /* #ifdef APP */
 .my-task-page { background-color: #ffffff; }
 .body { padding: 0; }
@@ -324,12 +374,6 @@ onUnload(() => { requestId++ })
 .count { color: #5b7064; }
 .project-action { min-height: 44px; margin-left: 8px; padding: 0 4px 0 8px; }
 .project-action-label { margin-right: 3px; font-size: 12px; font-weight: 500; color: #28724e; }
-.group-header { min-height: 22px; margin: 8px 20px 4px 38px; padding: 0 0 0 10px; border-left: 2px solid #c5d5ca; background-color: transparent; }
-.group-name { min-width: 0; flex-shrink: 1; font-size: 13px; font-weight: 500; color: #536459; text-overflow: ellipsis; }
-.group-count { font-size: 12px; color: #65746a; }
-.parent-task { margin: 6px 16px 0 20px; background-color: #f1f5f2; }
-.task-row { padding: 0 8px; }
-.child-task { margin-left: 28px; padding-left: 4px; }
 .empty-icon { align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: 16px; border-radius: 24px; background-color: #e7f4ec; }
 /* #endif */
 /* #ifdef WEB */
