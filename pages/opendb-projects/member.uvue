@@ -58,15 +58,21 @@
 	</view>
 </template>
 
-<script setup>
+<script setup lang="ts">
 	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
 	import { getAvatarText } from '@/utils/task.js'
+	import type { TaskEventChannel, TaskPageError, TaskPageProxy, TaskUser } from '@/common/task-types'
+
+	type ProjectUser = TaskUser & {
+		join_project: boolean
+		role_in_project: '管理员' | '成员' | null
+	}
 
 	const projectCo = uniCloud.importObject('project-co', { customUI: true })
-	const proxy = getCurrentInstance()?.proxy
+	const proxy = getCurrentInstance()?.proxy as TaskPageProxy | null | undefined
 	const projectId = ref('')
 	const projectName = ref('项目')
-	const users = ref([])
+	const users = ref<ProjectUser[]>([])
 	const searchKeyword = ref('')
 	const loading = ref(false)
 	const saving = ref(false)
@@ -79,7 +85,7 @@
 	const inviteBusy = ref(false)
 	const inviteCode = ref('')
 	let inviteExpires = 0
-	let opener = null
+	let opener: TaskEventChannel | null | undefined = null
 	let active = true
 
 	const joinedCount = computed(() => users.value.filter(user => user.join_project).length)
@@ -93,12 +99,13 @@
 		loading.value = true
 		loadError.value = ''
 		try {
-			const result = await projectCo.getAllUsersWithMemberStatus(projectId.value)
+			const result = await projectCo.getAllUsersWithMemberStatus(projectId.value) as TaskPageError & { userList?: ProjectUser[] }
 			if (result.errCode) throw result
 			if (!active) return
 			users.value = result.userList || []
 			canManage.value = true
-		} catch (error) {
+		} catch (e) {
+			const error = e as TaskPageError
 			users.value = []
 			canManage.value = false
 			loadError.value = error.errMsg || error.message || '加载成员失败'
@@ -107,7 +114,7 @@
 		}
 	}
 
-	async function switchChange(event, user) {
+	async function switchChange(event: { detail: { value: boolean } }, user: ProjectUser) {
 		const checked = event.detail.value
 		if (!canManage.value || saving.value || user.role_in_project === '管理员' || user.join_project === checked) return
 		const oldRole = user.role_in_project
@@ -117,7 +124,8 @@
 		try {
 			const result = checked ? await projectCo.addMember(projectId.value, user._id) : await projectCo.removeMember(projectId.value, user._id)
 			if (result.errCode) throw result
-		} catch (error) {
+		} catch (e) {
+			const error = e as TaskPageError
 			user.join_project = !checked
 			user.role_in_project = oldRole
 			const message = error.errMsg || error.message || '操作失败'
@@ -150,10 +158,11 @@
 		inviteCode.value = ''
 		try {
 			const { data } = await managedProject().field('invite_code,invite_code_expires').limit(1).get()
-			const project = data[0]
+			const project = data[0] as { invite_code?: string; invite_code_expires?: number } | undefined
 			inviteExpires = new Date(project?.invite_code_expires || 0).getTime()
-			if (inviteExpires > Date.now()) inviteCode.value = project.invite_code || ''
-		} catch (error) {
+			if (inviteExpires > Date.now()) inviteCode.value = project?.invite_code || ''
+		} catch (e) {
+			const error = e as TaskPageError
 			if (active) uni.showToast({ title: error.errMsg || error.message || '读取邀请码失败', icon: 'none' })
 		} finally {
 			inviteBusy.value = false
@@ -164,7 +173,7 @@
 		if (!inviteEnabled || !canManage.value || !inviteOpen.value || inviteBusy.value) return
 		inviteBusy.value = true
 		try {
-			let code
+			let code: string
 			// #ifdef WEB
 			const random = window.crypto.getRandomValues(new Uint32Array(6))
 			code = Array.from(random, n => (n % 36).toString(36)).join('').toUpperCase()
@@ -178,14 +187,15 @@
 			inviteCode.value = code
 			inviteExpires = expires
 			if (active) uni.showToast({ title: '邀请码生成成功', icon: 'success' })
-		} catch (error) {
+		} catch (e) {
+			const error = e as TaskPageError
 			if (active) uni.showToast({ title: error.errMsg || error.message || '生成失败', icon: 'none' })
 		} finally {
 			inviteBusy.value = false
 		}
 	}
 
-	function copyInvitation(asLink) {
+	function copyInvitation(asLink: boolean) {
 		if (!inviteEnabled || !canManage.value || !inviteOpen.value || inviteBusy.value || !inviteCode.value) return
 		if (inviteExpires <= Date.now()) {
 			inviteCode.value = ''
@@ -210,7 +220,7 @@
 		})
 	}
 
-	onLoad(options => {
+	onLoad((options: OnLoadOptions) => {
 		// #ifdef WEB || MP || APP-HARMONY
 		opener = proxy?.getOpenerEventChannel?.()
 		// #endif

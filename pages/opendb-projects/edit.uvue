@@ -135,25 +135,42 @@
 	</view>
 </template>
 
-<script setup>
+<script setup lang="ts">
 	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
 	import { isProjectManager } from '@/utils/auth.js'
 	import { BREAKPOINTS } from '@/utils/responsive.js'
 	import { getAvatarText } from '@/utils/task.js'
+	import type { ProjectMemberIds, TaskEventChannel, TaskPageError, TaskPageProxy, TaskUser } from '@/common/task-types'
+
+	type ProjectSettings = ProjectMemberIds & {
+		name: string
+		description?: string
+		archived?: boolean
+		cover?: { url: string; name?: string; size: number } | null
+	}
+	type ProjectUpdate = Partial<Pick<ProjectSettings, 'name' | 'description' | 'archived' | 'cover'>> & { archived_date?: number | null }
+	type ProjectChange = 'update' | 'archive' | 'cover' | 'delete'
+	type ChangeOptions = {
+		change: ProjectChange
+		confirmation?: { title: string; content: string; confirmText?: string; confirmColor?: string }
+		write: () => Promise<void | false>
+		message: string
+		navigate?: () => void
+	}
 
 	const db = uniCloud.databaseForJQL()
 	const projectCo = uniCloud.importObject('project-co', { customUI: true })
-	const page = getCurrentInstance()?.proxy
+	const page = getCurrentInstance()?.proxy as TaskPageProxy | null | undefined
 	const wide = ref(uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET)
 	const projectId = ref('')
-	const project = ref(null)
+	const project = ref<ProjectSettings | null>(null)
 	const form = reactive({ name: '', description: '' })
 	const busy = ref('')
 	const loadError = ref('')
 	const coverSrc = ref('')
-	const memberNames = ref({})
-	const stats = ref(null)
+	const memberNames = ref<Record<string, string | undefined>>({})
+	const stats = ref<{ total: number; completed: number; rate: number } | null>(null)
 	const isManager = computed(() => !!isProjectManager(project.value?.managers))
 	const memberIds = computed(() => [...new Set([...(project.value?.members || []), ...(project.value?.managers || [])])])
 	const statItems = computed(() => stats.value ? [
@@ -162,10 +179,10 @@
 		{ label: '已完成', value: stats.value.completed },
 		{ label: '完成率', value: stats.value.rate + '%' }
 	] : [])
-	let opener = null
+	let opener: TaskEventChannel | null | undefined = null
 	let readVersion = 0
 	let active = true
-	let returnTimer = null
+	let returnTimer: ReturnType<typeof setTimeout> | null = null
 
 	watch(() => project.value?.cover?.url, async url => {
 		if (!url?.startsWith('cloud://')) {
@@ -181,18 +198,18 @@
 		}
 	})
 
-	async function loadMemberNames(version) {
+	async function loadMemberNames(version: number) {
 		const ids = memberIds.value.slice(0, 5)
 		if (!ids.length) return
 		try {
 			const { data } = await db.collection('uni-id-users').where({ _id: db.command.in(ids) }).field('_id,nickname').get()
-			if (version === readVersion) memberNames.value = Object.fromEntries(data.map(user => [user._id, user.nickname]))
+			if (version === readVersion) memberNames.value = Object.fromEntries((data as TaskUser[]).map(user => [user._id, user.nickname]))
 		} catch (error) {
 			console.error('加载成员列表失败', error)
 		}
 	}
 
-	async function loadStats(version) {
+	async function loadStats(version: number) {
 		const id = projectId.value
 		try {
 			const [all, done] = await Promise.all([
@@ -215,7 +232,7 @@
 			const { data } = await db.collection('opendb-projects').doc(projectId.value)
 				.field('name,description,cover,archived,members,managers').get()
 			if (version !== readVersion) return
-			const next = data[0]
+			const next = data[0] as ProjectSettings | undefined
 			if (!next) throw new Error('项目不存在或无权查看')
 			// 从成员页刷新时，只更新还未编辑的表单字段。
 			const previous = project.value
@@ -224,14 +241,15 @@
 			if (readonly || !previous || form.description === (previous.description || '')) form.description = next.description || ''
 			project.value = next
 			await Promise.all([loadMemberNames(version), loadStats(version)])
-		} catch (error) {
+		} catch (e) {
+			const error = e as TaskPageError
 			if (version !== readVersion) return
 			project.value = null
 			loadError.value = error.errMsg || error.message || '请求服务失败'
 		}
 	}
 
-	function notifyRefresh(change) {
+	function notifyRefresh(change: ProjectChange | 'members') {
 		opener?.emit('refreshData')
 		uni.$emit('refresh-projects', { id: projectId.value, change })
 	}
@@ -258,12 +276,12 @@
 		else goToList()
 	}
 
-	async function updateProject(fields) {
+	async function updateProject(fields: ProjectUpdate) {
 		const result = await projectCo.updateProject(projectId.value, fields)
 		if (result.errCode) throw new Error(result.errMsg || '更新失败')
 	}
 
-	async function commitChange({ change, confirmation, write, message, navigate }) {
+	async function commitChange({ change, confirmation, write, message, navigate }: ChangeOptions) {
 		if (!isManager.value || busy.value) return
 		busy.value = change
 		try {
@@ -273,7 +291,8 @@
 			if (!active) return
 			uni.showToast({ title: message, icon: 'success' })
 			if (navigate) returnTimer = setTimeout(navigate, change === 'delete' ? 1000 : 500)
-		} catch (error) {
+		} catch (e) {
+			const error = e as TaskPageError
 			const reason = error.errMsg || error.message || '请求服务失败'
 			if (active && error.errCode !== 1101001 && !/chooseImage:fail cancel/i.test(reason)) {
 				uni.showModal({ content: reason, showCancel: false })
@@ -284,7 +303,7 @@
 	}
 
 	function saveProject(changeArchive = false) {
-		if (!isManager.value || busy.value) return
+		if (!isManager.value || busy.value || !project.value) return
 		const name = form.name.trim()
 		if (name.length < 2 || name.length > 50 || form.description.length > 500) {
 			uni.showToast({ title: form.description.length > 500 ? '项目描述不能超过500字符' : '项目名称须为2至50个字符', icon: 'none' })
@@ -336,7 +355,8 @@
 		return commitChange({
 			change: 'cover', message: '已删除封面', confirmation: { title: '确认删除', content: '确定要删除项目封面吗？' },
 			async write() {
-				const fileID = project.value.cover.url
+				const fileID = project.value?.cover?.url
+				if (!fileID) return false
 				await updateProject({ cover: null })
 				if (active && project.value) project.value.cover = null
 				// 先解除项目引用，再尝试清理文件，云存储清理失败不影响已保存的修改。
@@ -363,7 +383,7 @@
 		})
 	}
 
-	onLoad(options => {
+	onLoad((options: OnLoadOptions) => {
 		opener = page?.getOpenerEventChannel?.()
 		projectId.value = options.id || ''
 		loadProject()
@@ -372,7 +392,7 @@
 	onUnload(() => {
 		active = false
 		readVersion++
-		clearTimeout(returnTimer)
+		if (returnTimer !== null) clearTimeout(returnTimer)
 	})
 </script>
 

@@ -13,14 +13,15 @@
 	</scroll-view>
 </template>
 
-<script setup>
+<script setup lang="ts">
 	import { BREAKPOINTS } from '@/utils/responsive.js'
+	import type { TaskPageError } from '@/common/task-types'
 
 	const name = ref('')
 	const wide = ref(uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET)
 	const submitting = ref(false)
 	let active = true
-	let returnTimer
+	let returnTimer: ReturnType<typeof setTimeout> | undefined
 
 	async function submit() {
 		if (submitting.value) return
@@ -44,7 +45,8 @@
 					else uni.switchTab({ url: '/pages/opendb-projects/list' })
 				}, 500)
 			}
-		} catch (err) {
+		} catch (error) {
+			const err = error as TaskPageError
 			submitting.value = false
 			if (active) {
 				uni.hideLoading()

@@ -8,7 +8,7 @@
 		"vapor": true,
 		"styleIsolationVersion": "2",
 		"vapor-render-target": "bytecode",
-		"vapor-default-script-lang": "js"
+		"vapor-default-script-lang": "ts"
 	},
 	"app-android": {
 		"distribute": {

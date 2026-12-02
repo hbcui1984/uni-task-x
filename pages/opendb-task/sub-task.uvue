@@ -11,6 +11,6 @@
 	<view />
 </template>
 
-<script setup>
+<script setup lang="ts">
 // 子任务详情复用 detail?id=子任务ID&pid=项目ID，此预留页没有独立业务。
 </script>

@@ -27,19 +27,21 @@
 	<!-- #endif -->
 </template>
 
-<script setup>
+<script setup lang="ts">
+import type { TaskEventChannel, TaskPageError, TaskPageProxy } from '@/common/task-types'
+
 const db = uniCloud.databaseForJQL()
 // #ifdef WEB || MP || APP-HARMONY
-const proxy = getCurrentInstance()?.proxy
+const proxy = getCurrentInstance()?.proxy as TaskPageProxy | null | undefined
 // #endif
 const formData = reactive({ title: '', content: '' })
 const loaded = ref(false)
 const submitting = ref(false)
 let taskId = ''
 let projectId = ''
-let opener = null
+let opener: TaskEventChannel | null | undefined = null
 let unloaded = false
-let returnTimer = null
+let returnTimer: ReturnType<typeof setTimeout> | null = null
 
 function back() {
 	uni.navigateBack({
@@ -56,19 +58,22 @@ function back() {
 	})
 }
 
-async function getDetail(id) {
+async function getDetail(id: string) {
 	if (!id) {
 		uni.showToast({ title: '缺少任务 ID', icon: 'none' })
 		return
 	}
 	uni.showLoading({ title: '加载中', mask: true })
 	try {
-		const { data } = await db.collection('opendb-task').doc(id).field('title,content,assignee').get()
+		const { data } = await db.collection('opendb-task').doc(id).field('title,content,assignee').get() as unknown as {
+			data: { title: string; content?: string; assignee?: string | null }[]
+		}
 		if (!data.length) throw new Error('任务不存在')
 		formData.title = data[0].title || ''
 		formData.content = data[0].content || ''
 		loaded.value = true
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		if (!unloaded) uni.showModal({ content: error.errMsg || error.message || '请求服务失败', showCancel: false })
 	} finally {
 		if (!unloaded) uni.hideLoading()
@@ -85,7 +90,8 @@ async function submit() {
 	submitting.value = true
 	try {
 		await db.collection('opendb-task').doc(taskId).update({ title, content: formData.content.trimEnd() })
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		submitting.value = false
 		if (!unloaded) uni.showModal({ content: error.errMsg || error.message || '请求服务失败', showCancel: false })
 		return
@@ -97,7 +103,7 @@ async function submit() {
 	returnTimer = setTimeout(back, 500)
 }
 
-onLoad(options => {
+onLoad((options: Record<string, unknown> & { id?: string; pid?: string; project_id?: string }) => {
 	// #ifdef WEB || MP || APP-HARMONY
 	opener = proxy?.getOpenerEventChannel?.()
 	// #endif
@@ -107,7 +113,7 @@ onLoad(options => {
 })
 onUnload(() => {
 	unloaded = true
-	clearTimeout(returnTimer)
+	if (returnTimer !== null) clearTimeout(returnTimer)
 })
 </script>
 

@@ -42,12 +42,15 @@
 	</view>
 </template>
 
-<script setup>
+<script setup lang="ts">
 	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
+	import type { ProjectMemberIds, TaskPageError } from '@/common/task-types'
+
+	type InvitedProject = ProjectMemberIds & { _id: string; name: string; description?: string }
 
 	const db = uniCloud.databaseForJQL()
 	const inviteCode = ref('')
-	const projectInfo = ref(null)
+	const projectInfo = ref<InvitedProject | null>(null)
 	const focused = ref(false)
 	const checking = ref(false)
 	const joining = ref(false)
@@ -61,13 +64,13 @@
 		return project.members?.includes(uid) ? '成员' : ''
 	})
 	let active = true
-	let redirectTimer
+	let redirectTimer: ReturnType<typeof setTimeout> | undefined
 
-	function normalizeCode(value) {
+	function normalizeCode(value: unknown) {
 		return typeof value === 'string' ? value.replace(/\s+/g, '').toUpperCase() : ''
 	}
 
-	function handleInput(event) {
+	function handleInput(event: { detail: { value: string } }) {
 		if (!checking.value) inviteCode.value = normalizeCode(event.detail.value).slice(0, 6)
 		return inviteCode.value
 	}
@@ -94,10 +97,11 @@
 			const { data } = await db.collection('opendb-projects').where(validInviteWhere())
 				.field('_id,name,description,members,managers').limit(1).get()
 			if (!active) return
-			projectInfo.value = data[0] || null
+			projectInfo.value = (data[0] as InvitedProject | undefined) || null
 			if (!projectInfo.value) uni.showToast({ title: '邀请码无效或已过期', icon: 'none' })
 			else if (memberRole.value) uni.showToast({ title: memberRole.value === '管理员' ? '您是该项目管理员' : '您已是该项目成员', icon: 'none' })
-		} catch (error) {
+		} catch (e) {
+			const error = e as TaskPageError
 			if (active) uni.showToast({ title: error.errMsg || error.message || '验证失败，请重试', icon: 'none' })
 		} finally {
 			checking.value = false
@@ -117,7 +121,9 @@
 			const previousMembers = project.members ?? []
 			const cloudUid = db.getCloudEnv('$cloudEnv_uid')
 			// JQL 拒绝用 == 比较整个数组。长度和各位置都匹配时才写入该快照。
-			const snapshot = { members: project.members == null ? null : db.command.size(previousMembers.length) }
+			const snapshot: Record<string, string | null | ReturnType<typeof db.command.size>> = {
+				members: project.members == null ? null : db.command.size(previousMembers.length)
+			}
 			previousMembers.forEach((id, index) => { snapshot[`members.${index}`] = id })
 			const eligible = {
 				...validInviteWhere(),
@@ -141,14 +147,15 @@
 			redirectTimer = setTimeout(() => uni.redirectTo({
 				url: `/pages/opendb-task/list?id=${encodeURIComponent(project._id)}&name=${encodeURIComponent(project.name)}`
 			}), 1500)
-		} catch (error) {
+		} catch (e) {
+			const error = e as TaskPageError
 			if (active) uni.showToast({ title: error.errMsg || error.message || '加入失败，请重试', icon: 'none' })
 		} finally {
 			joining.value = false
 		}
 	}
 
-	onLoad(options => {
+	onLoad((options: OnLoadOptions) => {
 		if (options?.code) {
 			inviteCode.value = normalizeCode(options.code)
 			checkInviteCode()

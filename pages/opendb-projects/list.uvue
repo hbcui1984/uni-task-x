@@ -51,7 +51,7 @@
 	</view>
 </template>
 
-<script setup>
+<script setup lang="ts">
 	import TabPageHeader from '@/components/TabPageHeader/TabPageHeader.uvue'
 	import ProjectRow from '@/components/ProjectRow/ProjectRow.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
@@ -60,7 +60,7 @@
 	import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
 	// #endif
 
-	const udb = ref(null)
+	const udb = ref<{ loadData(): void } | null>(null)
 	const pullRefreshing = ref(false)
 	const isDesktopLayout = ref(false)
 	const isWideLayout = ref(false)

@@ -6,7 +6,7 @@
 
 | 顺序 | 先改的文件 | 验收动作 |
 | --- | --- | --- |
-| 1. 入口 | `manifest.json` 指定 Vapor、bytecode、样式隔离 2.0 和默认 JS。`index.html` 的 `/main` 加载 `main.ts`，由 `App.uvue` 初始化 | 检查首屏可见、入口只挂载一次。分别读取 Web 与 App 的编译模式 |
+| 1. 入口 | `manifest.json` 指定 Vapor、bytecode、样式隔离 2.0 和默认 TS。`index.html` 的 `/main` 加载 `main.ts`，由 `App.uvue` 初始化 | 检查首屏可见、入口只挂载一次。分别读取 Web 与 App 的编译模式 |
 | 2. 页面和布局 | 先迁 `pages/opendb-projects/list.uvue`、`add.uvue`、`components/CustomNavBar/CustomNavBar.uvue` 和 `windows/topWindow.uvue`。同步更新显式 `import`，`pages.json` 保留无后缀路径 | 桌面点“新建项目”，校验项目名，提交后返回并只刷新一次。在窄屏复测返回 |
 | 3. 业务功能 | 依次接入项目设置、成员和邀请，再接任务列表、详情和表单，最后接我的任务、归档、动态和个人中心 | 以稳定业务 ID 核对导航、筛选、权限、增删改和返回。检查优先级 `0`、成员切换失败及未保存草稿 |
 | 4. 认证 | 将 `pages.json` 的 `uniIdRouter.loginPage` 和账号入口指向 `uni_modules/uni-id-pages-x`。登录、注册、资料、找回密码和登出共用 `store.uts` | 匿名访问业务页，登录后返回原路径并保留查询参数。验证同 UID 缓存迁移、不同 UID 与过期会话清理 |

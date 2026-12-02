@@ -74,20 +74,48 @@
 	</view>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import TabPageHeader from '@/components/TabPageHeader/TabPageHeader.uvue'
 import TaskItem from '@/components/TaskItem/TaskItem.uvue'
 import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
 import { getCurrentUserId } from '@/utils/auth.js'
+import type { TaskGroup, TaskPageError, TaskUser } from '@/common/task-types'
+
+type AssignedTask = {
+	_id: string
+	title: string
+	deadline?: number | null
+	priority?: number | null
+	status: number
+	project_id: string
+	group_id?: string | null
+	parent_id?: string | null
+	assignee: string
+}
+
+type ParentTask = Pick<AssignedTask, '_id' | 'title' | 'group_id'> & {
+	assignee?: TaskUser[] | null
+	assigneeName?: string
+}
+
+type GroupedTask = AssignedTask & { children?: AssignedTask[]; parentTask?: ParentTask }
+type TaskSection = { _id: string; name?: string; order?: number; tasks: GroupedTask[] }
+type TaskProject = { _id: string; name: string; count: number; groups: TaskSection[] }
+
+type TaskRow =
+	| { kind: 'project'; type: 1; key: string; projectId: string; name: string; count: number }
+	| { kind: 'group'; type: 2; key: string; name?: string; count: number }
+	| { kind: 'parent'; type: 3; key: string; projectId: string; task: ParentTask; grouped: boolean }
+	| { kind: 'task'; type: 4 | 5; key: string; projectId: string; task: AssignedTask; child: boolean; grouped: boolean }
 
 const db = uniCloud.databaseForJQL()
 const loading = ref(true)
 const refreshing = ref(false)
-const projectList = ref([])
-const collapsed = reactive({})
-const memberList = []
-const bodyStyle = ref({})
-const finishing = new Set()
+const projectList = ref<TaskProject[]>([])
+const collapsed = reactive<Record<string, boolean>>({})
+const memberList: [] = []
+const bodyStyle = ref<{ paddingLeft?: string; paddingRight?: string }>({})
+const finishing = new Set<string>()
 let currentUserId = ''
 let requestId = 0
 let refreshOnShow = true
@@ -95,7 +123,7 @@ const totalCount = computed(() => projectList.value.reduce((sum, project) => sum
 
 // 同一父任务可能出现在多个子任务前，父行按对应子任务区分。
 const rows = computed(() => {
-	const result = []
+	const result: TaskRow[] = []
 	if (loading.value) return result
 	for (const project of projectList.value) {
 		const projectId = project._id
@@ -139,10 +167,15 @@ onLoad(updateBodyInsets)
 onResize(updateBodyInsets)
 // #endif
 
-function organizeTasks(tasks, projects, parents, groups) {
+function organizeTasks(
+	tasks: AssignedTask[],
+	projects: Map<string, Pick<TaskProject, '_id' | 'name'>>,
+	parents: Map<string, ParentTask>,
+	groups: Map<string, TaskGroup>
+) {
 	const valid = tasks.filter(task => projects.has(task.project_id))
-	const ownParents = new Map()
-	const standaloneChildren = []
+	const ownParents = new Map<string, GroupedTask & { children: AssignedTask[] }>()
+	const standaloneChildren: GroupedTask[] = []
 	for (const task of valid) {
 		if (!task.parent_id) ownParents.set(task._id, { ...task, children: [] })
 	}
@@ -152,16 +185,17 @@ function organizeTasks(tasks, projects, parents, groups) {
 		if (ownParent) ownParent.children.push(task)
 		else standaloneChildren.push({ ...task, parentTask: parents.get(task.parent_id) })
 	}
-	const byProject = new Map()
+	const byProject = new Map<string, Omit<TaskProject, 'groups'> & { groups: Map<string, TaskSection> }>()
 	for (const task of [...ownParents.values(), ...standaloneChildren]) {
 		const id = task.project_id
-		if (!byProject.has(id)) byProject.set(id, { _id: id, name: projects.get(id).name, count: 0, groups: new Map() })
-		const project = byProject.get(id)
+		if (!byProject.has(id)) byProject.set(id, { _id: id, name: projects.get(id)!.name, count: 0, groups: new Map() })
+		const project = byProject.get(id)!
 		project.count += 1 + (task.children?.length || 0)
-		const group = groups.get(task.parentTask ? task.parentTask.group_id : task.group_id)
+		const groupId = task.parentTask ? task.parentTask.group_id : task.group_id
+		const group = groupId ? groups.get(groupId) : undefined
 		const key = group?._id || ''
 		if (!project.groups.has(key)) project.groups.set(key, { ...group, _id: key, tasks: [] })
-		project.groups.get(key).tasks.push(task)
+		project.groups.get(key)!.tasks.push(task)
 	}
 	return [...byProject.values()].map(project => ({
 		...project,
@@ -188,7 +222,7 @@ async function loadMyTasks() {
 	loading.value = true
 	try {
 		const { data: tasks } = await db.collection('opendb-task').where({ assignee: uid, status: db.command.neq(2) })
-			.field('_id,title,deadline,priority,status,project_id,group_id,parent_id,assignee').orderBy('deadline asc').limit(500).get()
+			.field('_id,title,deadline,priority,status,project_id,group_id,parent_id,assignee').orderBy('deadline asc').limit(500).get() as unknown as { data: AssignedTask[] }
 		if (request !== requestId) return
 		const projectIds = [...new Set(tasks.map(t => t.project_id).filter(Boolean))]
 		if (!projectIds.length) {
@@ -196,12 +230,14 @@ async function loadMyTasks() {
 			return
 		}
 		const parentIds = [...new Set(tasks.map(t => t.parent_id).filter(Boolean))]
-		const parents = new Map()
+		const parents = new Map<string, ParentTask>()
 		if (parentIds.length) {
 			const taskTemp = db.collection('opendb-task').where({ _id: db.command.in(parentIds) }).field('_id,title,assignee,group_id').limit(parentIds.length).getTemp()
 			const userTemp = db.collection('uni-id-users').field('_id,nickname').getTemp()
 			const { data } = await db.collection(taskTemp, userTemp).get()
-			for (const task of data) parents.set(task._id, { ...task, assigneeName: task.assignee?.[0]?.nickname })
+			for (const task of data as unknown as Omit<ParentTask, 'assigneeName'>[]) {
+				parents.set(task._id, { ...task, assigneeName: task.assignee?.[0]?.nickname })
+			}
 		}
 		const groupIds = [...new Set([...tasks, ...parents.values()].map(t => t.group_id).filter(Boolean))]
 		const [projects, groups] = await Promise.all([
@@ -209,20 +245,26 @@ async function loadMyTasks() {
 			groupIds.length ? db.collection('task-group').where({ _id: db.command.in(groupIds) }).field('_id,name,order').limit(groupIds.length).get() : { data: [] }
 		])
 		if (request === requestId) {
-			projectList.value = organizeTasks(tasks, new Map(projects.data.map(p => [p._id, p])), parents, new Map(groups.data.map(g => [g._id, g])))
+			projectList.value = organizeTasks(
+				tasks,
+				new Map((projects.data as unknown as Pick<TaskProject, '_id' | 'name'>[]).map(p => [p._id, p])),
+				parents,
+				new Map((groups.data as unknown as TaskGroup[]).map(g => [g._id, g]))
+			)
 		}
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		if (request === requestId) uni.showToast({ title: error.errMsg || error.message || '加载失败', icon: 'none' })
 	} finally {
 		if (request === requestId) loading.value = false
 	}
 }
 
-function toggleProject(projectId) {
+function toggleProject(projectId: string) {
 	collapsed[projectId] = !collapsed[projectId]
 }
 
-function goToProject(id, name) {
+function goToProject(id: string, name: string) {
 	uni.navigateTo({ url: `/pages/opendb-task/list?id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}` })
 }
 
@@ -230,7 +272,7 @@ function markForRefresh() {
 	refreshOnShow = true
 }
 
-function goToTaskDetail(id, projectId) {
+function goToTaskDetail(id: string, projectId: string) {
 	uni.navigateTo({
 		url: `/pages/opendb-task/detail?id=${encodeURIComponent(id)}&pid=${encodeURIComponent(projectId)}`,
 		// #ifdef WEB || MP || APP-HARMONY
@@ -239,21 +281,22 @@ function goToTaskDetail(id, projectId) {
 	})
 }
 
-async function finishTask(taskId) {
+async function finishTask(taskId: string) {
 	if (finishing.has(taskId)) return
 	finishing.add(taskId)
 	try {
 		await db.collection('opendb-task').doc(taskId).update({ status: 2 })
 		uni.showToast({ title: '已完成', icon: 'success' })
 		await loadMyTasks()
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		uni.showToast({ title: error.errMsg || error.message || '操作失败', icon: 'none' })
 	} finally {
 		finishing.delete(taskId)
 	}
 }
 
-async function saveDeadline(taskId, value) {
+async function saveDeadline(taskId: string, value: string) {
 	const deadline = value ? new Date(value.replace(/\//g, '-')).getTime() : null
 	try {
 		await db.collection('opendb-task').doc(taskId).update({ deadline })
@@ -266,7 +309,8 @@ async function saveDeadline(taskId, value) {
 			}
 		}
 		uni.showToast({ title: deadline === null ? '截止日期已清除' : '截止日期已更新', icon: 'success' })
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		uni.showToast({ title: error.errMsg || error.message || '更新失败', icon: 'none' })
 	}
 }

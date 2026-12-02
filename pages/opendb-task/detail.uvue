@@ -586,7 +586,7 @@
 	</view>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
 import TaskOptionPicker from '@/components/TaskList/TaskOptionPicker.uvue'
 import { priorityOptions } from '@/js_sdk/validator/opendb-task.js'
@@ -594,18 +594,46 @@ import { formatDate } from '@/utils/date.js'
 import { BREAKPOINTS } from '@/utils/responsive.js'
 import { getCurrentUserId } from '@/utils/auth.js'
 import { getAvatarColor } from '@/utils/task.js'
+import type { PickerValueEvent, PopupHandle, TaskAttachment, TaskGroup, TaskPageError, TaskPageProxy, TaskUser } from '@/common/task-types'
 // #ifdef APP-IOS && VUE3-VAPOR
 import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
 // #endif
 
-const page = getCurrentInstance()?.proxy
+type ParentTask = { _id: string; title: string }
+
+type DetailTask = {
+	title: string
+	content?: string
+	status: number
+	assignee?: string | TaskUser[] | null
+	deadline?: number | null
+	priority?: number | null
+	attachments?: TaskAttachment[] | null
+	group_id?: string | null
+	parent_id?: string | null
+}
+
+type SubTask = ParentTask & {
+	status: number
+	parent_id: string
+	assignee?: TaskUser[] | null
+	deadline?: number | null
+	completion_uid?: TaskUser[] | null
+	completion_date?: number | null
+}
+
+type TaskComment = { _id: string; content: string; user_id?: TaskUser[] | null }
+type TaskLog = { _id: string; action_type: string; action_detail: string; user_id?: TaskUser[] | null; create_time: number }
+type MemberOption = { value: string; text: string; avatar?: string }
+
+const page = getCurrentInstance()?.proxy as TaskPageProxy | null | undefined
 const db = uniCloud.databaseForJQL()
 const projectObj = uniCloud.importObject('project-co')
 const taskObj = uniCloud.importObject('task-co')
-const udb = ref(null)
-const taskEditPopup = ref(null)
-const assigneePopup = ref(null)
-const commentPopup = ref(null)
+const udb = ref<{ loadData(): void } | null>(null)
+const taskEditPopup = ref<PopupHandle | null>(null)
+const assigneePopup = ref<PopupHandle | null>(null)
+const commentPopup = ref<PopupHandle | null>(null)
 const windowWidth = ref(uni.getWindowInfo().windowWidth)
 const isWideScreen = computed(() => windowWidth.value >= BREAKPOINTS.TABLET)
 const isMobileLayout = computed(() => windowWidth.value <= 767)
@@ -616,7 +644,7 @@ const metaItemClass = computed(() => ({
 	'meta-item-mobile': isMobileLayout.value,
 	'meta-item-spaced': isCompactLayout.value
 }))
-const timers = new Set()
+const timers = new Set<ReturnType<typeof setTimeout>>()
 
 const taskId = ref('')
 const projectId = ref('')
@@ -626,19 +654,19 @@ const loadMore = {
 	contentrefresh: '',
 	contentnomore: ''
 }
-const members = ref([])
-const assignee = ref('')
+const members = ref<MemberOption[]>([])
+const assignee = ref<string | null>('')
 const deadline = ref('')
 const oldDeadline = ref('')
-const attachments = ref([])
+const attachments = ref<TaskAttachment[]>([])
 let attachmentWrite = Promise.resolve()
 // #ifdef APP
 const uploading = ref(false)
 // #endif
 // #ifndef APP
-const files = ref([])
+const files = ref<TaskAttachment[]>([])
 // #endif
-const subTasks = ref([])
+const subTasks = ref<SubTask[]>([])
 const addSubStatus = ref(false)
 const subTaskForm = ref({
 	title: '',
@@ -650,29 +678,29 @@ const subTaskInputFocus = ref(false)
 const editTaskId = ref("")
 const editTaskContent = ref('')
 const editingSubTaskId = ref('')
-const commentList = ref([])
+const commentList = ref<TaskComment[]>([])
 const commentMaxLength = 2000
 const comment = ref('')
 const editCommentId = ref('')
 const editCommentContent = ref('')
 const currentTaskId = ref('')
 const currentTaskAssignee = ref('')
-const taskLogs = ref([])
-const groups = ref([])
+const taskLogs = ref<TaskLog[]>([])
+const groups = ref<TaskGroup[]>([])
 const pickerOpen = ref(false)
-const groupId = ref('')
+const groupId = ref<string | null>('')
 const currentUserId = ref('')
 // @提及功能相关
 const showMentionList = ref(false)
 const mentionKeyword = ref('')
 const mentionPosition = ref(0)
-const mentionedUsers = ref([])
-const parentTask = ref(null)
+const mentionedUsers = ref<MemberOption[]>([])
+const parentTask = ref<ParentTask | null>(null)
 const priority = ref(0)
 const metaTitles = { assignee: '选择负责人', priority: '选择优先级', group: '选择分组' }
-const metaField = ref('')
+const metaField = ref<keyof typeof metaTitles | ''>('')
 const metaPickerVisible = ref(false)
-const pickerSubtask = ref(null)
+const pickerSubtask = ref<SubTask | null>(null)
 const memberSearch = ref('')
 
 const queryWhere = computed(() => '_id==' + JSON.stringify(taskId.value))
@@ -681,7 +709,7 @@ const completedSubTasksCount = computed(() => {
 	return subTasks.value.filter(task => task.status > 0).length
 })
 
-const metaOptions = computed(() => {
+const metaOptions = computed<{ value: string | number; text: string; avatar?: string }[]>(() => {
 	if (metaField.value === 'priority') return priorityOptions
 	if (metaField.value === 'group') {
 		return [{ value: '', text: '未分组' }, ...groups.value.map(group => ({ value: group._id, text: group.name }))]
@@ -753,7 +781,7 @@ const subTaskCreatePlaceholder = computed(() => {
 	return '输入标题，回车创建'
 })
 
-function schedule(callback, delay) {
+function schedule(callback: () => void, delay: number) {
 	const timer = setTimeout(() => {
 		timers.delete(timer)
 		callback()
@@ -776,14 +804,14 @@ function goBack() {
 }
 
 // 加载父任务信息
-async function loadParentTask(parentId) {
+async function loadParentTask(parentId: string) {
 	try {
 		const res = await db.collection('opendb-task')
 			.doc(parentId)
 			.field('_id,title')
 			.get()
 		if (res.data && res.data.length > 0) {
-			parentTask.value = res.data[0]
+			parentTask.value = res.data[0] as unknown as ParentTask
 		}
 	} catch (e) {
 		console.error('加载父任务失败:', e)
@@ -798,7 +826,7 @@ async function loadSubTask() {
 	const users = db.collection('uni-id-users').field("_id,nickname").getTemp()
 
 	const res = await db.collection(task, users).get()
-	subTasks.value = res.data
+	subTasks.value = res.data as unknown as SubTask[]
 }
 
 // 加载任务动态（包括子任务的动态，即使子任务已被删除）
@@ -812,7 +840,7 @@ async function loadTaskLogs() {
 	// 1. task_id == 当前任务ID（主任务自己的动态）
 	// 2. task_id in 子任务ID列表（旧日志，没有 parent_task_id 字段）
 	// 3. parent_task_id == 当前任务ID（新日志，子任务被删除后仍能查到）
-	const orConditions = [
+	const orConditions: ({ task_id: string | ReturnType<typeof dbCmd.in> } | { parent_task_id: string })[] = [
 		{ task_id: taskId.value },
 		{ parent_task_id: taskId.value }
 	]
@@ -829,7 +857,7 @@ async function loadTaskLogs() {
 	const users = db.collection('uni-id-users').field("_id,nickname").getTemp()
 
 	db.collection(logs, users).get().then(res => {
-		taskLogs.value = res.data
+		taskLogs.value = res.data as unknown as TaskLog[]
 	}).catch(e => {
 		console.error('loadTaskLogs error', e)
 	})
@@ -837,10 +865,10 @@ async function loadTaskLogs() {
 
 async function getMembersList() {
 	try {
-		const res = await projectObj.getMembersList(projectId.value)
+		const res = await projectObj.getMembersList(projectId.value) as unknown as TaskUser[]
 		members.value = res.map(item => ({
 			value: item._id,
-			text: item.nickname
+			text: item.nickname || '未命名用户'
 		}));
 	} catch (e) {
 		console.error("getMembersList err", e);
@@ -855,7 +883,7 @@ function loadComments() {
 	const users = db.collection('uni-id-users').field("_id,nickname").getTemp()
 
 	db.collection(comment, users).get().then(res => {
-		commentList.value = res.data
+		commentList.value = res.data as unknown as TaskComment[]
 	})
 }
 
@@ -870,13 +898,13 @@ async function loadGroups() {
 			})
 			.orderBy('order asc')
 			.get()
-		groups.value = result.data
+		groups.value = result.data as unknown as TaskGroup[]
 	} catch (e) {
 		console.error('loadGroups error', e)
 	}
 }
 
-function handleLoad(rows) {
+function handleLoad(rows: DetailTask[]) {
 	const data = rows[0]
 	if (!data) return
 	// 兼容 JQL 联表数组格式和字符串格式
@@ -914,7 +942,7 @@ function goToParentTask() {
 }
 
 // 跳转到子任务详情（支持多级子任务）
-function goToSubTask(item) {
+function goToSubTask(item: SubTask) {
 	if (!item || !item._id) return
 	// 检查是否是临时ID（正在创建中）
 	if (item._id.startsWith('temp_')) {
@@ -927,8 +955,8 @@ function goToSubTask(item) {
 }
 
 // 获取动作图标
-function getActionIcon(actionType) {
-	const iconMap = {
+function getActionIcon(actionType: string) {
+	const iconMap: Record<string, string> = {
 		create: 'plusempty',
 		update: 'compose',
 		delete: 'trash',
@@ -940,11 +968,11 @@ function getActionIcon(actionType) {
 }
 
 // 格式化日志时间
-function formatLogTime(timestamp) {
+function formatLogTime(timestamp: number) {
 	if (!timestamp) return ''
 	const date = new Date(timestamp)
 	const now = new Date()
-	const diff = now - date
+	const diff = now.getTime() - date.getTime()
 
 	// 1分钟内
 	if (diff < 60 * 1000) {
@@ -971,11 +999,11 @@ function formatLogTime(timestamp) {
 }
 
 // 获取负责人信息
-function getAssigneeInfo(assigneeId) {
+function getAssigneeInfo(assigneeId: string | null) {
 	return members.value.find(m => m.value === assigneeId)
 }
 
-function openMetaPicker(field, subtask = null) {
+function openMetaPicker(field: keyof typeof metaTitles, subtask: SubTask | null = null) {
 	if (subtask?._id?.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
 		return
@@ -994,21 +1022,21 @@ function closeMetaPicker() {
 	// #endif
 }
 
-function selectMetaOption(value) {
+function selectMetaOption(value: string | number) {
 	const field = metaField.value
 	const subtask = pickerSubtask.value
 	const unchanged = selectedMetaValue.value === value
 	closeMetaPicker()
 	if (unchanged) return
-	if (field === 'priority') selectPriority(value)
-	if (field === 'group') selectGroup(value || null)
+	if (field === 'priority') selectPriority(value as number)
+	if (field === 'group') selectGroup((value as string) || null)
 	if (field === 'assignee') {
-		if (subtask) selectSubTaskAssignee(subtask._id, value || null)
-		else selectMainAssignee(value || null)
+		if (subtask) selectSubTaskAssignee(subtask._id, (value as string) || null)
+		else selectMainAssignee((value as string) || null)
 	}
 }
 
-function selectMainAssignee(memberId) {
+function selectMainAssignee(memberId: string | null) {
 	// 保存旧值用于回滚
 	const oldAssignee = assignee.value
 
@@ -1029,7 +1057,7 @@ function selectMainAssignee(memberId) {
 	})
 }
 
-function selectPriority(priorityValue) {
+function selectPriority(priorityValue: number) {
 	// 保存旧值用于回滚
 	const oldPriority = priority.value
 
@@ -1050,7 +1078,7 @@ function selectPriority(priorityValue) {
 	})
 }
 
-function selectGroup(groupIdValue) {
+function selectGroup(groupIdValue: string | null) {
 	// 保存旧值用于回滚
 	const oldGroupId = groupId.value
 
@@ -1072,7 +1100,7 @@ function selectGroup(groupIdValue) {
 }
 
 // 选择子任务负责人（乐观更新）
-function selectSubTaskAssignee(taskId, memberId) {
+function selectSubTaskAssignee(taskId: string, memberId: string | null) {
 	const index = subTasks.value.findIndex(t => t._id === taskId)
 	if (index === -1) return
 
@@ -1096,16 +1124,16 @@ function selectSubTaskAssignee(taskId, memberId) {
 	})
 }
 
-function resolveAttachmentUrls(items) {
+function resolveAttachmentUrls(items: TaskAttachment[]) {
 	if (!items.length) return
-	uniCloud.getTempFileURL({ fileList: items.map(item => item.fileID) }).then(({ fileList }) => {
+	uniCloud.getTempFileURL({ fileList: items.map(item => item.fileID || item.url) }).then(({ fileList }) => {
 		fileList.forEach((file, index) => {
 			if (file.tempFileURL) items[index].url = file.tempFileURL
 		})
 	}).catch(error => console.error('getTempFileURL error', error))
 }
 
-async function downloadFile(item) {
+async function downloadFile(item: TaskAttachment) {
 	// #ifdef WEB
 	window.open(item.url)
 	// #endif
@@ -1114,14 +1142,15 @@ async function downloadFile(item) {
 		const { statusCode, tempFilePath } = await uni.downloadFile({ url: item.url })
 		if (statusCode !== 200) throw new Error('附件下载失败')
 		await uni.openDocument({ filePath: tempFilePath, fileType: item.extname || item.name?.split('.').pop() })
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		uni.showToast({ title: error.errMsg || error.message || '打开附件失败', icon: 'none' })
 	}
 	// #endif
 }
 
 // 获取文件类型
-function getFileType(item) {
+function getFileType(item: TaskAttachment) {
 	const ext = (item.extname || item.name?.split('.').pop() || '').toLowerCase()
 
 	// PDF
@@ -1153,7 +1182,7 @@ function getFileType(item) {
 }
 
 // 预览图片
-function previewImage(url, index) {
+function previewImage(url: string, index: number) {
 	const imageUrls = imageAttachments.value.map(item => item.url)
 	uni.previewImage({
 		current: index,
@@ -1162,13 +1191,13 @@ function previewImage(url, index) {
 }
 
 // 上传保存整个数组，删除按下标操作，同页的写入须按顺序执行。
-function queueAttachmentWrite(write) {
+function queueAttachmentWrite(write: () => Promise<void>) {
 	const pending = attachmentWrite.then(write)
 	attachmentWrite = pending.catch(() => {})
 	return pending
 }
 
-function delFile(item) {
+function delFile(item: TaskAttachment) {
 	return queueAttachmentWrite(async () => {
 		const index = attachments.value.indexOf(item)
 		if (index < 0) return
@@ -1176,12 +1205,12 @@ function delFile(item) {
 		if (res?.errCode) throw new Error(res.errMsg || '删除附件失败')
 		const current = attachments.value.indexOf(item)
 		if (current !== -1) attachments.value.splice(current, 1)
-	}).catch(error => {
+	}).catch((error: TaskPageError) => {
 		uni.showToast({ title: error.errMsg || error.message || '删除附件失败', icon: 'none' })
 	})
 }
 
-function appendAttachments(added) {
+function appendAttachments(added: TaskAttachment[]) {
 	return queueAttachmentWrite(async () => {
 		const next = [...attachments.value, ...added]
 		await db.collection('opendb-task').doc(taskId.value).update({ attachments: next })
@@ -1190,11 +1219,12 @@ function appendAttachments(added) {
 }
 
 // #ifndef APP
-async function uploadSuccess({ tempFiles }) {
+async function uploadSuccess({ tempFiles }: { tempFiles: (TaskAttachment & { fileID: string })[] }) {
 	try {
 		await appendAttachments(tempFiles.map(({ extname, name, path, size, fileID, url }) => ({ extname, name, path, size, fileID, url })))
 		files.value = []
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		uni.showToast({ title: error.errMsg || error.message || '附件保存失败', icon: 'none' })
 	}
 }
@@ -1208,14 +1238,14 @@ async function chooseAttachments() {
 		const { tempFiles, tempFilePaths } = await uni.chooseFile({ type: 'all', count: 9 })
 		// Android 的 count 只控制是否多选，数量上限需在上传前检查。
 		if (tempFiles.length > 9) throw new Error('每次最多选择 9 个附件')
-		const added = []
+		const added: Required<TaskAttachment>[] = []
 		let failed = 0
 		const stamp = Date.now()
 		for (const [index, file] of tempFiles.entries()) {
 			try {
 				const path = file.path || tempFilePaths?.[index]
 				if (!path) throw new Error('未取得附件路径')
-				const name = file.name || path.split('/').pop()
+				const name = file.name || path.split('/').pop()!
 				const dot = name.lastIndexOf('.')
 				const extname = dot < 0 ? '' : name.slice(dot + 1).toLowerCase()
 				const cloudPath = `${stamp}_${index}_${name.replace(/[\s/\\?<>:*|"]/g, '_')}`
@@ -1231,7 +1261,8 @@ async function chooseAttachments() {
 			resolveAttachmentUrls(attachments.value.filter(item => item.url?.startsWith('cloud://')))
 		}
 		if (failed) uni.showToast({ title: `${added.length} 个成功，${failed} 个上传失败`, icon: 'none' })
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		const message = error.errMsg || error.message || '附件上传失败'
 		if (error.errCode !== 1101001 && !/cancel|取消/i.test(message)) uni.showToast({ title: message, icon: 'none' })
 	} finally {
@@ -1274,7 +1305,8 @@ async function doDeleteTask() {
 				url: '/pages/opendb-task/list?id=' + projectId.value
 			})
 		}, 500)
-	} catch (err) {
+	} catch (e) {
+		const err = e as TaskPageError
 		const errMsg = err.errMsg || err.message || '删除失败'
 		uni.showToast({ title: errMsg, icon: 'none', duration: 3000 })
 	}
@@ -1306,7 +1338,7 @@ function openTaskMenu() {
 	})
 }
 
-function bindPriorityChange(e) {
+function bindPriorityChange(e: PickerValueEvent<string | number>) {
 	db.collection('opendb-task').doc(taskId.value).update({
 		'priority': e.detail.value
 	}).then(() => {
@@ -1322,19 +1354,19 @@ function bindPriorityChange(e) {
 	})
 }
 
-function bindAssigneeChange(e) {
+function bindAssigneeChange(e: unknown) {
 }
 
-function isPastDeadline(value) {
+function isPastDeadline(value?: string | number | null) {
 	return !!value && new Date(value).getTime() < Date.now()
 }
 
 // 将时间戳格式化为 picker 需要的 yyyy-MM-dd 格式
-function formatDateForPicker(timestamp) {
+function formatDateForPicker(timestamp?: number | null) {
 	return formatDate(timestamp)
 }
 
-async function checkboxChange(e) {
+async function checkboxChange(e: CheckboxGroupChangeEvent) {
 	const newStatus = e.detail.value.length > 0 ? 2 : 0
 	try {
 		const taskObj = uniCloud.importObject('task-co')
@@ -1371,7 +1403,7 @@ async function addComment() {
 
 	try {
 		// 构建评论数据
-		const commentData = {
+		const commentData: { task_id: string; content: string; mentioned_users?: string[] } = {
 			task_id: taskId.value,
 			content: comment.value
 		}
@@ -1442,7 +1474,7 @@ function addSubTask() {
 		parent_id: taskId.value,
 		title: subTaskTitle,
 		project_id: projectId.value
-	}).then(e => {
+	}).then((e: { result?: { id?: string; _id?: string }; id?: string; _id?: string }) => {
 		// 更新临时 ID 为真实 ID
 		const realId = e.result?.id || e.result?._id || e.id || e._id
 		const index = subTasks.value.findIndex(t => t._id === tempId)
@@ -1453,7 +1485,7 @@ function addSubTask() {
 		schedule(() => {
 			loadTaskLogs()
 		}, 500)
-	}).catch(e => {
+	}).catch((e: { code?: string }) => {
 		// 写入失败，移除乐观更新的数据
 		const index = subTasks.value.findIndex(t => t._id === tempId)
 		if (index !== -1) {
@@ -1479,7 +1511,7 @@ function addSubTask() {
 }
 
 // 执行删除子任务（分离 async 逻辑确保错误正确捕获）
-async function doDelSubTask(id) {
+async function doDelSubTask(id: string) {
 	try {
 		const taskObj = uniCloud.importObject('task-co', { customUI: true })
 		const result = await taskObj.deleteTask({ taskId: id })
@@ -1494,14 +1526,15 @@ async function doDelSubTask(id) {
 		uni.showToast({ title: '子任务已删除', icon: 'success' })
 		await loadSubTask()
 		loadTaskLogs()
-	} catch (err) {
+	} catch (e) {
 		// uniCloud 抛出的错误在 errMsg 中
+		const err = e as TaskPageError
 		const errMsg = err.errMsg || err.message || '删除失败'
 		uni.showToast({ title: errMsg, icon: 'none', duration: 3000 })
 	}
 }
 
-function delSubTask(id) {
+function delSubTask(id: string) {
 	// 检查任务 ID 是否有效
 	if (!id || id.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
@@ -1520,7 +1553,7 @@ function delSubTask(id) {
 }
 
 // 开始内联编辑子任务
-function startInlineEdit(id, title) {
+function startInlineEdit(id: string, title: string) {
 	// 检查任务 ID 是否有效
 	if (!id || id.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
@@ -1573,7 +1606,7 @@ function handleEditBlur() {
 	}, 100)
 }
 
-function openTaskEditPopup(id, content) {
+function openTaskEditPopup(id: string, content: string) {
 	// 检查任务 ID 是否有效
 	if (!id || id.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
@@ -1636,7 +1669,7 @@ function setAssignee() {
 	})
 }
 
-function openAssignePopup(taskId, userId) {
+function openAssignePopup(taskId: string, userId: string) {
 	// 检查任务 ID 是否有效
 	if (!taskId || taskId.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
@@ -1652,7 +1685,7 @@ function cancelAssign() {
 	resetAssigneePopup();
 }
 
-async function finish(task) {
+async function finish(task: SubTask) {
 	// 检查任务 ID 是否有效
 	if (!task._id || task._id.startsWith('temp_')) {
 		uni.showToast({
@@ -1683,7 +1716,7 @@ async function finish(task) {
 	}
 }
 
-function setCurrentTaskId(taskId) {
+function setCurrentTaskId(taskId: string) {
 	// 检查任务 ID 是否有效
 	if (!taskId || taskId.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
@@ -1692,7 +1725,7 @@ function setCurrentTaskId(taskId) {
 	currentTaskId.value = taskId
 }
 
-function setDeadLine(val) {
+function setDeadLine(val: string) {
 	pickerOpen.value = false
 	if (val !== oldDeadline.value) {
 		const newDeadline = new Date(val).getTime()
@@ -1704,7 +1737,7 @@ function setDeadLine(val) {
 			loadTaskLogs()
 			deadline.value = val
 			oldDeadline.value = val
-		}).catch(error => {
+		}).catch((error: TaskPageError) => {
 			deadline.value = oldDeadline.value
 			uni.showToast({ title: error.errMsg || error.message || '截止日期更新失败', icon: 'none' })
 		})
@@ -1722,7 +1755,7 @@ function clearDeadline() {
 	})
 }
 
-function bindDateChange(e, subTaskId) {
+function bindDateChange(e: PickerValueEvent<string>, subTaskId: string) {
 	if (!subTaskId || subTaskId.startsWith('temp_')) return
 	const timestamp = new Date(e.detail.value).getTime();
 	db.collection('opendb-task').doc(subTaskId).update({
@@ -1738,7 +1771,7 @@ function bindDateChange(e, subTaskId) {
 	})
 }
 
-function openCommentPopup(id, content) {
+function openCommentPopup(id: string, content: string) {
 	editCommentId.value = id
 	editCommentContent.value = content
 	commentPopup.value?.open()
@@ -1778,7 +1811,7 @@ function cancelEditComment() {
 	resetCommentPopup()
 }
 
-function delComment(id) {
+function delComment(id: string) {
 	uni.showModal({
 		title: '删除确认',
 		content: '确认删除此评论吗？',
@@ -1804,12 +1837,12 @@ function delComment(id) {
 }
 
 // 判断是否是评论作者
-function isCommentAuthor(commentUserId) {
+function isCommentAuthor(commentUserId?: string) {
 	return currentUserId.value && commentUserId === currentUserId.value
 }
 
 // 处理评论输入（监听@符号）
-function handleCommentInput(e) {
+function handleCommentInput(e: { detail: { value: string } }) {
 	const value = e.detail.value
 	comment.value = value
 
@@ -1834,7 +1867,7 @@ function handleCommentInput(e) {
 }
 
 // 选择@提及的成员
-function selectMention(member) {
+function selectMention(member: MemberOption) {
 	// 在@位置插入用户名
 	const before = comment.value.substring(0, mentionPosition.value)
 	const after = comment.value.substring(mentionPosition.value + 1 + mentionKeyword.value.length)
@@ -1857,14 +1890,14 @@ function closeMentionList() {
 }
 
 // 解析评论内容，返回带有@高亮的片段数组
-function parseCommentContent(content) {
+function parseCommentContent(content: string) {
 	if (!content) return [{ type: 'text', content: '' }]
 
 	// 匹配@用户名（@后跟非空格字符直到空格或结尾）
 	const mentionRegex = /@([^\s]+)/g
-	const parts = []
+	const parts: { type: 'text' | 'mention'; content: string }[] = []
 	let lastIndex = 0
-	let match
+	let match: RegExpExecArray | null
 
 	while ((match = mentionRegex.exec(content)) !== null) {
 		// 添加@之前的普通文本
@@ -1896,7 +1929,7 @@ function parseCommentContent(content) {
 }
 
 // 添加任务动态日志
-async function addTaskLog(actionType, actionDetail, logTaskId = null) {
+async function addTaskLog(actionType: string, actionDetail: string, logTaskId: string | null = null) {
 	try {
 		const currentUser = uniCloud.getCurrentUserInfo()
 		if (!currentUser || !currentUser.uid) {
@@ -1921,7 +1954,7 @@ async function addTaskLog(actionType, actionDetail, logTaskId = null) {
 }
 
 // #ifdef WEB
-function handleKeydown(event) {
+function handleKeydown(event: KeyboardEvent) {
 	if (event.key !== 'Escape' && event.keyCode !== 27) return
 	if (metaPickerVisible.value) {
 		closeMetaPicker()
@@ -1937,7 +1970,7 @@ onPageShow(() => document.addEventListener('keydown', handleKeydown))
 onPageHide(() => document.removeEventListener('keydown', handleKeydown))
 // #endif
 
-onLoad(options => {
+onLoad((options: Record<string, unknown> & { id?: string; pid?: string }) => {
 	taskId.value = options.id || ''
 	projectId.value = options.pid || ''
 	currentUserId.value = getCurrentUserId()

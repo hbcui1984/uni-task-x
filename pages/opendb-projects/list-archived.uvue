@@ -40,7 +40,7 @@
 	</view>
 </template>
 
-<script setup>
+<script setup lang="ts">
 	import { getLayoutMetrics } from '@/utils/layout.js'
 	import ProjectRow from '@/components/ProjectRow/ProjectRow.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'

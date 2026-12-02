@@ -78,15 +78,22 @@
 	<!-- #endif -->
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { priorityOptions } from '@/js_sdk/validator/opendb-task.js'
 import { formatDate } from '@/utils/date.js'
+import type { PickerValueEvent, ProjectMemberIds, TaskAttachment, TaskEventChannel, TaskGroup, TaskPageError, TaskPageProxy, TaskUser } from '@/common/task-types'
 
 const db = uniCloud.databaseForJQL()
 // #ifdef WEB || MP || APP-HARMONY
-const proxy = getCurrentInstance()?.proxy
+const proxy = getCurrentInstance()?.proxy as TaskPageProxy | null | undefined
 // #endif
 const formData = reactive({ project_id: '', group_id: '', title: '', content: '', assignee: '', priority: 1 })
+type CreateTaskPayload = Omit<typeof formData, 'assignee'> & {
+	assignee?: string
+	deadline?: number
+	attachments?: Required<TaskAttachment>[]
+}
+
 const date = ref('')
 const today = new Date()
 const startDate = formatDate(new Date(today.getFullYear() - 3, today.getMonth(), today.getDate()))
@@ -95,8 +102,8 @@ const groupOptions = ref([{ value: '', text: '选择分组（选填）' }])
 const memberOptions = ref([{ value: '', text: '选择负责人（选填）' }])
 const groupIndex = computed(() => Math.max(0, groupOptions.value.findIndex(item => item.value === formData.group_id)))
 const memberIndex = computed(() => Math.max(0, memberOptions.value.findIndex(item => item.value === formData.assignee)))
-const attachments = ref([])
-const isImage = item => /^(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(item.extname)
+const attachments = ref<Required<TaskAttachment>[]>([])
+const isImage = (item: Required<TaskAttachment>) => /^(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(item.extname)
 const imageAttachments = computed(() => attachments.value.filter(isImage))
 const nonImageAttachments = computed(() => attachments.value.filter(item => !isImage(item)))
 const submitting = ref(false)
@@ -108,37 +115,38 @@ uploadLabel = '上传图片附件'
 // #endif
 let confirmingRemoval = false
 let unloaded = false
-let returnTimer = null
-let opener = null
+let returnTimer: ReturnType<typeof setTimeout> | null = null
+let opener: TaskEventChannel | null | undefined = null
 
-async function loadGroupsAndMembers(projectId) {
+async function loadGroupsAndMembers(projectId: string) {
 	if (!projectId) return
 	try {
 		const [groups, projects] = await Promise.all([
 			db.collection('task-group').where({ project_id: projectId }).field('_id,name').orderBy('order asc').get(),
 			db.collection('opendb-projects').doc(projectId).field('members,managers').get()
 		])
-		groupOptions.value.push(...groups.data.map(group => ({ value: group._id, text: group.name })))
-		const project = projects.data[0]
+		groupOptions.value.push(...(groups.data as unknown as TaskGroup[]).map(group => ({ value: group._id, text: group.name })))
+		const project = projects.data[0] as ProjectMemberIds | undefined
 		const ids = [...new Set([...(project?.members || []), ...(project?.managers || [])])]
 		if (ids.length) {
 			const { data } = await db.collection('uni-id-users').where({ _id: db.command.in(ids) }).field('_id,nickname').get()
-			memberOptions.value.push(...data.map(user => ({ value: user._id, text: user.nickname || '未命名用户' })))
+			memberOptions.value.push(...(data as unknown as TaskUser[]).map(user => ({ value: user._id, text: user.nickname || '未命名用户' })))
 		}
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		if (!unloaded) uni.showToast({ title: error.errMsg || error.message || '数据加载失败', icon: 'none' })
 	}
 }
 
-function previewImage(item) {
+function previewImage(item: Required<TaskAttachment>) {
 	uni.previewImage({ current: item.url, urls: imageAttachments.value.map(file => file.url) })
 }
 
-function changeDate(event) {
+function changeDate(event: PickerValueEvent<string>) {
 	date.value = event.detail.value.replace(/\//g, '-')
 }
 
-async function deleteAttachment(item) {
+async function deleteAttachment(item: Required<TaskAttachment>) {
 	if (confirmingRemoval || submitting.value) return
 	confirmingRemoval = true
 	try {
@@ -146,7 +154,8 @@ async function deleteAttachment(item) {
 		if (!confirm || unloaded) return
 		attachments.value = attachments.value.filter(file => file.fileID !== item.fileID)
 		uni.showToast({ title: '已删除', icon: 'success' })
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		if (!unloaded) uni.showToast({ title: error.errMsg || error.message || '删除失败', icon: 'none' })
 	} finally {
 		confirmingRemoval = false
@@ -158,18 +167,18 @@ async function uploadAttachment() {
 	uploading.value = true
 	progress.value = 0
 	try {
-		let selection
+		let selection: { tempFiles?: { path?: string; name?: string; size?: number }[]; tempFilePaths?: string[] }
 		// #ifndef MP-ALIPAY
-		selection = await uni.chooseFile({ type: 'all', count: 1 })
+		selection = await uni.chooseFile({ type: 'all', count: 1 }) as unknown as typeof selection
 		// #endif
 		// #ifdef MP-ALIPAY
-		selection = await uni.chooseImage({ count: 1 })
+		selection = await uni.chooseImage({ count: 1 }) as unknown as typeof selection
 		// #endif
 		if (unloaded) return
 		const file = selection.tempFiles?.[0]
 		const path = file?.path || selection.tempFilePaths?.[0]
 		if (!path) throw new Error('未取得附件路径')
-		const name = file?.name || path.split('/').pop()
+		const name = file?.name || path.split('/').pop()!
 		const dot = name.lastIndexOf('.')
 		const extname = dot < 0 ? '' : name.slice(dot + 1).toLowerCase()
 		const stem = (dot < 0 ? name : name.slice(0, dot)).replace(/[\s/\\?<>:*|"]/g, '_')
@@ -184,7 +193,8 @@ async function uploadAttachment() {
 			url = fileList[0].tempFileURL
 		}
 		if (!unloaded) attachments.value.push({ extname, name, path, size: file?.size || 0, fileID, url })
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		const message = error.errMsg || error.message || '附件上传失败'
 		if (!unloaded && error.errCode !== 1101001 && !/cancel|取消/i.test(message)) uni.showToast({ title: message, icon: 'none' })
 	} finally {
@@ -203,14 +213,15 @@ async function submit() {
 		uni.showToast({ title: !formData.project_id ? '缺少项目 ID' : '任务标题至少需要 3 个字符', icon: 'none' })
 		return
 	}
-	const value = { project_id: formData.project_id, group_id: formData.group_id, title, content: formData.content.trimEnd(), priority: formData.priority }
+	const value: CreateTaskPayload = { project_id: formData.project_id, group_id: formData.group_id, title, content: formData.content.trimEnd(), priority: formData.priority }
 	if (formData.assignee) value.assignee = formData.assignee
 	if (date.value) value.deadline = new Date(date.value).getTime()
 	if (attachments.value.length) value.attachments = attachments.value.map(file => ({ ...file }))
 	submitting.value = true
 	try {
 		await db.collection('opendb-task').add(value)
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		submitting.value = false
 		if (!unloaded) uni.showModal({ content: error.errMsg || error.message || '请求服务失败', showCancel: false })
 		return
@@ -224,7 +235,7 @@ async function submit() {
 	}), 500)
 }
 
-onLoad(options => {
+onLoad((options: Record<string, unknown> & { project_id?: string; pid?: string; group_id?: string }) => {
 	// #ifdef WEB || MP || APP-HARMONY
 	opener = proxy?.getOpenerEventChannel?.()
 	// #endif
@@ -234,7 +245,7 @@ onLoad(options => {
 })
 onUnload(() => {
 	unloaded = true
-	clearTimeout(returnTimer)
+	if (returnTimer !== null) clearTimeout(returnTimer)
 })
 </script>
 

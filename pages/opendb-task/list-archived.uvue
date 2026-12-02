@@ -73,21 +73,25 @@
 	</view>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
 import { formatDateCN, formatDateTimeCN } from '@/utils/date.js'
 import { BREAKPOINTS } from '@/utils/responsive.js'
+import type { ProjectPageOptions, TaskGroup, TaskPageError } from '@/common/task-types'
+
+type ArchivedGroup = TaskGroup & { archived_date?: number | null; taskCount: number }
+type ArchivedGroupTask = { _id: string; title: string; completion_date?: number | null; status: number }
 
 const db = uniCloud.databaseForJQL()
 const projectName = ref('')
 const isWideScreen = ref(false)
 const windowHeight = ref(0)
-const groups = ref([])
+const groups = ref<ArchivedGroup[]>([])
 const loading = ref(false)
 const refreshing = ref(false)
-const currentGroup = ref(null)
+const currentGroup = ref<ArchivedGroup | null>(null)
 const popupOpen = ref(false)
-const groupTasks = ref([])
+const groupTasks = ref<ArchivedGroupTask[]>([])
 const groupTasksLoading = ref(false)
 const popupListHeight = computed(() => Math.min(windowHeight.value * 0.7 - 50, Math.max(80, groupTasks.value.length * 68)))
 let projectId = ''
@@ -112,23 +116,26 @@ async function loadArchivedGroups() {
 	const request = ++requestId
 	loading.value = true
 	try {
-		const { data } = await db.collection('task-group').where({ project_id: projectId, archived: true }).orderBy('archived_date desc').get()
+		const { data } = await db.collection('task-group').where({ project_id: projectId, archived: true }).orderBy('archived_date desc').get() as unknown as {
+			data: Omit<ArchivedGroup, 'taskCount'>[]
+		}
 		if (request !== requestId) return
-		const counts = {}
+		const counts: Record<string, number> = {}
 		if (data.length) {
 			const result = await db.collection('opendb-task').where({ group_id: db.command.in(data.map(g => g._id)) })
 				.groupBy('group_id').groupField('count(*) as taskCount').get()
-			for (const row of result.data) counts[row.group_id] = row.taskCount
+			for (const row of result.data as unknown as { group_id: string; taskCount: number }[]) counts[row.group_id] = row.taskCount
 		}
 		if (request === requestId) groups.value = data.map(group => ({ ...group, taskCount: counts[group._id] || 0 }))
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		if (request === requestId) uni.showToast({ title: error.errMsg || error.message || '加载失败', icon: 'none' })
 	} finally {
 		if (request === requestId) loading.value = false
 	}
 }
 
-async function viewGroupTasks(group) {
+async function viewGroupTasks(group: ArchivedGroup) {
 	if (currentGroup.value || changingGroup) return
 	const request = ++popupRequest
 	currentGroup.value = group
@@ -138,8 +145,9 @@ async function viewGroupTasks(group) {
 	try {
 		const { data } = await db.collection('opendb-task').where({ group_id: group._id })
 			.field('_id,title,completion_date,status').orderBy('completion_date desc').get()
-		if (request === popupRequest) groupTasks.value = data
-	} catch (error) {
+		if (request === popupRequest) groupTasks.value = data as unknown as ArchivedGroupTask[]
+	} catch (e) {
+		const error = e as TaskPageError
 		if (request === popupRequest) uni.showToast({ title: error.errMsg || error.message || '加载失败', icon: 'none' })
 	} finally {
 		if (request === popupRequest) groupTasksLoading.value = false
@@ -150,7 +158,7 @@ function closePopup() {
 	popupOpen.value = false
 }
 
-function viewTaskDetail(id) {
+function viewTaskDetail(id: string) {
 	if (!popupOpen.value) return
 	nextTaskId = id
 	closePopup()
@@ -168,7 +176,7 @@ function afterPopupLeave() {
 	}
 }
 
-async function changeGroup(group, remove) {
+async function changeGroup(group: ArchivedGroup, remove: boolean) {
 	if (changingGroup || currentGroup.value) return
 	changingGroup = true
 	try {
@@ -187,7 +195,8 @@ async function changeGroup(group, remove) {
 		}
 		uni.showToast({ title: remove ? '已删除' : '已恢复', icon: 'success' })
 		await loadArchivedGroups()
-	} catch (error) {
+	} catch (e) {
+		const error = e as TaskPageError
 		uni.showToast({ title: error.errMsg || error.message || '操作失败', icon: 'none' })
 	} finally {
 		changingGroup = false
@@ -207,7 +216,7 @@ async function pullToRefresh() {
 	}
 }
 
-onLoad(options => {
+onLoad((options: ProjectPageOptions) => {
 	projectId = options.id || ''
 	projectName.value = options.name || ''
 	try { projectName.value = decodeURIComponent(projectName.value) } catch { /* 路由已解码的名称可含字面百分号。 */ }
