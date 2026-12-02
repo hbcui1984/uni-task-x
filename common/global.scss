@@ -1,3 +1,5 @@
+@import '@/uni.scss';
+
 /**
  * 全局主题样式
  * 使用 CSS 变量实现主题统一
@@ -6,11 +8,17 @@
 /* ===== CSS 变量定义 ===== */
 @mixin theme-tokens {
 	/* 主色系 */
-	--color-primary: #42b983;
+	--color-primary: #{$uni-color-primary};
 	--color-primary-light: #5fd89f;
 	--color-primary-lighter: #7de3b3;
 	--color-primary-dark: #359568;
 	--color-primary-darker: #2a7a53;
+	--color-primary-rgb: 66, 185, 131;
+	--color-primary-dark-rgb: 53, 149, 104;
+	--color-primary-darker-rgb: 42, 122, 83;
+	--color-primary-soft: #d1f7e8;
+	--color-primary-faint: #fafdfb;
+
 
 	/* 辅助色 */
 	--color-secondary: #35495e;
