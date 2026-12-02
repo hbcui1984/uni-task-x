@@ -1,5 +1,4 @@
 <script setup>
-	import { version } from './package.json'
 	import store from './store/index.js'
 	import { uniAdminCacheKey } from './store/constants.js'
 	import initAuth from '@/uni_modules/uni-id-pages-x/init.uts'
@@ -15,9 +14,6 @@
 	// #endif
 
 	onLaunch(() => {
-		// #ifdef WEB
-		console.log(`uni-task-x v${version}`)
-		// #endif
 		restoreSession()
 		initAuth()
 		if (account.isLogin) store.dispatch('app/init')
