@@ -14,10 +14,6 @@
 	--color-primary-dark: #359568;
 	--color-primary-darker: #2a7a53;
 	--color-primary-rgb: 66, 185, 131;
-	--color-primary-dark-rgb: 53, 149, 104;
-	--color-primary-darker-rgb: 42, 122, 83;
-	--color-primary-soft: #d1f7e8;
-	--color-primary-faint: #fafdfb;
 
 
 	/* 辅助色 */
@@ -137,75 +133,83 @@ page {
 /* ===== 工具类 ===== */
 
 /* 文字颜色 */
-.text-primary { color: var(--color-primary) !important; }
-.text-secondary { color: var(--color-text-secondary) !important; }
-.text-success { color: var(--color-success) !important; }
-.text-warning { color: var(--color-warning) !important; }
-.text-danger { color: var(--color-danger) !important; }
-.text-info { color: var(--color-info) !important; }
-.text-muted { color: var(--color-text-tertiary) !important; }
+.text-primary { color: var(--color-primary); }
+.text-secondary { color: var(--color-text-secondary); }
+.text-success { color: var(--color-success); }
+.text-warning { color: var(--color-warning); }
+.text-danger { color: var(--color-danger); }
+.text-info { color: var(--color-info); }
+.text-muted { color: var(--color-text-tertiary); }
 
 /* 背景色 */
-.bg-primary { background-color: var(--color-primary) !important; }
-.bg-primary-light { background-color: var(--color-primary-light) !important; }
-.bg-white { background-color: var(--color-white) !important; }
-.bg-gray { background-color: var(--color-gray-1) !important; }
+.bg-primary { background-color: var(--color-primary); }
+.bg-primary-light { background-color: var(--color-primary-light); }
+.bg-white { background-color: var(--color-white); }
+.bg-gray { background-color: var(--color-gray-1); }
 
 /* 边框 */
-.border { border: 1px solid var(--color-border) !important; }
-.border-top { border-top: 1px solid var(--color-border) !important; }
-.border-bottom { border-bottom: 1px solid var(--color-border) !important; }
-.border-left { border-left: 1px solid var(--color-border) !important; }
-.border-right { border-right: 1px solid var(--color-border) !important; }
-.border-primary { border-color: var(--color-primary) !important; }
+.border { border: 1px solid var(--color-border); }
+.border-top { border-top: 1px solid var(--color-border); }
+.border-bottom { border-bottom: 1px solid var(--color-border); }
+.border-left { border-left: 1px solid var(--color-border); }
+.border-right { border-right: 1px solid var(--color-border); }
+.border-primary { border-color: var(--color-primary); }
 
 /* 圆角 */
-.rounded-sm { border-radius: var(--radius-sm) !important; }
-.rounded { border-radius: var(--radius-base) !important; }
-.rounded-md { border-radius: var(--radius-md) !important; }
-.rounded-lg { border-radius: var(--radius-lg) !important; }
-.rounded-full { border-radius: var(--radius-full) !important; }
+.rounded-sm { border-radius: var(--radius-sm); }
+.rounded { border-radius: var(--radius-base); }
+.rounded-md { border-radius: var(--radius-md); }
+.rounded-lg { border-radius: var(--radius-lg); }
+.rounded-full { border-radius: var(--radius-full); }
 
 /* 阴影 */
-.shadow-sm { box-shadow: var(--shadow-sm) !important; }
-.shadow { box-shadow: var(--shadow-base) !important; }
-.shadow-md { box-shadow: var(--shadow-md) !important; }
-.shadow-lg { box-shadow: var(--shadow-lg) !important; }
-.shadow-primary { box-shadow: var(--shadow-primary) !important; }
+.shadow-sm { box-shadow: var(--shadow-sm); }
+.shadow { box-shadow: var(--shadow-base); }
+.shadow-md { box-shadow: var(--shadow-md); }
+.shadow-lg { box-shadow: var(--shadow-lg); }
+.shadow-primary { box-shadow: var(--shadow-primary); }
 
 /* Flex 布局 */
-.flex { display: flex !important; }
-.flex-column { flex-direction: column !important; }
-.flex-row { flex-direction: row !important; }
-.flex-wrap { flex-wrap: wrap !important; }
+.flex,
+.flex-center,
+.flex-between {
+	display: flex;
+	/* #ifdef APP */
+	flex-direction: column;
+	/* #endif */
+	/* #ifndef APP */
+	flex-direction: row;
+	/* #endif */
+}
+.flex-column { flex-direction: column; }
+.flex-row { flex-direction: row; }
+.flex-wrap { flex-wrap: wrap; }
 .flex-center {
-	display: flex !important;
-	justify-content: center !important;
-	align-items: center !important;
+	justify-content: center;
+	align-items: center;
 }
 .flex-between {
-	display: flex !important;
-	justify-content: space-between !important;
-	align-items: center !important;
+	justify-content: space-between;
+	align-items: center;
 }
-.flex-1 { flex: 1 !important; }
+.flex-1 { flex: 1; }
 
-.justify-start { justify-content: flex-start !important; }
-.justify-center { justify-content: center !important; }
-.justify-end { justify-content: flex-end !important; }
-.justify-between { justify-content: space-between !important; }
+.justify-start { justify-content: flex-start; }
+.justify-center { justify-content: center; }
+.justify-end { justify-content: flex-end; }
+.justify-between { justify-content: space-between; }
 
-.items-start { align-items: flex-start !important; }
-.items-center { align-items: center !important; }
-.items-end { align-items: flex-end !important; }
+.items-start { align-items: flex-start; }
+.items-center { align-items: center; }
+.items-end { align-items: flex-end; }
 
 /* 其他 */
 /* #ifndef APP */
-.cursor-pointer { cursor: pointer !important; }
+.cursor-pointer { cursor: pointer; }
 /* #endif */
-.text-center { text-align: center !important; }
-.text-left { text-align: left !important; }
-.text-right { text-align: right !important; }
+.text-center { text-align: center; }
+.text-left { text-align: left; }
+.text-right { text-align: right; }
 
 /* ===== 卡片样式 ===== */
 .card {
@@ -520,7 +524,7 @@ page {
 	/* 显示/隐藏 */
 	.hide-mobile { display: none !important; }
 	.show-mobile { display: block !important; }
-	.flex-mobile { display: flex !important; }
+	.flex-mobile { display: flex !important; flex-direction: row; }
 
 	/* 移动端全宽 */
 	.full-width-mobile { width: 100% !important; }
@@ -557,7 +561,7 @@ page {
 @media (min-width: 769px) {
 	.hide-desktop { display: none !important; }
 	.show-desktop { display: block !important; }
-	.flex-desktop { display: flex !important; }
+	.flex-desktop { display: flex !important; flex-direction: row; }
 }
 
 /* 小屏手机优化 (iPhone SE 等) */
