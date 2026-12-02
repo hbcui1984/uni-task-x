@@ -54,7 +54,7 @@
 		<!-- #endif -->
 		<view class="content-wrapper" :class="{ 'content-wrapper-mobile': isMobileLayout }">
 			<unicloud-db ref="udb" v-slot:default="{data, loading, error}"
-				<!-- #ifdef APP-IOS && VUE3-VAPOR -->
+				<!-- #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR -->
 				v-bind="unicloudDbDefaults"
 				<!-- #endif -->
 				collection="opendb-task" field="title,content,assignee,deadline,status,priority,attachments,group_id,parent_id"
@@ -595,7 +595,7 @@ import { BREAKPOINTS } from '@/utils/responsive.js'
 import { getCurrentUserId } from '@/utils/auth.js'
 import { getAvatarColor } from '@/utils/task.js'
 import type { PickerValueEvent, PopupHandle, TaskAttachment, TaskGroup, TaskPageError, TaskPageProxy, TaskUser } from '@/common/task-types'
-// #ifdef APP-IOS && VUE3-VAPOR
+// #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR
 import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
 // #endif
 

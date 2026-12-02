@@ -18,7 +18,7 @@
 		</view>
 
 		<unicloud-db ref="udb" v-slot:default="{data, loading, error}"
-			<!-- #ifdef APP-IOS && VUE3-VAPOR -->
+			<!-- #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR -->
 			v-bind="unicloudDbDefaults"
 			<!-- #endif -->
 			collection="opendb-projects"
@@ -44,7 +44,7 @@
 	import { getLayoutMetrics } from '@/utils/layout.js'
 	import ProjectRow from '@/components/ProjectRow/ProjectRow.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
-	// #ifdef APP-IOS && VUE3-VAPOR
+	// #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR
 	import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
 	// #endif
 

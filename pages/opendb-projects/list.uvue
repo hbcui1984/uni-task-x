@@ -21,7 +21,7 @@
 		<!-- #endif -->
 		<view class="workspace-list-shell project-content" :style="{ paddingLeft: `${contentGutter}px`, paddingRight: `${contentGutter}px` }">
 			<unicloud-db ref="udb" v-slot:default="{data, loading, error}"
-				<!-- #ifdef APP-IOS && VUE3-VAPOR -->
+				<!-- #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR -->
 				v-bind="unicloudDbDefaults"
 				<!-- #endif -->
 				collection="opendb-projects"
@@ -60,7 +60,7 @@
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
 	import { getLayoutMetrics } from '@/utils/layout.js'
 	import { BREAKPOINTS, getWorkspaceListGutter } from '@/utils/responsive.js'
-	// #ifdef APP-IOS && VUE3-VAPOR
+	// #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR
 	import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
 	// #endif
 
