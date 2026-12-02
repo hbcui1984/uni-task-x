@@ -131,8 +131,8 @@
 		<view v-else-if="taskLoading" class="loading-state">
 			<uni-load-more status="loading"></uni-load-more>
 		</view>
-		<view v-else>
-			<TaskList
+		<TaskList
+				v-else
 				:tasks="taskList"
 				:groups="groupList"
 				:members="members"
@@ -149,8 +149,7 @@
 				@edit-task="editTask"
 				@change-priority="handlePriorityChange"
 				@add-task="addTask"
-			/>
-		</view>
+		/>
 
 		<!-- 底部快捷链接 -->
 		<view class="bottom-links" :class="{ 'bottom-links--narrow': isNarrowScreen }">
@@ -1183,6 +1182,12 @@
 .task-list-content {
 	padding-bottom: calc(24px + var(--safe-area-bottom, 0px));
 }
+
+/* #ifdef WEB */
+@media (min-width: 1280px) and (hover: hover) {
+	.task-list-content { overflow: visible; }
+}
+/* #endif */
 
 /* ===== PC端页面标题栏 ===== */
 .pc-page-header {

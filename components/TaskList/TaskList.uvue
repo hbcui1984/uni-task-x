@@ -55,7 +55,7 @@
 								</view>
 								<TaskGlyph v-else type="person" :size="14" color="#42b983" />
 							</view>
-							<view class="task-hover-actions">
+							<view class="task-hover-actions" @click.stop>
 								<view class="hover-action"
 									<!-- #ifdef WEB -->
 									title="删除任务" aria-label="删除任务"
@@ -409,10 +409,32 @@ defineExpose({ closeAllDropdowns, closePriorityDropdown, closeAssigneeDropdown, 
 .pc-task-row, .group-header, .menu-option, .quick-add-trigger { cursor: pointer; }
 .drag-handle { cursor: grab; }
 @media (hover: hover) {
-	.group-actions, .task-hover-actions { opacity: 0; }
-	.group-header:hover .group-actions, .pc-task-row:hover .task-hover-actions { opacity: 1; }
+	.group-actions { opacity: 0; }
+	.group-header:hover .group-actions { opacity: 1; }
+	.task-hover-actions {
+		flex-shrink: 0;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.2s ease;
+	}
+	.task-item-wrapper:hover .task-hover-actions,
+	.task-item-wrapper:focus-within .task-hover-actions {
+		opacity: 1;
+		pointer-events: auto;
+	}
 	.pc-task-row:hover, .group-header:hover { background-color: #f0fdf7; }
 	.menu-option:hover, .group-action-btn:hover { background-color: #d1f7e8; }
+}
+@media (min-width: 1280px) and (hover: hover) {
+	.pc-task-row { overflow: visible; }
+	.task-hover-actions {
+		position: absolute;
+		top: 50%;
+		right: 100%;
+		margin-left: 0;
+		transform: translateY(-50%);
+		z-index: 1;
+	}
 }
 /* #endif */
 </style>
