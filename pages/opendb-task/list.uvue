@@ -1356,29 +1356,29 @@
 
 .add-task-btn,
 .add-group-btn {
-	display: flex !important;
+	display: flex;
 	flex-direction: row;
-	align-items: center !important;
-	border-radius: 8px !important;
-	font-weight: 600 !important;
-	transition: all 0.25s ease !important;
-	font-size: 13px !important;
-	padding: 8px 16px !important;
-	line-height: 1 !important;
+	align-items: center;
+	border-radius: 8px;
+	font-weight: 600;
+	transition: all 0.25s ease;
+	font-size: 13px;
+	padding: 8px 16px;
+	line-height: 1;
 }
 
 .add-task-btn {
-	background-color: #ffffff !important;
-	border-color: #ffffff !important;
-	color: #42b983 !important;
-	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1) !important;
+	background-color: #ffffff;
+	border-color: #ffffff;
+	color: #42b983;
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
 }
 
 .add-group-btn {
 	margin-left: 10px;
-	background-color: rgba(255, 255, 255, 0.15) !important;
-	color: #ffffff !important;
-	border: 1.5px solid rgba(255, 255, 255, 0.8) !important;
+	background-color: rgba(255, 255, 255, 0.15);
+	color: #ffffff;
+	border: 1.5px solid rgba(255, 255, 255, 0.8);
 }
 
 .filter-trigger {
@@ -1475,24 +1475,24 @@
 
 .filter-popup__btn {
 	flex: 1;
-	padding: 10px 0 !important;
-	border-radius: 8px !important;
-	font-size: 14px !important;
-	font-weight: 500 !important;
-	transition: all 0.2s ease !important;
+	padding: 10px 0;
+	border-radius: 8px;
+	font-size: 14px;
+	font-weight: 500;
+	transition: all 0.2s ease;
 }
 
 .filter-popup__btn--reset {
-	background-color: #f7f8fa !important;
-	color: #6c757d !important;
-	border: 1px solid #e9ecef !important;
+	background-color: #f7f8fa;
+	color: #6c757d;
+	border: 1px solid #e9ecef;
 }
 
 .filter-popup__btn--confirm {
 	margin-left: 12px;
-	background-color: #42b983 !important;
-	color: #ffffff !important;
-	border: none !important;
+	background-color: #42b983;
+	color: #ffffff;
+	border: none;
 }
 
 /* 弹出层下拉样式 - 已移至无 scoped 块 */
@@ -1546,16 +1546,16 @@
 }
 
 .popup-btn {
-	border-radius: 8px !important;
-	font-weight: 500 !important;
-	padding: 10px 24px !important;
-	transition: all 0.25s ease !important;
+	border-radius: 8px;
+	font-weight: 500;
+	padding: 10px 24px;
+	transition: all 0.25s ease;
 }
 
 .popup-btn-primary {
 	margin-right: 12px;
-	background-color: #42b983 !important;
-	border-color: #42b983 !important;
+	background-color: #42b983;
+	border-color: #42b983;
 }
 
 /* 分组弹出层 */
