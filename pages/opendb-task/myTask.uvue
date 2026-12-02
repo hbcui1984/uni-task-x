@@ -67,6 +67,9 @@
 				</list-item>
 			</list-view>
 			<!-- #endif -->
+			<!-- #ifdef APP-IOS && VUE3-VAPOR -->
+				<view class="glass-tabbar-spacer" />
+			<!-- #endif -->
 			<!-- #ifdef APP-IOS -->
 			</scroll-view>
 			<!-- #endif -->

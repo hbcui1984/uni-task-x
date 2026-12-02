@@ -71,3 +71,10 @@
 	flex-direction: row;
 }
 /* #endif */
+
+/* #ifdef APP-IOS && VUE3-VAPOR */
+.glass-tabbar-spacer {
+	height: env(safe-area-inset-bottom);
+	flex-shrink: 0;
+}
+/* #endif */

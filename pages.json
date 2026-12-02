@@ -222,6 +222,10 @@
 		}
 	],
 	"tabBar": {
+		// #ifdef APP-IOS && VUE3-VAPOR
+		"glassEffect": true,
+		"disableGlassSafeAreaAutoFit": true,
+		// #endif
 		"color": "#6c757d",
 		"selectedColor": "#42b983",
 		"borderStyle": "white",
