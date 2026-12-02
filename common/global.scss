@@ -519,49 +519,12 @@ page {
 	@include mobile-sizes;
 }
 
-/* ===== 移动端工具类 ===== */
 @media (max-width: 768px) {
-	/* 显示/隐藏 */
-	.hide-mobile { display: none !important; }
-	.show-mobile { display: block !important; }
-	.flex-mobile { display: flex !important; flex-direction: row; }
-
-	/* 移动端全宽 */
-	.full-width-mobile { width: 100% !important; }
-
-	/* 移动端间距 */
-	.p-mobile { padding: var(--spacing-mobile-page) !important; }
-	.px-mobile {
-		padding-left: var(--spacing-mobile-page) !important;
-		padding-right: var(--spacing-mobile-page) !important;
-	}
-	.py-mobile {
-		padding-top: var(--spacing-mobile-page) !important;
-		padding-bottom: var(--spacing-mobile-page) !important;
-	}
-
-	/* 安全区域底部内边距 */
-	.safe-area-bottom {
-		padding-bottom: calc(var(--spacing-base) + var(--safe-area-bottom)) !important;
-	}
-
-	/* TabBar 底部间距 */
-	.tabbar-safe {
-		padding-bottom: calc(var(--tabbar-height) + var(--safe-area-bottom)) !important;
-	}
-
 	/* 触控区域优化 */
 	.touch-target {
 		min-height: var(--touch-target-min);
 		min-width: var(--touch-target-min);
 	}
-}
-
-/* 桌面端显示/隐藏 */
-@media (min-width: 769px) {
-	.hide-desktop { display: none !important; }
-	.show-desktop { display: block !important; }
-	.flex-desktop { display: flex !important; flex-direction: row; }
 }
 
 /* 小屏手机优化 (iPhone SE 等) */
@@ -570,10 +533,6 @@ page {
 		--font-size-base: 13px;
 		--spacing-base: 14px;
 		--spacing-mobile-page: 12px;
-	}
-
-	.compact-mobile {
-		padding: var(--spacing-sm) !important;
 	}
 }
 /* #endif */
