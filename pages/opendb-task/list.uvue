@@ -1707,16 +1707,19 @@
 	transform: translateY(-1px);
 }
 
+.add-task-btn:hover,
+.add-group-btn:hover {
+	transform: translateY(-2px);
+}
+
 .add-task-btn:hover {
-	background-color: #f0fdf7 !important;
-	transform: translateY(-2px) !important;
-	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15) !important;
+	background-color: var(--color-bg-hover);
+	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
 }
 
 .add-group-btn:hover {
-	background-color: rgba(255, 255, 255, 0.25) !important;
-	border-color: #ffffff !important;
-	transform: translateY(-2px) !important;
+	background-color: rgba(255, 255, 255, 0.25);
+	border-color: #ffffff;
 }
 
 .filter-trigger:hover {
@@ -1728,20 +1731,20 @@
 }
 
 .filter-popup__btn--reset:hover {
-	background-color: #e9ecef !important;
+	background-color: var(--color-gray-2);
 }
 
-.filter-popup__btn--confirm:hover {
-	background-color: #359568 !important;
+.filter-popup__btn--confirm:hover,
+.popup-btn-primary:hover {
+	background-color: var(--color-primary-dark);
 }
 
 .popup-btn-primary:hover {
-	background-color: #359568 !important;
-	box-shadow: 0 4px 14px rgba(66, 185, 131, 0.2) !important;
+	box-shadow: var(--shadow-primary);
 }
 
 .popup-btn-default:hover {
-	background-color: #f7f8fa !important;
+	background-color: var(--color-bg-page);
 }
 /* #endif */
 
