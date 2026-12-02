@@ -12,10 +12,7 @@
  * 路由：/pages/opendb-task/list?id={projectId}&name={projectName}
 -->
 <template>
-	<view
-		class="container"
-		:class="{ 'container--narrow': isNarrowScreen, 'container--desktop': windowWidth >= BREAKPOINTS.DESKTOP }"
-	>
+	<view class="task-list-page">
 		<!-- 自定义导航栏（仅移动端非微信小程序显示） -->
 		<!-- #ifndef MP-WEIXIN -->
 		<CustomNavBar v-if="!isWideScreen" :title="project_name" subtitle="任务管理">
@@ -26,6 +23,7 @@
 			</template>
 		</CustomNavBar>
 		<!-- #endif -->
+		<view class="workspace-list-shell task-list-content" :style="{ paddingLeft: `${contentGutter}px`, paddingRight: `${contentGutter}px` }">
 
 		<!-- PC端页面标题栏 -->
 		<view v-if="isWideScreen" class="pc-page-header">
@@ -34,7 +32,7 @@
 					<uni-icons type="left" size="18" color="#42b983"></uni-icons>
 				</view>
 				<view class="pc-header-title">
-					<text class="pc-title">{{ project_name }}</text>
+					<text class="pc-title" :max-lines="1">{{ project_name }}</text>
 					<text class="pc-subtitle">任务管理</text>
 				</view>
 			</view>
@@ -175,6 +173,7 @@
 			</view>
 		</view>
 
+		</view>
 		<!-- 移动端悬浮添加按钮 FAB -->
 		<!-- #ifdef APP -->
 		<button v-if="!isWideScreen" class="native-fab" aria-label="添加任务或分组" @click="showMobileAddMenu">+</button>
@@ -249,7 +248,7 @@
 	import TaskGroupFields from '@/components/TaskList/TaskGroupFields.uvue'
 	import TaskQuickEdit from '@/components/TaskQuickEdit/TaskQuickEdit.uvue'
 	import errorHandler from '@/utils/errorHandler.js'
-	import { BREAKPOINTS, getWindowWidth } from '@/utils/responsive.js'
+	import { BREAKPOINTS, getWindowWidth, getWorkspaceListGutter } from '@/utils/responsive.js'
 	import type { PopupHandle, ProjectPageOptions, TaskGroup, TaskPageError, TaskUser } from '@/common/task-types'
 
 	type StoredTask = {
@@ -328,6 +327,7 @@
 	const editGroupPopup = ref<PopupHandle | null>(null)
 	const quickEdit = ref<{ openDeadlineEditor(task: { _id: string; deadline?: number | null }): void } | null>(null)
 	const windowWidth = ref(getWindowWidth())
+	const contentGutter = computed(() => getWorkspaceListGutter(windowWidth.value))
 	const isNarrowScreen = computed(() => windowWidth.value < BREAKPOINTS.MOBILE)
 	const isWideScreen = computed(() => windowWidth.value >= BREAKPOINTS.TABLET)
 
@@ -1164,9 +1164,7 @@
 	transform: scale(0.95);
 }
 /* #endif */
-.container {
-	padding: 0 24px;
-	padding-bottom: 24px;
+.task-list-page {
 	background-color: #f7f8fa;
 	/* #ifdef WEB || APP */
 	width: 100%;
@@ -1180,18 +1178,10 @@
 	/* #ifdef WEB */
 	min-height: 100%;
 	/* #endif */
-	max-width: 1200px;
-	margin: 0 auto;
-	box-sizing: border-box;
 }
 
-.container--narrow {
-	padding: 0 12px;
-	padding-bottom: calc(12px + var(--safe-area-bottom, 0px));
-}
-
-.container--desktop {
-	padding: 0 40px 40px;
+.task-list-content {
+	padding-bottom: calc(24px + var(--safe-area-bottom, 0px));
 }
 
 /* ===== PC端页面标题栏 ===== */
@@ -1208,11 +1198,14 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
+	flex: 1;
+	min-width: 0;
 }
 
 .pc-back-btn {
 	width: 36px;
 	height: 36px;
+	flex-shrink: 0;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -1226,12 +1219,17 @@
 	display: flex;
 	flex-direction: column;
 	margin-left: 12px;
+	flex: 1;
+	min-width: 0;
 }
 
 .pc-title {
 	font-size: 18px;
 	font-weight: 600;
 	color: #2c3e50;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 
 .pc-subtitle {
@@ -1244,6 +1242,8 @@
 	display: flex;
 	flex-direction: row;
 	align-items: center;
+	flex-shrink: 0;
+	margin-left: 12px;
 }
 
 /* ===== 导航栏操作按钮 ===== */
@@ -1263,7 +1263,7 @@
 .bottom-links {
 	display: flex;
 	flex-direction: row;
-	margin: 24px var(--spacing-base);
+	margin: 24px 0;
 }
 
 .bottom-links--narrow {
@@ -1307,8 +1307,7 @@
 
 /* 任务操作栏 */
 .task-actions {
-	margin: var(--spacing-base);
-	margin-top: 20px;
+	margin: 20px 0 16px;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -1595,7 +1594,7 @@
 	flex-direction: row;
 	align-items: center;
 	justify-content: space-between;
-	padding: 16px 4px;
+	padding: 16px 0;
 	margin-top: 8px;
 }
 
@@ -1778,38 +1777,38 @@
 	overflow-y: auto;
 }
 
-.container .uni-popup__wrapper {
+.task-list-page .uni-popup__wrapper {
 	overflow: visible !important;
 	border-radius: 12px !important;
 }
 
 /* ===== list.vue - uni-forms 样式优化 ===== */
-.container .uni-forms-item__label {
+.task-list-page .uni-forms-item__label {
 	color: #2c3e50;
 	font-weight: 500;
 }
 
-.container .uni-easyinput__content-input {
+.task-list-page .uni-easyinput__content-input {
 	border-color: #e9ecef !important;
 	border-radius: 6px !important;
 }
 
-.container .uni-easyinput__content-input:focus {
+.task-list-page .uni-easyinput__content-input:focus {
 	border-color: #42b983 !important;
 	box-shadow: 0 0 0 3px rgba(66, 185, 131, 0.1) !important;
 }
 
 /* ===== list.vue - uni-data-select 样式优化 ===== */
-.container .uni-stat__select {
+.task-list-page .uni-stat__select {
 	border-color: #e9ecef !important;
 	border-radius: 8px !important;
 }
 
-.container .uni-stat__select:hover {
+.task-list-page .uni-stat__select:hover {
 	border-color: #42b983 !important;
 }
 
-.container .uni-stat__select-text {
+.task-list-page .uni-stat__select-text {
 	color: #42b983 !important;
 	font-weight: 500 !important;
 }

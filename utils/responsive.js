@@ -11,6 +11,11 @@ export const BREAKPOINTS = {
 	DESKTOP: 1200       // 宽屏PC
 }
 
+export function getWorkspaceListGutter(width) {
+	if (width >= BREAKPOINTS.DESKTOP) return 32
+	return width >= BREAKPOINTS.TABLET ? 24 : 16
+}
+
 /**
  * 获取当前屏幕宽度
  * @returns {number} 屏幕宽度（像素）

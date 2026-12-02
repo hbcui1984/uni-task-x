@@ -9,6 +9,14 @@
 	padding: 10px;
 }
 
+.workspace-list-shell {
+	width: 100%;
+	max-width: 1200px;
+	align-self: center;
+	margin: 0 auto;
+	box-sizing: border-box;
+}
+
 .uni-input-border,
 .uni-textarea-border {
 	/* width: auto; */

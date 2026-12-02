@@ -13,13 +13,13 @@
 -->
 <template>
 	<view class="projects-page">
-		<TabPageHeader title="我的项目" subtitle="我参与和管理的项目">
+		<TabPageHeader title="我的项目" subtitle="我参与和管理的项目" :content-gutter="contentGutter">
 			<button class="new-project" @click="addProject">新建项目</button>
 		</TabPageHeader>
 		<!-- #ifdef APP -->
 		<scroll-view class="projects-scroll" direction="vertical" :refresher-enabled="true" :refresher-triggered="pullRefreshing" @refresherrefresh="refreshProjects">
 		<!-- #endif -->
-		<view class="project-content" :class="{ 'project-content--desktop': isDesktopLayout }">
+		<view class="workspace-list-shell project-content" :style="{ paddingLeft: `${contentGutter}px`, paddingRight: `${contentGutter}px` }">
 			<unicloud-db ref="udb" v-slot:default="{data, loading, error}"
 				<!-- #ifdef APP-IOS && VUE3-VAPOR -->
 				v-bind="unicloudDbDefaults"
@@ -59,19 +59,20 @@
 	import ProjectRow from '@/components/ProjectRow/ProjectRow.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
 	import { getLayoutMetrics } from '@/utils/layout.js'
+	import { BREAKPOINTS, getWorkspaceListGutter } from '@/utils/responsive.js'
 	// #ifdef APP-IOS && VUE3-VAPOR
 	import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
 	// #endif
 
 	const udb = ref<{ loadData(): void } | null>(null)
 	const pullRefreshing = ref(false)
-	const isDesktopLayout = ref(false)
-	const isWideLayout = ref(false)
+	const windowWidth = ref(getLayoutMetrics().windowWidth)
+	const isDesktopLayout = computed(() => windowWidth.value >= BREAKPOINTS.MOBILE)
+	const isWideLayout = computed(() => windowWidth.value >= BREAKPOINTS.DESKTOP)
+	const contentGutter = computed(() => getWorkspaceListGutter(windowWidth.value))
 
 	function updateLayout() {
-		const metrics = getLayoutMetrics()
-		isDesktopLayout.value = !metrics.isMobile
-		isWideLayout.value = metrics.windowWidth >= 1200
+		windowWidth.value = getLayoutMetrics().windowWidth
 	}
 
 	function reloadProjects() {
@@ -123,17 +124,11 @@
 	}
 	.projects-scroll { flex: 1; }
 	.project-content {
-		width: 100%;
-		max-width: 1200px;
-		margin: 0 auto;
-		box-sizing: border-box;
-		padding: 20px 16px;
+		padding-top: 20px;
+		padding-bottom: 20px;
 		/* #ifndef APP */
 		padding-bottom: calc(16px + var(--tabbar-height, 50px) + var(--safe-area-bottom, 0px));
 		/* #endif */
-	}
-	.project-content--desktop {
-		padding: 32px 48px;
 	}
 
 	.new-project {

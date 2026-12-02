@@ -1,6 +1,6 @@
 <template>
 	<view class="tab-header">
-		<view class="tab-header-inner" :style="insetStyle">
+		<view class="tab-header-inner" :style="headerPadding">
 			<view class="tab-heading">
 				<!-- #ifndef MP -->
 				<text class="tab-title">{{ title }}</text>
@@ -13,26 +13,40 @@
 </template>
 
 <script setup>
-defineProps({
+const props = defineProps({
 	title: { type: String, required: true },
-	subtitle: { type: String, default: '' }
+	subtitle: { type: String, default: '' },
+	contentGutter: { type: Number, default: 0 }
 })
 
-const insetStyle = ref({})
 // #ifdef APP
+const safeArea = ref({ top: 0, left: 0, right: 0 })
 function updateInsets() {
 	const info = uni.getWindowInfo()
 	const insets = info.safeAreaInsets
-	const top = Math.max(insets?.top || 0, info.statusBarHeight || 0)
-	insetStyle.value = {
-		paddingTop: `${top + 12}px`,
-		paddingLeft: `${(insets?.left || 0) + 20}px`,
-		paddingRight: `${(insets?.right || 0) + 20}px`
+	safeArea.value = {
+		top: Math.max(insets?.top || 0, info.statusBarHeight || 0),
+		left: insets?.left || 0,
+		right: insets?.right || 0
 	}
 }
 updateInsets()
 onResize(updateInsets)
 // #endif
+const headerPadding = computed(() => {
+	// #ifdef APP
+	const gutter = props.contentGutter || 20
+	return {
+		paddingTop: `${safeArea.value.top + 12}px`,
+		paddingLeft: `${safeArea.value.left + gutter}px`,
+		paddingRight: `${safeArea.value.right + gutter}px`
+	}
+	// #endif
+	// #ifndef APP
+	const gutter = props.contentGutter
+	return gutter ? { paddingLeft: `${gutter}px`, paddingRight: `${gutter}px` } : {}
+	// #endif
+})
 </script>
 
 <style scoped>
