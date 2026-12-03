@@ -153,16 +153,13 @@
 	let requestId = 0
 	let ownerId: string | null = null
 	let filtersRequest = 0
-	const emptyLabel = computed(() => {
+	const loadingLabel = computed(() => {
 		if (loading.value) return '加载中...'
 		if (loadError.value) return '加载失败，点击重试'
-		return hasProjects.value ? '暂无动态' : '您还没有参与任何项目，无法查看动态'
+		return ''
 	})
-	const moreLabel = computed(() => {
-		if (loading.value) return '加载中...'
-		if (loadError.value) return '加载失败，点击重试'
-		return logs.value.length < total.value ? '上拉加载更多' : '没有更多数据了'
-	})
+	const emptyLabel = computed(() => loadingLabel.value || (hasProjects.value ? '暂无动态' : '您还没有参与任何项目，无法查看动态'))
+	const moreLabel = computed(() => loadingLabel.value || (logs.value.length < total.value ? '上拉加载更多' : '没有更多数据了'))
 	const groupedLogs = computed(() => {
 		const groups: { date: string; logs: LogRow[] }[] = []
 		for (const log of logs.value) {
