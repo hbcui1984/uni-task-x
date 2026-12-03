@@ -8,12 +8,11 @@
 				<text class="app-name">{{ about.appName }}</text>
 				<text class="tip">Version {{ version }}</text>
 				<template v-if="about.download">
-					<!-- #ifdef MP-ALIPAY -->
-					<canvas id="downloadQr" class="qrcode" type="2d" @ready="drawQrCode"></canvas>
-					<!-- #endif -->
-					<!-- #ifndef MP-ALIPAY -->
-					<canvas id="downloadQr" class="qrcode" type="2d"></canvas>
-					<!-- #endif -->
+					<canvas id="downloadQr" class="qrcode" type="2d"
+						<!-- #ifdef MP-ALIPAY -->
+						@ready="drawQrCode"
+						<!-- #endif -->
+					></canvas>
 					<text class="tip">{{ qrFailed ? '可通过下方链接下载' : '扫码下载 ' + about.appName + ' 客户端' }}</text>
 					<button class="share-button" @click="shareDownload">{{ shareLabel }}</button>
 				</template>
