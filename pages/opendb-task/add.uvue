@@ -79,8 +79,8 @@
 </template>
 
 <script setup lang="ts">
-import { priorityOptions } from '@/js_sdk/validator/opendb-task.js'
 import { formatDate } from '@/utils/date.js'
+import { isImageExtension, PRIORITY_OPTIONS as priorityOptions } from '@/utils/task.js'
 import type { PickerValueEvent, ProjectMemberIds, TaskAttachment, TaskEventChannel, TaskGroup, TaskPageError, TaskPageProxy, TaskUser } from '@/common/task-types'
 
 const db = uniCloud.databaseForJQL()
@@ -103,7 +103,7 @@ const memberOptions = ref([{ value: '', text: '选择负责人（选填）' }])
 const groupIndex = computed(() => Math.max(0, groupOptions.value.findIndex(item => item.value === formData.group_id)))
 const memberIndex = computed(() => Math.max(0, memberOptions.value.findIndex(item => item.value === formData.assignee)))
 const attachments = ref<Required<TaskAttachment>[]>([])
-const isImage = (item: Required<TaskAttachment>) => /^(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(item.extname)
+const isImage = (item: Required<TaskAttachment>) => isImageExtension(item.extname)
 const imageAttachments = computed(() => attachments.value.filter(isImage))
 const nonImageAttachments = computed(() => attachments.value.filter(item => !isImage(item)))
 const submitting = ref(false)

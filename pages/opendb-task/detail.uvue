@@ -269,7 +269,7 @@
 								<input
 									type="text"
 									v-model="editTaskContent"
-									:placeholder="subTaskEditPlaceholder"
+									:placeholder="subTaskPlaceholder('保存')"
 									class="add-subtask-input"
 									:class="{ 'input-mobile': isMobileLayout }"
 									:focus="true"
@@ -301,7 +301,7 @@
 									<view class="subtask-deadline"
 										:class="{'deadline-overdue': isPastDeadline(item.deadline)}"
 										@click.stop="setCurrentTaskId(item._id)">
-										<picker mode="date" :value="formatDateForPicker(item.deadline)" :disabled="item._id.startsWith('temp_')" @change="bindDateChange($event, item._id)">
+										<picker mode="date" :value="formatDate(item.deadline)" :disabled="item._id.startsWith('temp_')" @change="bindDateChange($event, item._id)">
 											<text class="subtask-date-text">{{item.deadline ? formatDate(item.deadline) : '设置日期'}}</text>
 										</picker>
 									</view>
@@ -328,7 +328,7 @@
 
 								type="text"
 								v-model="subTaskForm.title"
-								:placeholder="subTaskCreatePlaceholder"
+								:placeholder="subTaskPlaceholder('创建')"
 								class="add-subtask-input"
 								:class="{ 'input-mobile': isMobileLayout }"
 								:focus="subTaskInputFocus"
@@ -589,11 +589,10 @@
 <script setup lang="ts">
 import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
 import TaskOptionPicker from '@/components/TaskList/TaskOptionPicker.uvue'
-import { priorityOptions } from '@/js_sdk/validator/opendb-task.js'
 import { formatDate } from '@/utils/date.js'
 import { BREAKPOINTS } from '@/utils/responsive.js'
 import { getCurrentUserId } from '@/utils/auth.js'
-import { getAvatarColor } from '@/utils/task.js'
+import { getAvatarColor, isImageExtension, PRIORITY_OPTIONS } from '@/utils/task.js'
 import type { PickerValueEvent, PopupHandle, TaskAttachment, TaskGroup, TaskPageError, TaskPageProxy, TaskUser } from '@/common/task-types'
 // #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR
 import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
@@ -648,7 +647,7 @@ const timers = new Set<ReturnType<typeof setTimeout>>()
 
 const taskId = ref('')
 const projectId = ref('')
-const priorityArray = priorityOptions.map(p => p.text)
+const priorityArray = PRIORITY_OPTIONS.map(p => p.text)
 const loadMore = {
 	contentdown: '',
 	contentrefresh: '',
@@ -710,7 +709,7 @@ const completedSubTasksCount = computed(() => {
 })
 
 const metaOptions = computed<{ value: string | number; text: string; avatar?: string }[]>(() => {
-	if (metaField.value === 'priority') return priorityOptions
+	if (metaField.value === 'priority') return PRIORITY_OPTIONS
 	if (metaField.value === 'group') {
 		return [{ value: '', text: '未分组' }, ...groups.value.map(group => ({ value: group._id, text: group.name }))]
 	}
@@ -732,23 +731,13 @@ const currentGroupName = computed(() => {
 	return group ? group.name : '无分组'
 })
 
-// 图片附件
-const imageAttachments = computed(() => {
-	const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg']
-	return attachments.value.filter(item => {
-		const ext = (item.extname || item.name?.split('.').pop() || '').toLowerCase()
-		return imageExts.includes(ext)
-	})
-})
+function attachmentExtension(item: TaskAttachment) {
+	return item.extname || item.name?.split('.').pop() || ''
+}
 
-// 非图片附件
-const nonImageAttachments = computed(() => {
-	const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg']
-	return attachments.value.filter(item => {
-		const ext = (item.extname || item.name?.split('.').pop() || '').toLowerCase()
-		return !imageExts.includes(ext)
-	})
-})
+const isImage = (item: TaskAttachment) => isImageExtension(attachmentExtension(item))
+const imageAttachments = computed(() => attachments.value.filter(isImage))
+const nonImageAttachments = computed(() => attachments.value.filter(item => !isImage(item)))
 
 // 过滤后的成员列表（用于@提及）
 const filteredMembers = computed(() => {
@@ -761,19 +750,13 @@ const filteredMembers = computed(() => {
 	)
 })
 
-const subTaskEditPlaceholder = computed(() => {
+function subTaskPlaceholder(action: '保存' | '创建') {
+	let hint = `输入标题，回车${action}`
 	// #ifdef WEB
-	return isWideScreen.value ? '输入标题，回车保存，Esc取消' : '输入标题，回车保存，点击空白处取消'
+	hint += isWideScreen.value ? '，Esc取消' : '，点击空白处取消'
 	// #endif
-	return '输入标题，回车保存'
-})
-
-const subTaskCreatePlaceholder = computed(() => {
-	// #ifdef WEB
-	return isWideScreen.value ? '输入标题，回车创建，Esc取消' : '输入标题，回车创建，点击空白处取消'
-	// #endif
-	return '输入标题，回车创建'
-})
+	return hint
+}
 
 function schedule(callback: () => void, delay: number) {
 	const timer = setTimeout(() => {
@@ -1145,7 +1128,7 @@ async function downloadFile(item: TaskAttachment) {
 
 // 获取文件类型
 function getFileType(item: TaskAttachment) {
-	const ext = (item.extname || item.name?.split('.').pop() || '').toLowerCase()
+	const ext = attachmentExtension(item).toLowerCase()
 
 	// PDF
 	if (ext === 'pdf') return 'pdf'
@@ -1348,16 +1331,8 @@ function bindPriorityChange(e: PickerValueEvent<string | number>) {
 	})
 }
 
-function bindAssigneeChange(e: unknown) {
-}
-
 function isPastDeadline(value?: string | number | null) {
 	return !!value && new Date(value).getTime() < Date.now()
-}
-
-// 将时间戳格式化为 picker 需要的 yyyy-MM-dd 格式
-function formatDateForPicker(timestamp?: number | null) {
-	return formatDate(timestamp)
 }
 
 async function checkboxChange(e: CheckboxGroupChangeEvent) {
@@ -1383,16 +1358,21 @@ async function checkboxChange(e: CheckboxGroupChangeEvent) {
 	}
 }
 
-async function addComment() {
-	if (!comment.value.trim()) {
+function validateComment(content: string) {
+	if (!content.trim()) {
 		uni.showToast({ title: '请输入评论内容', icon: 'none' })
-		return
+		return false
 	}
 
-	if (comment.value.length > commentMaxLength) {
+	if (content.length > commentMaxLength) {
 		uni.showToast({ title: `评论不能超过${commentMaxLength}字`, icon: 'none' })
-		return
+		return false
 	}
+	return true
+}
+
+async function addComment() {
+	if (!validateComment(comment.value)) return
 	uni.showLoading({})
 
 	try {
@@ -1777,15 +1757,7 @@ function resetCommentPopup() {
 }
 
 function editComment() {
-	if (!editCommentContent.value.trim()) {
-		uni.showToast({ title: '请输入评论内容', icon: 'none' })
-		return
-	}
-
-	if (editCommentContent.value.length > commentMaxLength) {
-		uni.showToast({ title: `评论不能超过${commentMaxLength}字`, icon: 'none' })
-		return
-	}
+	if (!validateComment(editCommentContent.value)) return
 
 	db.collection('task-comments').doc(editCommentId.value).update({
 		content: editCommentContent.value

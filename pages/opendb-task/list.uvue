@@ -156,7 +156,7 @@
 			<view
 				class="bottom-link bottom-link--archived"
 				:class="{ 'bottom-link--narrow': isNarrowScreen }"
-				@click="goToArchivedGroups"
+				@click="openTaskHistory('list-archived')"
 			>
 				<uni-icons type="folder" size="16" color="#6c757d"></uni-icons>
 				<text class="bottom-link-label" :class="{ 'bottom-link-label--narrow': isNarrowScreen }">已归档清单</text>
@@ -165,7 +165,7 @@
 				class="bottom-link bottom-link--completed"
 				:class="{ 'bottom-link--narrow': isNarrowScreen }"
 				:style="{ marginLeft: isNarrowScreen ? '8px' : '12px' }"
-				@click="goToCompletedTasks"
+				@click="openTaskHistory('list-done')"
 			>
 				<uni-icons type="checkmarkempty" size="16" color="#42b983"></uni-icons>
 				<text class="bottom-link-label completed-link-label" :class="{ 'bottom-link-label--narrow': isNarrowScreen }">已完成任务</text>
@@ -248,6 +248,7 @@
 	import TaskQuickEdit from '@/components/TaskQuickEdit/TaskQuickEdit.uvue'
 	import errorHandler from '@/utils/errorHandler.js'
 	import { BREAKPOINTS, getWindowWidth, getWorkspaceListGutter } from '@/utils/responsive.js'
+	import { PRIORITY_MAP, PRIORITY_OPTIONS } from '@/utils/task.js'
 	import type { PopupHandle, ProjectPageOptions, TaskGroup, TaskPageError, TaskUser } from '@/common/task-types'
 
 	type StoredTask = {
@@ -305,20 +306,14 @@
 		},
 		// 筛选相关
 		filterAssignee: '',
-		filterPriority: '' as number | '',
-		priorityOptions: [
-			{ value: '', text: '全部' },
-			{ value: 0, text: '较低' },
-			{ value: 1, text: '普通' },
-			{ value: 2, text: '较高' },
-			{ value: 3, text: '最高' }
-		]
+		filterPriority: '' as number | ''
 	})
 	const {
 		fabPattern, project_name, project_id, taskList, groupList, taskLoading, taskError, needRefresh,
 		loadMore, currentTaskId, currentTaskAssignee, members, newGroup, editGroup,
-		filterAssignee, filterPriority, priorityOptions,
+		filterAssignee, filterPriority,
 	} = toRefs(state)
+	const priorityOptions = [{ value: '', text: '全部' }, ...PRIORITY_OPTIONS]
 
 	const filterPopup = ref<PopupHandle | null>(null)
 	const assigneePopup = ref<PopupHandle | null>(null)
@@ -990,17 +985,9 @@
 		})
 	}
 
-	// 跳转到已完成任务列表
-	function goToCompletedTasks() {
+	function openTaskHistory(page: 'list-done' | 'list-archived') {
 		uni.navigateTo({
-			url: `/pages/opendb-task/list-done?id=${state.project_id}&name=${encodeURIComponent(state.project_name)}`
-		})
-	}
-
-	// 跳转到已归档分组列表
-	function goToArchivedGroups() {
-		uni.navigateTo({
-			url: `/pages/opendb-task/list-archived?id=${state.project_id}&name=${encodeURIComponent(state.project_name)}`
+			url: `/pages/opendb-task/${page}?id=${state.project_id}&name=${encodeURIComponent(state.project_name)}`
 		})
 	}
 
@@ -1044,7 +1031,7 @@
 		// 乐观更新 UI
 		state.taskList[taskIndex].priority = priority
 
-		const priorityText = { 0: '较低', 1: '普通', 2: '较高', 3: '最高' }[priority] || '未知'
+		const priorityText = PRIORITY_MAP[priority] || '未知'
 		uni.showToast({
 			title: `优先级: ${priorityText}`,
 			icon: 'success'
