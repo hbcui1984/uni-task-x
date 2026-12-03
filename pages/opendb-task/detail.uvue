@@ -762,9 +762,6 @@ const filteredMembers = computed(() => {
 })
 
 const subTaskEditPlaceholder = computed(() => {
-	// #ifdef MP-WEIXIN
-	return '输入标题，回车保存'
-	// #endif
 	// #ifdef WEB
 	return isWideScreen.value ? '输入标题，回车保存，Esc取消' : '输入标题，回车保存，点击空白处取消'
 	// #endif
@@ -772,9 +769,6 @@ const subTaskEditPlaceholder = computed(() => {
 })
 
 const subTaskCreatePlaceholder = computed(() => {
-	// #ifdef MP-WEIXIN
-	return '输入标题，回车创建'
-	// #endif
 	// #ifdef WEB
 	return isWideScreen.value ? '输入标题，回车创建，Esc取消' : '输入标题，回车创建，点击空白处取消'
 	// #endif
