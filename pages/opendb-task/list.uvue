@@ -25,22 +25,14 @@
 		<!-- #endif -->
 		<view class="workspace-list-shell task-list-content" :style="{ paddingLeft: `${contentGutter}px`, paddingRight: `${contentGutter}px` }">
 
-		<!-- PC端页面标题栏 -->
-		<view v-if="isWideScreen" class="pc-page-header">
-			<view class="pc-header-left">
-				<view class="pc-back-btn" @click="goBack">
-					<uni-icons type="left" size="18" :color="themeColors.primary"></uni-icons>
-				</view>
-				<view class="pc-header-title">
-					<text class="pc-title" :max-lines="1">{{ project_name }}</text>
-					<text class="pc-subtitle">任务管理</text>
-				</view>
-			</view>
-			<view class="pc-header-right">
-				<view class="nav-action-btn" hover-class="action-pressed" @click="openProjectMenu">
-					<uni-icons type="more-filled" size="20" :color="themeColors.primary"></uni-icons>
-				</view>
-			</view>
+		<view v-if="isWideScreen" class="task-list-desktop-header">
+			<DesktopPageHeader :title="project_name" subtitle="任务管理">
+				<template #right>
+					<view class="nav-action-btn" hover-class="action-pressed" @click="openProjectMenu">
+						<uni-icons type="more-filled" size="20" :color="themeColors.primary"></uni-icons>
+					</view>
+				</template>
+			</DesktopPageHeader>
 		</view>
 
 		<!-- 任务操作栏 - PC端完整版 -->
@@ -243,6 +235,7 @@
 <script setup lang="ts">
 	import { uiColors } from '@/common/color-tokens.js'
 	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
+	import DesktopPageHeader from '@/components/DesktopPageHeader/DesktopPageHeader.uvue'
 	import TaskList from '@/components/TaskList/TaskList.uvue'
 	import TaskOptionPicker from '@/components/TaskList/TaskOptionPicker.uvue'
 	import TaskGroupFields from '@/components/TaskList/TaskGroupFields.uvue'
@@ -338,16 +331,6 @@
 		// 注意：filterPriority 可以是 0（较低），不能直接用 !! 判断
 		return !!(state.filterAssignee || state.filterPriority !== '')
 	})
-
-	// 返回上一页
-	function goBack() {
-		const pages = getCurrentPages()
-		if (pages.length > 1) {
-			uni.navigateBack({ delta: 1 })
-		} else {
-			uni.reLaunch({ url: '/pages/opendb-projects/list' })
-		}
-	}
 
 	// 获取任务的分组ID（兼容联表查询数组和字符串两种格式）
 	function getTaskGroupId(task: { group_id?: string | TaskGroup[] | null }) {
@@ -1178,66 +1161,8 @@
 }
 /* #endif */
 
-/* ===== PC端页面标题栏 ===== */
-.pc-page-header {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-	padding: 16px 0;
+.task-list-desktop-header {
 	margin-bottom: 8px;
-}
-
-.pc-header-left {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	flex: 1;
-	min-width: 0;
-}
-
-.pc-back-btn {
-	width: 36px;
-	height: 36px;
-	flex-shrink: 0;
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: center;
-	border-radius: 8px;
-	background-color: var(--color-bg-active);
-	transition: all 0.2s ease;
-}
-
-.pc-header-title {
-	display: flex;
-	flex-direction: column;
-	margin-left: 12px;
-	flex: 1;
-	min-width: 0;
-}
-
-.pc-title {
-	font-size: 18px;
-	font-weight: 600;
-	color: var(--color-text-primary);
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-}
-
-.pc-subtitle {
-	font-size: 12px;
-	color: var(--color-text-secondary);
-	margin-top: 2px;
-}
-
-.pc-header-right {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	flex-shrink: 0;
-	margin-left: 12px;
 }
 
 /* ===== 导航栏操作按钮 ===== */
@@ -1657,16 +1582,11 @@
 }
 
 /* #ifndef APP */
-.pc-back-btn,
 .nav-action-btn,
 .bottom-link,
 .filter-trigger,
 .filter-popup__close {
 	cursor: pointer;
-}
-
-.pc-back-btn:hover {
-	background-color: var(--color-accent-soft);
 }
 
 .nav-action-btn:hover {

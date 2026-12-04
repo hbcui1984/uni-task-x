@@ -31,22 +31,17 @@
 		</CustomNavBar>
 		<!-- #endif -->
 
-		<!-- PC端页面标题栏 -->
-		<view v-if="isWideScreen" class="pc-page-header">
-			<view class="pc-header-left">
-				<view class="pc-back-btn" @click="goBack">
-					<uni-icons type="left" size="18" :color="themeColors.primary"></uni-icons>
-				</view>
-				<text class="pc-title">任务详情</text>
-			</view>
-			<view class="pc-header-right">
-				<view class="nav-action-btn" @click="handleUpdate">
-					<uni-icons type="compose" size="20" :color="themeColors.primary"></uni-icons>
-				</view>
-				<view class="nav-action-btn nav-action-btn--danger" @click="handleDelete">
-					<uni-icons type="trash" size="20" :color="uiColors.danger"></uni-icons>
-				</view>
-			</view>
+		<view v-if="isWideScreen" class="task-detail-desktop-header">
+			<DesktopPageHeader title="任务详情">
+				<template #right>
+					<view class="nav-action-btn" @click="handleUpdate">
+						<uni-icons type="compose" size="20" :color="themeColors.primary"></uni-icons>
+					</view>
+					<view class="nav-action-btn nav-action-btn--danger" @click="handleDelete">
+						<uni-icons type="trash" size="20" :color="uiColors.danger"></uni-icons>
+					</view>
+				</template>
+			</DesktopPageHeader>
 		</view>
 
 		<!-- #ifdef APP -->
@@ -589,6 +584,7 @@
 <script setup lang="ts">
 import { uiColors } from '@/common/color-tokens.js'
 import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
+import DesktopPageHeader from '@/components/DesktopPageHeader/DesktopPageHeader.uvue'
 import TaskOptionPicker from '@/components/TaskList/TaskOptionPicker.uvue'
 import { successColor, themeColors, themeStyle } from '@/common/theme.js'
 import { formatDate } from '@/utils/date.js'
@@ -770,16 +766,6 @@ function schedule(callback: () => void, delay: number) {
 
 function reloadDetail() {
 	if (taskId.value) udb.value?.loadData()
-}
-
-// 返回上一页
-function goBack() {
-	const pages = getCurrentPages()
-	if (pages.length > 1) {
-		uni.navigateBack({ delta: 1 })
-	} else {
-		uni.reLaunch({ url: '/pages/opendb-projects/list' })
-	}
 }
 
 // 加载父任务信息
@@ -1989,47 +1975,10 @@ onUnload(() => {
 	padding: 12px;
 }
 
-/* ===== PC端页面标题栏 ===== */
-.pc-page-header {
+.task-detail-desktop-header {
 	width: 100%;
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-	padding: 16px 0;
 	max-width: 900px;
 	margin: 0 auto;
-}
-
-.pc-header-left {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-}
-
-.pc-back-btn {
-	width: 36px;
-	height: 36px;
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: center;
-	border-radius: 8px;
-	background-color: var(--color-bg-active);
-	transition: all 0.2s ease;
-}
-
-.pc-title {
-	margin-left: 12px;
-	font-size: 18px;
-	font-weight: 600;
-	color: var(--color-text-primary);
-}
-
-.pc-header-right {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
 }
 
 /* ===== 导航栏操作按钮 ===== */
@@ -3437,7 +3386,6 @@ onUnload(() => {
 }
 
 /* #ifdef WEB */
-.pc-back-btn,
 .nav-action-btn,
 .card-header-action,
 .parent-task-link,
@@ -3484,10 +3432,6 @@ onUnload(() => {
 		.comment-actions {
 			opacity: 0;
 		}
-	}
-
-	.pc-back-btn:hover {
-		background-color: var(--color-accent-soft);
 	}
 
 	.nav-action-btn:hover {
