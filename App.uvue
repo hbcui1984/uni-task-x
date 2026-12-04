@@ -47,19 +47,6 @@
 	/* #endif */
 	@import '@/common/global.scss';
 	@import '@/common/uni-task.css';
-	@import '@/common/_priority.scss';
-
-	/* ===== 优先级颜色全局变量（各组件统一引用 var()） ===== */
-	page {
-		--priority-0-color: #{$priority-0-color};
-		--priority-0-bg: #{$priority-0-bg};
-		--priority-1-color: #{$priority-1-color};
-		--priority-1-bg: #{$priority-1-bg};
-		--priority-2-color: #{$priority-2-color};
-		--priority-2-bg: #{$priority-2-bg};
-		--priority-3-color: #{$priority-3-color};
-		--priority-3-bg: #{$priority-3-bg};
-	}
 
 	/* #ifndef APP */
 	/* 全局按钮绿色主题 */

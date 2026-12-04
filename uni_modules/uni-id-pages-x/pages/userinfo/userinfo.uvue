@@ -132,10 +132,10 @@
 
 	.list {
 		position: relative;
-		background-color: #fff;
+		background-color: var(--color-bg-card);
 		margin-bottom: 14px;
 		border-radius: 12px;
-		border: 1px solid #d9e4db;
+		border: 1px solid var(--color-auth-border);
 		overflow: hidden;
 	}
 
@@ -150,7 +150,7 @@
 	.item-title {
 		font-size: 14px;
 		flex: 1;
-		color: #1f2d26;
+		color: var(--color-auth-text);
 	}
 
 	.item-content {

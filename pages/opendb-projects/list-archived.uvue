@@ -32,7 +32,7 @@
 				<ProjectRow v-for="item in data" :key="item._id" :project="item" :archived="true" :desktop="isDesktopLayout" :wide="isWideLayout" />
 			</view>
 			<view v-else class="empty-state">
-				<TaskGlyph type="folder" :size="48" color="#e9ecef" />
+				<TaskGlyph type="folder" :size="48" :color="uiColors.border" />
 				<text class="empty-text">暂无已归档项目</text>
 				<text class="empty-hint">归档的项目会显示在这里</text>
 			</view>
@@ -45,6 +45,7 @@
 	import ProjectRow from '@/components/ProjectRow/ProjectRow.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
 	import { themeStyle } from '@/common/theme.js'
+	import { uiColors } from '@/common/color-tokens.js'
 	// #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR
 	import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
 	// #endif
@@ -77,7 +78,7 @@
 		/* #ifdef APP */
 		flex-grow: 1;
 		/* #endif */
-		background: linear-gradient(to bottom, #fafdfb, #f7f8fa);
+		background-image: var(--theme-gradient-projects);
 		padding: 16px;
 		max-width: 1400px;
 		margin: 0 auto;
@@ -94,7 +95,7 @@
 		justify-content: space-between;
 		margin-bottom: 24px;
 		padding: 16px;
-		background: linear-gradient(to bottom right, #6c757d, #495057);
+		background-image: var(--theme-gradient-neutral);
 		border-radius: 12px;
 		box-shadow: 0 4px 14px rgba(108, 117, 125, 0.2);
 	}
@@ -109,7 +110,7 @@
 	}
 
 	.title-text {
-		color: #ffffff;
+		color: var(--color-white);
 		font-size: 20px;
 		font-weight: 700;
 		letter-spacing: 0.5px;
@@ -136,21 +137,21 @@
 		align-items: center;
 		justify-content: center;
 		padding: 64px 24px;
-		background-color: #ffffff;
+		background-color: var(--color-bg-card);
 		border-radius: 12px;
-		border: 2px dashed #e9ecef;
+		border: 2px dashed var(--color-border);
 	}
 
 	.empty-text {
 		margin-top: 16px;
-		color: #6c757d;
+		color: var(--color-text-secondary);
 		font-size: 16px;
 		font-weight: 500;
 	}
 
 	.empty-hint {
 		margin-top: 8px;
-		color: #adb5bd;
+		color: var(--color-text-tertiary);
 		font-size: 13px;
 	}
 
@@ -160,7 +161,7 @@
 		background-color: #fef0f0;
 		border: 1px solid #fde2e2;
 		border-radius: 8px;
-		color: #e74c3c;
+		color: var(--color-danger);
 		font-size: 14px;
 	}
 

@@ -117,13 +117,13 @@
 </script>
 
 <style scoped>
-	.settings { display: flex; flex-direction: column; flex: 1; background-color: #f7f8fa; }
-	.section { display: flex; flex-direction: column; margin-top: 10px; background-color: #ffffff; }
+	.settings { display: flex; flex-direction: column; flex: 1; background-color: var(--color-bg-page); }
+	.section { display: flex; flex-direction: column; margin-top: 10px; background-color: var(--color-bg-card); }
 	.setting-row { display: flex; flex-direction: row; align-items: center; padding: 0 16px; min-height: 48px; border-bottom: 1px solid #edf1ef; }
-	.label { flex: 1; color: #2c3e50; font-size: 16px; }
-	.status { color: #6c757d; font-size: 14px; }
+	.label { flex: 1; color: var(--color-text-primary); font-size: 16px; }
+	.status { color: var(--color-text-secondary); font-size: 14px; }
 	.chevron { margin-left: 8px; color: #929d99; font-size: 22px; }
-	.login-row { display: flex; flex-direction: row; align-items: center; justify-content: center; min-height: 44px; margin-top: 10px; background-color: #ffffff; }
-	.login-text { color: #2c3e50; font-size: 17px; }
+	.login-row { display: flex; flex-direction: row; align-items: center; justify-content: center; min-height: 44px; margin-top: 10px; background-color: var(--color-bg-card); }
+	.login-text { color: var(--color-text-primary); font-size: 17px; }
 	.pressed { background-color: #e6fcf5; }
 </style>

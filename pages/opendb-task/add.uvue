@@ -79,6 +79,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiColors } from '@/common/color-tokens.js'
 import { themeStyle } from '@/common/theme.js'
 import { formatDate } from '@/utils/date.js'
 import { isImageExtension, PRIORITY_OPTIONS as priorityOptions } from '@/utils/task.js'
@@ -151,7 +152,7 @@ async function deleteAttachment(item: Required<TaskAttachment>) {
 	if (confirmingRemoval || submitting.value) return
 	confirmingRemoval = true
 	try {
-		const { confirm } = await uni.showModal({ title: '删除确认', content: '确认删除此附件吗？', confirmColor: '#e74c3c' })
+		const { confirm } = await uni.showModal({ title: '删除确认', content: '确认删除此附件吗？', confirmColor: uiColors.danger })
 		if (!confirm || unloaded) return
 		attachments.value = attachments.value.filter(file => file.fileID !== item.fileID)
 		uni.showToast({ title: '已删除', icon: 'success' })
@@ -252,36 +253,36 @@ onUnload(() => {
 
 <style scoped>
 .page-scroll { flex: 1; }
-.task-add-page { display: flex; flex-direction: column; align-items: center; background-color: #f7f8fa; }
+.task-add-page { display: flex; flex-direction: column; align-items: center; background-color: var(--color-bg-page); }
 .container { display: flex; flex-direction: column; width: 100%; padding: 16px 16px 40px; }
-.card { display: flex; flex-direction: column; margin-bottom: 16px; background-color: #ffffff; border-radius: 12px; overflow: hidden; }
+.card { display: flex; flex-direction: column; margin-bottom: 16px; background-color: var(--color-bg-card); border-radius: 12px; overflow: hidden; }
 .card-heading, .attachment-heading { padding: 16px 20px; background-color: #edf9f2; }
-.card-heading, .heading-text { color: #2c3e50; font-size: 16px; font-weight: 600; }
+.card-heading, .heading-text { color: var(--color-text-primary); font-size: 16px; font-weight: 600; }
 .attachment-heading { display: flex; flex-direction: row; align-items: center; justify-content: space-between; }
-.badge { padding: 2px 8px; border-radius: 10px; background-color: var(--color-primary); color: #ffffff; font-size: 12px; }
+.badge { padding: 2px 8px; border-radius: 10px; background-color: var(--color-primary); color: var(--color-white); font-size: 12px; }
 .card-body { display: flex; flex-direction: column; padding: 16px 20px; }
 .form-row, .settings, .setting { display: flex; flex-direction: column; }
 .form-row { margin-bottom: 16px; }
 .setting { margin-bottom: 12px; }
-.label { margin-bottom: 6px; font-size: 14px; color: #2c3e50; }
+.label { margin-bottom: 6px; font-size: 14px; color: var(--color-text-primary); }
 .input-box, .description, .picker-value { border: 1px solid #dfe6e3; border-radius: 8px; }
 .input-box { display: flex; flex-direction: row; align-items: center; padding: 0 12px; }
-.title-input { flex: 1; height: 42px; font-size: 14px; color: #2c3e50; }
+.title-input { flex: 1; height: 42px; font-size: 14px; color: var(--color-text-primary); }
 .clear { padding: 6px; color: #557566; font-size: 13px; }
-.description { height: 120px; width: 100%; padding: 10px 12px; color: #2c3e50; font-size: 14px; }
+.description { height: 120px; width: 100%; padding: 10px 12px; color: var(--color-text-primary); font-size: 14px; }
 .picker-value { padding: 10px 12px; font-size: 14px; color: #53645d; background-color: #f8faf9; }
-.empty { padding: 16px; text-align: center; font-size: 14px; color: #6c757d; }
+.empty { padding: 16px; text-align: center; font-size: 14px; color: var(--color-text-secondary); }
 .thumbnails { display: flex; flex-direction: row; flex-wrap: wrap; }
 .thumbnail { position: relative; margin: 0 10px 10px 0; }
 .image { width: 100px; height: 100px; border-radius: 8px; }
-.remove-image { position: absolute; top: 4px; right: 4px; padding: 3px 6px; background-color: #b5382f; color: #ffffff; border-radius: 6px; font-size: 12px; }
+.remove-image { position: absolute; top: 4px; right: 4px; padding: 3px 6px; background-color: #b5382f; color: var(--color-white); border-radius: 6px; font-size: 12px; }
 .attachment-row { display: flex; flex-direction: row; align-items: center; padding: 10px; margin-bottom: 8px; border-radius: 8px; background-color: #f8f9fa; }
-.attachment-name { flex: 1; color: #2c3e50; font-size: 14px; }
+.attachment-name { flex: 1; color: var(--color-text-primary); font-size: 14px; }
 .remove-file { padding: 4px 8px; color: #ba382f; font-size: 13px; }
 .upload { width: 100%; background-color: #edf9f2; color: #28724e; font-size: 14px; }
 .actions { display: flex; flex-direction: row; justify-content: center; margin-top: 12px; }
 .action { flex: 1; margin: 0 6px; max-width: 220px; font-size: 15px; }
-.primary { background-color: var(--color-primary); color: #ffffff; }
+.primary { background-color: var(--color-primary); color: var(--color-white); }
 /* #ifdef WEB */
 .task-add-page { min-height: 100vh; }
 .container { max-width: 900px; box-sizing: border-box; }

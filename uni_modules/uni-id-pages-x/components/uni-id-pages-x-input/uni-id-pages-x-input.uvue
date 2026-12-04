@@ -22,6 +22,7 @@
 </template>
 
 <script setup lang="ts">
+	import { uiColors } from '@/common/color-tokens.js'
 	import { themeColors } from '@/common/theme.js'
 
 	const emit = defineEmits(['update:modelValue', 'blur', 'focus', 'confirm'])
@@ -64,7 +65,7 @@
 		},
 		backgroundColor: {
 			type: String,
-			default: '#ffffff'
+			default: uiColors.white
 		},
 		confirmType: {
 			type: String,
@@ -201,7 +202,7 @@
 	}
 
 	.border {
-		border: 1px solid #d9e4db;
+		border: 1px solid var(--color-auth-border);
 	}
 
 	.is-focused {
@@ -223,7 +224,7 @@
 		/* #endif */
 		padding: 0;
 		font-size: 15px;
-		color: #1f2d26;
+		color: var(--color-auth-text);
 		/* #ifdef MP-WEIXIN */
 		/* 微信小程序端调整输入框层级，确保右侧清除区域可以触发事件。 */
 		z-index: 0;

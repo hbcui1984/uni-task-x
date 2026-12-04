@@ -170,30 +170,30 @@
 </script>
 
 <style scoped>
-	.join-page { display: flex; flex-direction: column; flex: 1; background-color: #f7f8fa; }
+	.join-page { display: flex; flex-direction: column; flex: 1; background-color: var(--color-bg-page); }
 	.page-scroll { flex: 1; }
 	.join-content { display: flex; flex-direction: column; align-self: center; width: 100%; max-width: 680px; margin: 0 auto; padding: 24px 16px; box-sizing: border-box; }
-	.project-card, .input-card { display: flex; flex-direction: column; align-items: stretch; padding: 24px; border-radius: 12px; background-color: #ffffff; box-shadow: 0 4px 8px rgba(0,0,0,0.10); }
+	.project-card, .input-card { display: flex; flex-direction: column; align-items: stretch; padding: 24px; border-radius: 12px; background-color: var(--color-bg-card); box-shadow: 0 4px 8px rgba(0,0,0,0.10); }
 	.project-card { padding: 48px 24px; }
 	.card-wide { flex-direction: row; align-items: center; }
 	.project-info, .code-form { display: flex; flex-direction: column; flex-grow: 1; flex-basis: auto; min-width: 0; }
 	.project-info { align-items: center; }
 	.project-icon { margin-bottom: 20px; font-size: 64px; }
-	.project-name { font-size: 24px; font-weight: 700; text-align: center; color: #2c3e50; }
-	.project-desc { margin-top: 8px; font-size: 14px; line-height: 22px; text-align: center; color: #6c757d; }
+	.project-name { font-size: 24px; font-weight: 700; text-align: center; color: var(--color-text-primary); }
+	.project-desc { margin-top: 8px; font-size: 14px; line-height: 22px; text-align: center; color: var(--color-text-secondary); }
 	.join-status { display: flex; flex-direction: column; margin-top: 20px; }
 	.status-message { display: flex; flex-direction: row; align-items: center; justify-content: center; padding: 12px; border-radius: 6px; background-color: var(--color-bg-active); }
 	.status-icon { margin-right: 8px; font-size: 18px; color: var(--color-primary-dark); }
 	.status-text { flex-shrink: 1; font-size: 14px; font-weight: 500; color: var(--color-primary-dark); }
-	.input-title { margin-bottom: 20px; font-size: 18px; font-weight: 600; color: #2c3e50; text-align: center; }
-	.code-input { height: 56px; padding: 0 12px; border: 2px solid #e9ecef; border-radius: 6px; background-color: var(--color-bg-active); font-size: 20px; font-weight: 700; text-align: center; color: var(--color-primary); }
+	.input-title { margin-bottom: 20px; font-size: 18px; font-weight: 600; color: var(--color-text-primary); text-align: center; }
+	.code-input { height: 56px; padding: 0 12px; border: 2px solid var(--color-border); border-radius: 6px; background-color: var(--color-bg-active); font-size: 20px; font-weight: 700; text-align: center; color: var(--color-primary); }
 	.code-focused { border-color: var(--color-primary); }
-	.code-placeholder { font-size: 16px; font-weight: 500; color: #6c757d; }
-	.action-button { align-self: stretch; margin: 0; padding: 10px 16px; border-radius: 6px; background-color: var(--color-primary); font-size: 16px; line-height: 24px; font-weight: 600; color: #ffffff; }
+	.code-placeholder { font-size: 16px; font-weight: 500; color: var(--color-text-secondary); }
+	.action-button { align-self: stretch; margin: 0; padding: 10px 16px; border-radius: 6px; background-color: var(--color-primary); font-size: 16px; line-height: 24px; font-weight: 600; color: var(--color-white); }
 	.check-button { margin-top: 20px; }
 	.button-disabled { opacity: 0.6; }
-	.tips { display: flex; flex-direction: column; margin-top: 24px; padding: 16px; border-radius: 6px; background-color: #f7f8fa; }
-	.tips-title { margin-bottom: 8px; font-size: 14px; font-weight: 600; color: #2c3e50; }
-	.tips-text { font-size: 13px; line-height: 26px; color: #6c757d; }
+	.tips { display: flex; flex-direction: column; margin-top: 24px; padding: 16px; border-radius: 6px; background-color: var(--color-gray-1); }
+	.tips-title { margin-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--color-text-primary); }
+	.tips-text { font-size: 13px; line-height: 26px; color: var(--color-text-secondary); }
 	.side-column { width: 42%; flex-shrink: 0; margin-top: 0; margin-left: 24px; box-sizing: border-box; }
 </style>

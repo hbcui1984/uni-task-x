@@ -61,7 +61,7 @@
         width: 100%;
         min-width: 440px;
         border-collapse: collapse;
-        background-color: #fff;
+        background-color: var(--color-bg-card);
         font-size: 14px;
     }
 

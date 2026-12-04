@@ -179,7 +179,7 @@
 		border-bottom: 2px solid var(--color-bg-active);
 		background: linear-gradient(to right, #ffffff, #fafdfb);
 		box-shadow: 0 2px 8px rgba(66, 185, 131, 0.08);
-		color: #2c3e50;
+		color: var(--color-text-primary);
 		position: relative;
 		z-index: 1000;
 	}
@@ -268,7 +268,7 @@
 			.nav-item {
 				padding: 0 20px;
 				font-size: 15px;
-				color: #6c757d;
+				color: var(--color-text-secondary);
 				cursor: pointer;
 				height: 60px;
 				line-height: 60px;
@@ -333,7 +333,7 @@
 	.menu-item {
 		padding: 8px;
 		font-size: 16px;
-		color: #6c757d;
+		color: var(--color-text-secondary);
 		line-height: 1;
 		cursor: pointer;
 		transition: all 0.25s ease;
@@ -405,7 +405,7 @@
 		top: 1px;
 		margin-left: -10px;
 		border-top-width: 0;
-		border-bottom-color: #fff;
+		border-bottom-color: var(--color-white);
 	}
 
 	/* 大屏时，隐藏的内容 */
@@ -450,7 +450,7 @@
 		/* #ifndef H5 */
 		// top: 85pxs: ;
 		/* #endif */
-		background-color: #fff;
+		background-color: var(--color-bg-card);
 		z-index: 999;
 		padding: 10px 0;
 		border: 1px solid var(--color-bg-active);

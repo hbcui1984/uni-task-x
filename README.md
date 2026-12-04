@@ -138,9 +138,11 @@ npm install
 
 在「设置 → 外观主题」切换 Vue 绿和晴空蓝。应用会记住上次选择。
 
-运行时色板集中在 [common/theme.js](common/theme.js)。页面根容器绑定 `themeStyle`，样式使用 `var(--color-primary)` 等变量。图标和需要实际色值的原生组件绑定 `themeColors.primary`。
+颜色定义集中在 [common/color-tokens.js](common/color-tokens.js)。修改色板后运行 `npm run theme:sync`，同步编译用的 Sass 默认值。
 
-`uni.scss` 和 `common/global.scss` 提供编译和首屏默认值，`pages.json` 提供原生底栏初始配置。新增色板时，在 `static/tabbar` 下加入对应的选中图标，例如 `me_active_blue.png`。
+样式按用途取色，例如 `var(--color-text-secondary)`、`var(--color-bg-card)` 和 `var(--color-danger)`。图标和原生控件需要实际色值时引用 `uiColors.textSecondary` 等常量。随皮肤变化的颜色通过 [common/theme.js](common/theme.js) 的 `themeColors` 和 `themeStyle` 获取。
+
+`pages.json` 提供原生底栏初始配置。新增色板时，在 `static/tabbar` 下加入对应的选中图标，例如 `me_active_blue.png`。
 
 ## 开发计划
 

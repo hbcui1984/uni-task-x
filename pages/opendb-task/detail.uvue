@@ -24,7 +24,7 @@
 						<uni-icons type="compose" size="20" :color="themeColors.primary"></uni-icons>
 					</view>
 					<view class="nav-action-btn nav-action-btn--danger" @click="handleDelete">
-						<uni-icons type="trash" size="20" color="#e74c3c"></uni-icons>
+						<uni-icons type="trash" size="20" :color="uiColors.danger"></uni-icons>
 					</view>
 				</view>
 			</template>
@@ -44,7 +44,7 @@
 					<uni-icons type="compose" size="20" :color="themeColors.primary"></uni-icons>
 				</view>
 				<view class="nav-action-btn nav-action-btn--danger" @click="handleDelete">
-					<uni-icons type="trash" size="20" color="#e74c3c"></uni-icons>
+					<uni-icons type="trash" size="20" :color="uiColors.danger"></uni-icons>
 				</view>
 			</view>
 		</view>
@@ -61,7 +61,7 @@
 				:where="queryWhere" :page-size="1" page-data="replace" :manual="true" loadtime="manual" @load="handleLoad">
 
 				<view v-if="error" class="error-card">
-					<uni-icons type="info" size="24" color="#e74c3c"></uni-icons>
+					<uni-icons type="info" size="24" :color="uiColors.danger"></uni-icons>
 					<text class="error-text">{{error.message || error.errMsg}}</text>
 				</view>
 
@@ -93,7 +93,7 @@
 							<!-- 负责人 -->
 							<view class="meta-item meta-picker-trigger" :class="metaItemClass" @click="openMetaPicker('assignee')">
 								<view class="meta-label">
-									<uni-icons type="contact" size="16" color="#6c757d"></uni-icons>
+									<uni-icons type="contact" size="16" :color="uiColors.textSecondary"></uni-icons>
 									<text class="meta-label-text" :class="{ 'meta-label-mobile': isMobileLayout }">负责人</text>
 								</view>
 								<view class="meta-value assignee-selector">
@@ -102,17 +102,17 @@
 										<text v-else class="avatar-text">{{ getAssigneeInfo(assignee).text.slice(0, 1) }}</text>
 									</view>
 									<view v-else class="assignee-placeholder">
-										<uni-icons type="plusempty" size="16" color="#9ca3af" />
+										<uni-icons type="plusempty" size="16" :color="uiColors.textMuted" />
 									</view>
 									<text class="assignee-name">{{ assignee ? getAssigneeInfo(assignee)?.text : '未分配' }}</text>
-									<uni-icons type="bottom" size="12" color="#9ca3af" />
+									<uni-icons type="bottom" size="12" :color="uiColors.textMuted" />
 								</view>
 							</view>
 
 							<!-- 截止日期 -->
 							<view class="meta-item" :class="metaItemClass">
 								<view class="meta-label">
-									<uni-icons type="calendar" size="16" color="#6c757d"></uni-icons>
+									<uni-icons type="calendar" size="16" :color="uiColors.textSecondary"></uni-icons>
 									<text class="meta-label-text" :class="{ 'meta-label-mobile': isMobileLayout }">截止日期</text>
 								</view>
 								<view class="meta-value">
@@ -132,7 +132,7 @@
 										</view>
 										<!-- #endif -->
 										<view v-if="deadline" class="deadline-clear-btn" @click.stop="clearDeadline">
-											<uni-icons type="closeempty" size="14" color="#6c757d"></uni-icons>
+											<uni-icons type="closeempty" size="14" :color="uiColors.textSecondary"></uni-icons>
 										</view>
 									</view>
 								</view>
@@ -141,24 +141,24 @@
 							<!-- 优先级 -->
 							<view class="meta-item meta-picker-trigger" :class="metaItemClass" @click="openMetaPicker('priority')">
 								<view class="meta-label">
-									<uni-icons type="flag" size="16" color="#6c757d"></uni-icons>
+									<uni-icons type="flag" size="16" :color="uiColors.textSecondary"></uni-icons>
 									<text class="meta-label-text" :class="{ 'meta-label-mobile': isMobileLayout }">优先级</text>
 								</view>
 								<view class="meta-value priority-selector">
 									<text class="priority-badge" :class="'priority-' + priority">{{ priorityArray[priority] }}</text>
-									<uni-icons class="icon-spaced" type="bottom" size="12" color="#9ca3af" />
+									<uni-icons class="icon-spaced" type="bottom" size="12" :color="uiColors.textMuted" />
 								</view>
 							</view>
 
 							<!-- 分组 -->
 							<view class="meta-item meta-picker-trigger" :class="isMobileLayout ? 'meta-item-mobile-last' : 'meta-item-wide'" @click="openMetaPicker('group')">
 								<view class="meta-label">
-									<uni-icons type="folder" size="16" color="#6c757d"></uni-icons>
+									<uni-icons type="folder" size="16" :color="uiColors.textSecondary"></uni-icons>
 									<text class="meta-label-text" :class="{ 'meta-label-mobile': isMobileLayout }">分组</text>
 								</view>
 								<view class="meta-value group-selector">
 									<text class="group-name">{{ currentGroupName }}</text>
-									<uni-icons type="bottom" size="12" color="#9ca3af" />
+									<uni-icons type="bottom" size="12" :color="uiColors.textMuted" />
 								</view>
 							</view>
 						</view>
@@ -194,10 +194,10 @@
 								>
 									<image :src="item.url" mode="aspectFill" class="image-thumbnail"></image>
 									<view class="image-overlay">
-										<uni-icons type="eye" size="20" color="#fff"></uni-icons>
+										<uni-icons type="eye" size="20" :color="uiColors.white"></uni-icons>
 									</view>
 									<view class="image-delete" @click.stop="delFile(item)">
-										<uni-icons type="closeempty" size="14" color="#fff"></uni-icons>
+										<uni-icons type="closeempty" size="14" :color="uiColors.white"></uni-icons>
 									</view>
 								</view>
 
@@ -309,13 +309,13 @@
 									<!-- 负责人 -->
 									<view class="subtask-assignee" @click.stop="openMetaPicker('assignee', item)">
 										<text v-if="item.assignee?.length > 0" class="subtask-assignee-text">{{item.assignee[0].nickname}}</text>
-										<uni-icons v-else type="contact" size="16" color="#6c757d" />
+										<uni-icons v-else type="contact" size="16" :color="uiColors.textSecondary" />
 									</view>
 
 									<!-- 操作按钮 -->
 									<view class="subtask-actions">
-										<uni-icons type="compose" size="16" color="#6c757d" @click="startInlineEdit(item._id, item.title)"></uni-icons>
-										<uni-icons class="icon-spaced" type="trash" size="16" color="#e74c3c" @click="delSubTask(item._id)"></uni-icons>
+										<uni-icons type="compose" size="16" :color="uiColors.textSecondary" @click="startInlineEdit(item._id, item.title)"></uni-icons>
+										<uni-icons class="icon-spaced" type="trash" size="16" :color="uiColors.danger" @click="delSubTask(item._id)"></uni-icons>
 									</view>
 								</view>
 							</template>
@@ -360,8 +360,8 @@
 								<view class="comment-header">
 									<text class="comment-author">{{item.user_id?.[0]?.nickname || '未知用户'}}</text>
 									<view class="comment-actions" v-if="isCommentAuthor(item.user_id?.[0]?._id)">
-										<uni-icons type="compose" size="14" color="#6c757d" @click="openCommentPopup(item._id, item.content)"></uni-icons>
-										<uni-icons class="icon-spaced" type="trash" size="14" color="#e74c3c" @click="delComment(item._id)"></uni-icons>
+										<uni-icons type="compose" size="14" :color="uiColors.textSecondary" @click="openCommentPopup(item._id, item.content)"></uni-icons>
+										<uni-icons class="icon-spaced" type="trash" size="14" :color="uiColors.danger" @click="delComment(item._id)"></uni-icons>
 									</view>
 								</view>
 								<text class="comment-text">
@@ -392,7 +392,7 @@
 						<view v-if="showMentionList" class="mention-list">
 							<view class="mention-list-header">
 								<text class="mention-list-title">选择成员</text>
-								<uni-icons type="closeempty" size="18" color="#6c757d" @click="closeMentionList"></uni-icons>
+								<uni-icons type="closeempty" size="18" :color="uiColors.textSecondary" @click="closeMentionList"></uni-icons>
 							</view>
 							<view v-if="filteredMembers.length === 0" class="mention-empty">
 								<text class="mention-empty-text">未找到匹配的成员</text>
@@ -436,7 +436,7 @@
 						<view v-for="(log, index) in taskLogs" :key="log._id" class="activity-item" :class="{ 'activity-last': index === taskLogs.length - 1 }">
 							<view v-if="index < taskLogs.length - 1" class="activity-line"></view>
 							<view class="activity-icon" :class="'activity-icon--' + log.action_type">
-								<uni-icons :type="getActionIcon(log.action_type)" size="14" color="#fff"></uni-icons>
+								<uni-icons :type="getActionIcon(log.action_type)" size="14" :color="uiColors.white"></uni-icons>
 							</view>
 							<view class="activity-content">
 								<text class="activity-text">
@@ -456,7 +456,7 @@
 		<!-- #endif -->
 
 		<!-- 修改子任务弹出层 -->
-		<uni-popup ref="taskEditPopup" type="center" background-color="#fff">
+		<uni-popup ref="taskEditPopup" type="center" :background-color="uiColors.white">
 			<view class="popup-container">
 				<view class="popup-header">
 					<text class="popup-title">修改子任务</text>
@@ -472,7 +472,7 @@
 		</uni-popup>
 
 		<!-- 设置负责人弹出层（子任务用） -->
-		<uni-popup ref="assigneePopup" type="center" background-color="#fff">
+		<uni-popup ref="assigneePopup" type="center" :background-color="uiColors.white">
 			<view class="popup-container">
 				<view class="popup-header">
 					<text class="popup-title">设置负责人</text>
@@ -493,7 +493,7 @@
 		</uni-popup>
 
 		<!-- 修改评论弹出层 -->
-		<uni-popup ref="commentPopup" type="center" background-color="#fff">
+		<uni-popup ref="commentPopup" type="center" :background-color="uiColors.white">
 			<view class="popup-container">
 				<view class="popup-header">
 					<text class="popup-title">修改评论</text>
@@ -523,7 +523,7 @@
 							:style="option.value ? { backgroundColor: getAvatarColor(option.text) } : {}">
 							<image v-if="option.avatar" class="avatar-image" :src="option.avatar" mode="aspectFill" />
 							<text v-else-if="option.value" class="avatar-letter">{{ option.text.slice(0, 1) }}</text>
-							<uni-icons v-else type="person" size="16" color="#9ca3af" />
+							<uni-icons v-else type="person" size="16" :color="uiColors.textMuted" />
 						</view>
 						<text v-if="metaField === 'priority'" class="priority-badge" :class="'priority-' + option.value">{{ option.text }}</text>
 						<text v-else class="meta-picker-option-name" :max-lines="1">{{ option.text }}</text>
@@ -541,7 +541,7 @@
 			<view v-if="showMentionList" class="mp-mention-list">
 				<view class="mp-mention-header">
 					<text class="mp-mention-title">选择成员</text>
-					<uni-icons type="closeempty" size="18" color="#6c757d" @click="closeMentionList"></uni-icons>
+					<uni-icons type="closeempty" size="18" :color="uiColors.textSecondary" @click="closeMentionList"></uni-icons>
 				</view>
 				<view v-if="filteredMembers.length === 0" class="mp-mention-empty">
 					<text class="mp-mention-empty-text">未找到匹配的成员</text>
@@ -577,7 +577,7 @@
 						<text class="mp-send-text">发送</text>
 					</view>
 					<view class="mp-more-btn" @click="openTaskMenu">
-						<uni-icons type="more-filled" size="22" color="#6c757d"></uni-icons>
+						<uni-icons type="more-filled" size="22" :color="uiColors.textSecondary"></uni-icons>
 					</view>
 				</view>
 			</view>
@@ -587,6 +587,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiColors } from '@/common/color-tokens.js'
 import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
 import TaskOptionPicker from '@/components/TaskList/TaskOptionPicker.uvue'
 import { successColor, themeColors, themeStyle } from '@/common/theme.js'
@@ -1294,7 +1295,7 @@ function handleDelete() {
 	uni.showModal({
 		title: '删除确认',
 		content: '确认删除此任务吗？此操作不可撤销。',
-		confirmColor: '#e74c3c',
+		confirmColor: uiColors.danger,
 		success: (res) => {
 			if (res.confirm) {
 				doDeleteTask()
@@ -1518,7 +1519,7 @@ function delSubTask(id: string) {
 	uni.showModal({
 		title: '删除确认',
 		content: '确认删除此子任务吗？',
-		confirmColor: '#e74c3c',
+		confirmColor: uiColors.danger,
 		success: (res) => {
 			if (res.confirm) {
 				doDelSubTask(id)
@@ -1782,7 +1783,7 @@ function delComment(id: string) {
 	uni.showModal({
 		title: '删除确认',
 		content: '确认删除此评论吗？',
-		confirmColor: '#e74c3c',
+		confirmColor: uiColors.danger,
 		success: async (res) => {
 			if (res.confirm) {
 				try {
@@ -1968,7 +1969,7 @@ onUnload(() => {
 	/* #ifdef APP */
 	flex: 1;
 	/* #endif */
-	background-color: #f7f8fa;
+	background-color: var(--color-bg-page);
 	position: relative;
 }
 
@@ -2022,7 +2023,7 @@ onUnload(() => {
 	margin-left: 12px;
 	font-size: 18px;
 	font-weight: 600;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 .pc-header-right {
@@ -2056,7 +2057,7 @@ onUnload(() => {
 
 /* ===== 卡片样式 ===== */
 .card {
-	background-color: #ffffff;
+	background-color: var(--color-bg-card);
 	border-radius: 12px;
 	margin-bottom: 16px;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
@@ -2069,14 +2070,14 @@ onUnload(() => {
 	flex-direction: row;
 	align-items: center;
 	padding: 16px 20px;
-	border-bottom: 1px solid #f0f0f0;
+	border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .card-title {
 	margin-left: 8px;
 	font-size: 15px;
 	font-weight: 600;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 .card-badge {
@@ -2116,7 +2117,7 @@ onUnload(() => {
 	align-items: center;
 	padding: 12px 16px;
 	margin-bottom: 16px;
-	background-color: #fff;
+	background-color: var(--color-bg-card);
 	border-radius: 8px;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 	transition: all 0.2s ease;
@@ -2124,7 +2125,7 @@ onUnload(() => {
 
 .parent-task-label {
 	font-size: 12px;
-	color: #fff;
+	color: var(--color-white);
 	background-color: var(--color-primary);
 	padding: 2px 8px;
 	border-radius: 4px;
@@ -2181,12 +2182,12 @@ onUnload(() => {
 	margin-left: 12px;
 	font-size: 20px;
 	font-weight: 600;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 	line-height: 1.4;
 }
 
 .task-completed {
-	color: #9ca3af;
+	color: var(--color-text-muted);
 	text-decoration-line: line-through;
 }
 
@@ -2222,7 +2223,7 @@ onUnload(() => {
 }
 
 .meta-item-mobile {
-	border-bottom: 1px solid #f0f0f0;
+	border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .meta-item-spaced {
@@ -2238,7 +2239,7 @@ onUnload(() => {
 .meta-label-text {
 	margin-left: 6px;
 	font-size: 13px;
-	color: #6c757d;
+	color: var(--color-text-secondary);
 	white-space: nowrap;
 }
 
@@ -2252,7 +2253,7 @@ onUnload(() => {
 	flex-direction: row;
 	align-items: center;
 	padding: 6px 12px;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 	border-radius: 20px;
 	transition: all 0.2s ease;
 }
@@ -2283,7 +2284,7 @@ onUnload(() => {
 	/* #ifndef APP */
 	max-height: 90%;
 	/* #endif */
-	background-color: #fff;
+	background-color: var(--color-bg-card);
 	border-radius: 12px;
 	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
 	overflow: hidden;
@@ -2295,7 +2296,7 @@ onUnload(() => {
 	align-items: center;
 	flex-shrink: 0;
 	padding: 12px 16px;
-	border-bottom: 1px solid #f0f0f0;
+	border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .assignee-search-input {
@@ -2349,7 +2350,7 @@ onUnload(() => {
 }
 
 .avatar-letter {
-	color: #fff;
+	color: var(--color-white);
 	font-size: 14px;
 	font-weight: 600;
 }
@@ -2361,7 +2362,7 @@ onUnload(() => {
 	white-space: nowrap;
 	text-overflow: ellipsis;
 	font-size: 14px;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 .meta-picker-check {
@@ -2387,7 +2388,7 @@ onUnload(() => {
 }
 
 .avatar-text {
-	color: #fff;
+	color: var(--color-white);
 	font-size: 12px;
 	font-weight: 600;
 }
@@ -2407,7 +2408,7 @@ onUnload(() => {
 .assignee-name {
 	margin: 0 8px;
 	font-size: 14px;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 .meta-select {
@@ -2429,7 +2430,7 @@ onUnload(() => {
 	align-items: center;
 	justify-content: center;
 	border-radius: 50%;
-	background-color: #f0f0f0;
+	background-color: var(--color-surface-muted);
 	flex-shrink: 0;
 }
 
@@ -2437,14 +2438,14 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	padding: 6px 12px;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 	border-radius: 6px;
 	transition: all 0.2s ease;
 }
 
 .deadline-text {
 	font-size: 14px;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 .deadline-overdue {
@@ -2452,7 +2453,7 @@ onUnload(() => {
 }
 
 .deadline-text-overdue {
-	color: #e74c3c;
+	color: var(--color-danger);
 }
 
 /* ===== 优先级标签 ===== */
@@ -2594,7 +2595,7 @@ onUnload(() => {
 	align-items: center;
 	justify-content: center;
 	padding: 12px 8px;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 	border-radius: 8px;
 	transition: all 0.25s ease;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
@@ -2613,7 +2614,7 @@ onUnload(() => {
 	align-items: center;
 	justify-content: center;
 	margin-bottom: 10px;
-	background-color: #e9ecef;
+	background-color: var(--color-gray-2);
 }
 
 .file-type-icon {
@@ -2685,7 +2686,7 @@ onUnload(() => {
 
 .file-action--danger {
 	margin-left: 8px;
-	color: #e74c3c;
+	color: var(--color-danger);
 }
 
 .attachment-item {
@@ -2694,7 +2695,7 @@ onUnload(() => {
 	align-items: center;
 	justify-content: space-between;
 	padding: 10px 14px;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 	border-radius: 8px;
 	transition: all 0.2s ease;
 }
@@ -2707,7 +2708,7 @@ onUnload(() => {
 
 .attachment-name {
 	font-size: 14px;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 .attachment-actions {
@@ -2722,7 +2723,7 @@ onUnload(() => {
 }
 
 .attachment-action--danger {
-	color: #e74c3c;
+	color: var(--color-danger);
 }
 
 .upload-btn {
@@ -2747,7 +2748,7 @@ onUnload(() => {
 
 .empty-text {
 	text-align: center;
-	color: #9ca3af;
+	color: var(--color-text-muted);
 	font-size: 14px;
 }
 
@@ -2764,7 +2765,7 @@ onUnload(() => {
 	align-items: center;
 	justify-content: space-between;
 	padding: 12px 0;
-	border-bottom: 1px solid #f0f0f0;
+	border-bottom: 1px solid var(--color-border-subtle);
 	transition: all 0.2s ease;
 	overflow: visible;
 }
@@ -2794,13 +2795,13 @@ onUnload(() => {
 
 .subtask-title {
 	font-size: 14px;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 	line-height: 1.5;
 }
 
 .subtask-completion {
 	font-size: 12px;
-	color: #9ca3af;
+	color: var(--color-text-muted);
 	margin-top: 4px;
 }
 
@@ -2813,13 +2814,13 @@ onUnload(() => {
 
 .subtask-deadline {
 	padding: 4px 8px;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 	border-radius: 4px;
 }
 
 .subtask-date-text {
 	font-size: 12px;
-	color: #6c757d;
+	color: var(--color-text-secondary);
 }
 
 .subtask-assignee {
@@ -2871,7 +2872,7 @@ onUnload(() => {
 	border: 2px solid var(--color-primary);
 	border-radius: 4px;
 	flex-shrink: 0;
-	background-color: #fff;
+	background-color: var(--color-bg-card);
 }
 
 /* ===== 评论列表 ===== */
@@ -2899,7 +2900,7 @@ onUnload(() => {
 	flex-direction: row;
 	align-items: center;
 	justify-content: center;
-	color: #ffffff;
+	color: var(--color-white);
 	font-size: 14px;
 	font-weight: 600;
 	flex-shrink: 0;
@@ -2908,7 +2909,7 @@ onUnload(() => {
 .comment-content {
 	flex: 1;
 	margin-left: 12px;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 	border-radius: 8px;
 	padding: 12px 16px;
 }
@@ -2924,7 +2925,7 @@ onUnload(() => {
 .comment-author {
 	font-size: 13px;
 	font-weight: 600;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 .comment-actions {
@@ -2950,7 +2951,7 @@ onUnload(() => {
 
 /* ===== 评论表单 ===== */
 .comment-form {
-	border-top: 1px solid #f0f0f0;
+	border-top: 1px solid var(--color-border-subtle);
 	padding-top: 16px;
 }
 
@@ -2969,7 +2970,7 @@ onUnload(() => {
 	margin-top: 12px;
 	padding: 10px 24px;
 	background-image: var(--theme-gradient-primary);
-	color: #ffffff;
+	color: var(--color-white);
 	border: none;
 	border-radius: 8px;
 	font-size: 14px;
@@ -2984,8 +2985,8 @@ onUnload(() => {
 	left: 0;
 	right: 0;
 	margin-bottom: 8px;
-	background-color: #ffffff;
-	border: 1px solid #e9ecef;
+	background-color: var(--color-bg-card);
+	border: 1px solid var(--color-border);
 	border-radius: 8px;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 	max-height: 300px;
@@ -2999,14 +3000,14 @@ onUnload(() => {
 	align-items: center;
 	justify-content: space-between;
 	padding: 12px 16px;
-	border-bottom: 1px solid #e9ecef;
+	border-bottom: 1px solid var(--color-border);
 	background-color: #f8f9fa;
 }
 
 .mention-list-title {
 	font-size: 14px;
 	font-weight: 600;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 .mention-empty {
@@ -3016,7 +3017,7 @@ onUnload(() => {
 
 .mention-empty-text {
 	text-align: center;
-	color: #6c757d;
+	color: var(--color-text-secondary);
 	font-size: 14px;
 }
 
@@ -3047,7 +3048,7 @@ onUnload(() => {
 
 .mention-name {
 	font-size: 14px;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 	flex: 1;
 }
 
@@ -3066,14 +3067,14 @@ onUnload(() => {
 	flex-shrink: 0;
 	padding: 20px;
 	align-items: center;
-	border-bottom: 1px solid #f0f0f0;
+	border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .popup-title {
 	text-align: center;
 	font-size: 16px;
 	font-weight: 600;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 .popup-body {
@@ -3108,7 +3109,7 @@ onUnload(() => {
 	flex-shrink: 0;
 	justify-content: center;
 	padding: 16px 20px;
-	border-top: 1px solid #f0f0f0;
+	border-top: 1px solid var(--color-border-subtle);
 }
 
 .popup-btn {
@@ -3123,13 +3124,13 @@ onUnload(() => {
 .popup-btn--primary {
 	margin-right: 12px;
 	background-image: var(--theme-gradient-primary);
-	color: #ffffff;
+	color: var(--color-white);
 	border: none;
 }
 
 .popup-btn--default {
-	background-color: #f7f8fa;
-	color: #6c757d;
+	background-color: var(--color-gray-1);
+	color: var(--color-text-secondary);
 	border: 1px solid #e0e0e0;
 }
 
@@ -3144,7 +3145,7 @@ onUnload(() => {
 	flex-direction: row;
 	align-items: flex-start;
 	padding: 12px 0;
-	border-bottom: 1px solid #f0f0f0;
+	border-bottom: 1px solid var(--color-border-subtle);
 	position: relative;
 }
 
@@ -3159,7 +3160,7 @@ onUnload(() => {
 	top: 36px;
 	bottom: -12px;
 	width: 2px;
-	background-color: #e9ecef;
+	background-color: var(--color-border);
 }
 
 .activity-icon {
@@ -3179,11 +3180,11 @@ onUnload(() => {
 }
 
 .activity-icon--update {
-	background-image: linear-gradient(to bottom right, #3498db, #2980b9);
+	background-image: var(--theme-gradient-log-update);
 }
 
 .activity-icon--delete {
-	background-image: linear-gradient(to bottom right, #e74c3c, #c0392b);
+	background-image: var(--theme-gradient-log-delete);
 }
 
 .activity-icon--complete {
@@ -3217,7 +3218,7 @@ onUnload(() => {
 
 .activity-time {
 	font-size: 12px;
-	color: #9ca3af;
+	color: var(--color-text-muted);
 }
 
 /* ===== 加载和错误状态 ===== */
@@ -3238,7 +3239,7 @@ onUnload(() => {
 
 .error-text {
 	margin-left: 12px;
-	color: #e74c3c;
+	color: var(--color-danger);
 	font-size: 14px;
 }
 
@@ -3258,7 +3259,7 @@ onUnload(() => {
 	flex-direction: row;
 	align-items: center;
 	padding: 6px 12px;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 	border-radius: 8px;
 	transition: all 0.2s ease;
 }
@@ -3266,7 +3267,7 @@ onUnload(() => {
 .group-name {
 	margin-right: 8px;
 	font-size: 14px;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 /* ===== 响应式优化 ===== */
@@ -3307,7 +3308,7 @@ onUnload(() => {
 	bottom: 0;
 	left: 0;
 	right: 0;
-	background-color: #ffffff;
+	background-color: var(--color-bg-card);
 	border-top: 1px solid #e8e8e8;
 	padding: 8px 12px;
 	padding-bottom: calc(8px + env(safe-area-inset-bottom));
@@ -3318,7 +3319,7 @@ onUnload(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 	border-radius: 20px;
 	padding: 6px 8px 6px 12px;
 }
@@ -3346,7 +3347,7 @@ onUnload(() => {
 }
 
 .mp-send-text {
-	color: #ffffff;
+	color: var(--color-white);
 	font-size: 13px;
 	font-weight: 500;
 }
@@ -3362,8 +3363,8 @@ onUnload(() => {
 }
 
 .mp-mention-list {
-	background-color: #ffffff;
-	border-top: 1px solid #f0f0f0;
+	background-color: var(--color-bg-card);
+	border-top: 1px solid var(--color-border-subtle);
 	margin-bottom: 8px;
 	border-radius: 8px;
 	overflow: hidden;
@@ -3376,7 +3377,7 @@ onUnload(() => {
 	align-items: center;
 	justify-content: space-between;
 	padding: 8px 12px;
-	border-bottom: 1px solid #f0f0f0;
+	border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .mp-mention-title {
@@ -3419,7 +3420,7 @@ onUnload(() => {
 }
 
 .mp-avatar-text {
-	color: #ffffff;
+	color: var(--color-white);
 	font-size: 13px;
 }
 
@@ -3546,7 +3547,7 @@ onUnload(() => {
 	}
 
 	.image-delete:hover {
-		background: #e74c3c;
+		background: var(--color-danger);
 	}
 
 	.file-attachment-item:hover {
@@ -3617,11 +3618,11 @@ onUnload(() => {
 	}
 
 	.popup-btn--default:hover {
-		background-color: #e9ecef;
+		background-color: var(--color-gray-2);
 	}
 
 	.priority-selector:hover {
-		background-color: #f7f8fa;
+		background-color: var(--color-gray-1);
 	}
 }
 /* #endif */
@@ -3642,11 +3643,11 @@ onUnload(() => {
 }
 
 .mp-more-btn:active {
-	background-color: #f0f0f0;
+	background-color: var(--color-surface-muted);
 }
 
 .mp-mention-item:active {
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 }
 /* #endif */
 </style>

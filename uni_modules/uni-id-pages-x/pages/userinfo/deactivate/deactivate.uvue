@@ -54,7 +54,7 @@
 <style scoped>
 
 	.words {
-		color: #1f2d26;
+		color: var(--color-auth-text);
 		line-height: 26px;
 		font-size: 14px;
 	}
@@ -75,7 +75,7 @@
 		border-radius: 12px;
 		border: 1px solid var(--color-primary);
 		background-color: var(--color-primary);
-		color: #fff;
+		color: var(--color-white);
 		width: 46%;
 		height: 42px;
 		padding: 0;
@@ -85,6 +85,6 @@
 
 	.button-group-btn-next {
 		color: var(--color-accent-text);
-		background-color: #fff;
+		background-color: var(--color-bg-card);
 	}
 </style>

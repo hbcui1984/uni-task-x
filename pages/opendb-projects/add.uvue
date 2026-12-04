@@ -65,13 +65,13 @@
 </script>
 
 <style scoped>
-	.page { flex: 1; background-color: #f7f8fa; }
-	.card { display: flex; flex-direction: column; align-self: center; width: 100%; max-width: 800px; margin: 20px auto; padding: 24px 20px; border-radius: 12px; background-color: #ffffff; }
+	.page { flex: 1; background-color: var(--color-bg-page); }
+	.card { display: flex; flex-direction: column; align-self: center; width: 100%; max-width: 800px; margin: 20px auto; padding: 24px 20px; border-radius: 12px; background-color: var(--color-bg-card); }
 	.field { display: flex; flex-direction: column; }
 	.wide-field { flex-direction: row; align-items: center; }
-	.label { width: 90px; margin: 8px 0; font-size: 15px; color: #2c3e50; }
+	.label { width: 90px; margin: 8px 0; font-size: 15px; color: var(--color-text-primary); }
 	.input-box { display: flex; flex-direction: row; align-items: center; flex-grow: 1; padding: 0 10px; border: 1px solid #dce3df; border-radius: 6px; }
-	.name-input { flex: 1; height: 42px; font-size: 15px; color: #2c3e50; }
+	.name-input { flex: 1; height: 42px; font-size: 15px; color: var(--color-text-primary); }
 	.clear { padding: 8px; font-size: 13px; color: var(--color-primary-dark); }
-	.submit-btn { align-self: center; width: 200px; margin: 48px 0 0; border-radius: 6px; background-color: var(--color-primary); color: #ffffff; font-size: 16px; }
+	.submit-btn { align-self: center; width: 200px; margin: 48px 0 0; border-radius: 6px; background-color: var(--color-primary); color: var(--color-white); font-size: 16px; }
 </style>

@@ -25,7 +25,7 @@
 .auth-title {
 	font-size: 21px;
 	font-weight: 700;
-	color: #1f2d26;
+	color: var(--color-auth-text);
 	margin-bottom: 24px;
 }
 
@@ -46,7 +46,7 @@
 		width: 450px;
 		margin: 60px auto 32px;
 		padding: 30px 40px 36px;
-		background-color: #fff;
+		background-color: var(--color-bg-card);
 		border-radius: 10px;
 		box-shadow: 0 4px 24px rgba(30, 67, 47, 0.09);
 	}

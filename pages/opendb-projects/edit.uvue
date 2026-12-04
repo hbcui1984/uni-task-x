@@ -28,18 +28,18 @@
 								<view class="field-body column">
 									<view v-if="project.cover && project.cover.url" class="cover-box cover-preview column">
 										<image v-if="coverSrc" :src="coverSrc" mode="aspectFill" class="cover-image" />
-										<TaskGlyph v-else type="image" :size="32" color="#adb5bd" />
+										<TaskGlyph v-else type="image" :size="32" :color="uiColors.textTertiary" />
 										<view v-if="isManager" class="cover-actions row">
 											<button class="remove-cover remove-label" :disabled="!!busy" @click="removeCover">删除</button>
 										</view>
 									</view>
 									<view v-else-if="isManager" class="cover-box upload-zone column" @click="uploadCover">
-										<TaskGlyph type="image" :size="32" color="#adb5bd" />
+										<TaskGlyph type="image" :size="32" :color="uiColors.textTertiary" />
 										<button class="upload-label cover-pick" :disabled="!!busy" @click.stop="uploadCover">{{ busy === 'cover' ? '上传中...' : '点击上传封面' }}</button>
 										<text class="upload-hint">建议尺寸 400×300，支持 JPG/PNG，不超过 2MB</text>
 									</view>
 									<view v-else class="cover-box cover-empty column">
-										<TaskGlyph type="image" :size="32" color="#adb5bd" />
+										<TaskGlyph type="image" :size="32" :color="uiColors.textTertiary" />
 										<text class="empty-text">暂无封面</text>
 									</view>
 								</view>
@@ -102,7 +102,7 @@
 
 					<view v-if="isManager" class="section column">
 						<view class="section-heading row">
-							<TaskGlyph type="info-filled" :size="18" color="#e74c3c" />
+							<TaskGlyph type="info-filled" :size="18" :color="uiColors.danger" />
 							<text class="section-title danger-title">危险操作</text>
 						</view>
 						<view class="danger-item row">
@@ -139,6 +139,7 @@
 	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
 	import { themeColors, themeStyle } from '@/common/theme.js'
+	import { uiColors } from '@/common/color-tokens.js'
 	import { isProjectManager } from '@/utils/auth.js'
 	import { BREAKPOINTS } from '@/utils/responsive.js'
 	import { getAvatarText } from '@/utils/task.js'
@@ -374,7 +375,7 @@
 		return commitChange({
 			change: 'delete', message: '项目已删除', navigate: goToList,
 			confirmation: {
-				title: '确认删除', confirmText: '删除', confirmColor: '#e74c3c',
+				title: '确认删除', confirmText: '删除', confirmColor: uiColors.danger,
 				content: `确定要删除项目「${form.name}」吗？此操作不可恢复，项目下的所有任务、分组、日志都将被永久删除！`
 			},
 			async write() {
@@ -400,69 +401,69 @@
 <style scoped>
 	.column { display: flex; flex-direction: column; }
 	.row { display: flex; flex-direction: row; align-items: center; }
-	.page { flex: 1; min-height: 0; background-color: #f7f8fa; }
+	.page { flex: 1; min-height: 0; background-color: var(--color-bg-page); }
 	.page-scroll { flex: 1; }
 	.content { width: 100%; align-self: center; }
 	.pc-header { padding: 16px 20px; }
 	.back-button { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0 12px 0 0; padding: 0; border-radius: 8px; background-color: var(--color-bg-active); }
-	.pc-title { font-size: 18px; font-weight: 600; color: #2c3e50; }
-	.card { width: 100%; background-color: #ffffff; overflow: hidden; }
+	.pc-title { font-size: 18px; font-weight: 600; color: var(--color-text-primary); }
+	.card { width: 100%; background-color: var(--color-bg-card); overflow: hidden; }
 	.page-header { padding: 32px 24px 24px; background-color: var(--color-primary); background-image: var(--theme-gradient-primary); }
-	.header-title { font-size: 24px; font-weight: 600; color: #ffffff; }
+	.header-title { font-size: 24px; font-weight: 600; color: var(--color-white); }
 	.header-subtitle { margin-top: 8px; font-size: 14px; color: var(--color-bg-active); }
-	.section { padding: 24px; border-bottom: 1px solid #e9ecef; }
+	.section { padding: 24px; border-bottom: 1px solid var(--color-border); }
 	.section-heading { margin-bottom: 20px; }
-	.section-title { flex: 1; margin-left: 8px; font-size: 16px; font-weight: 600; color: #2c3e50; }
+	.section-title { flex: 1; margin-left: 8px; font-size: 16px; font-weight: 600; color: var(--color-text-primary); }
 	.field { display: flex; flex-direction: column; margin-bottom: 20px; }
 	.field-wide { flex-direction: row; align-items: flex-start; }
 	.label, .field-caption { flex-shrink: 0; min-width: 100px; margin: 8px 0; }
-	.label, .label-text { font-size: 14px; font-weight: 500; color: #2c3e50; }
-	.required { color: #e74c3c; }
+	.label, .label-text { font-size: 14px; font-weight: 500; color: var(--color-text-primary); }
+	.required { color: var(--color-danger); }
 	.field-body { flex-grow: 1; min-width: 0; }
 	.input-box { padding: 0 10px; border: 1px solid #dce3df; border-radius: 6px; }
-	.name-input { flex: 1; min-width: 0; height: 38px; font-size: 15px; color: #2c3e50; }
+	.name-input { flex: 1; min-width: 0; height: 38px; font-size: 15px; color: var(--color-text-primary); }
 	.clear-name { padding: 6px; font-size: 13px; color: var(--color-primary-dark); }
-	.description { width: 100%; height: 120px; padding: 12px; border: 1px solid #dce3df; border-radius: 6px; font-size: 14px; color: #2c3e50; }
-	.readonly-field { background-color: #f7f8fa; }
-	.save-button { width: 100%; margin: 16px 0 0; border-radius: 8px; background-color: var(--color-primary); color: #ffffff; font-size: 16px; }
-	.cover-box { width: 100%; max-width: 400px; height: 200px; margin: 0; border-radius: 8px; background-color: #f7f8fa; }
+	.description { width: 100%; height: 120px; padding: 12px; border: 1px solid #dce3df; border-radius: 6px; font-size: 14px; color: var(--color-text-primary); }
+	.readonly-field { background-color: var(--color-gray-1); }
+	.save-button { width: 100%; margin: 16px 0 0; border-radius: 8px; background-color: var(--color-primary); color: var(--color-white); font-size: 16px; }
+	.cover-box { width: 100%; max-width: 400px; height: 200px; margin: 0; border-radius: 8px; background-color: var(--color-gray-1); }
 	.cover-preview { position: relative; align-items: center; justify-content: center; overflow: hidden; }
 	.cover-image { width: 100%; height: 100%; }
 	.cover-actions { position: absolute; left: 0; right: 0; bottom: 0; justify-content: flex-end; padding: 12px; background-image: linear-gradient(to top, rgba(0,0,0,0.6), transparent); }
 	.remove-cover { justify-content: center; margin: 0; padding: 6px 12px; border-radius: 6px; background-color: rgba(0,0,0,0.45); }
-	.remove-label { margin-left: 4px; font-size: 13px; line-height: 20px; color: #ffffff; }
+	.remove-label { margin-left: 4px; font-size: 13px; line-height: 20px; color: var(--color-white); }
 	.upload-zone { align-items: center; justify-content: center; padding: 16px; border: 2px dashed #dee4e1; }
-	.cover-empty { align-items: center; justify-content: center; border: 1px solid #e9ecef; }
-	.upload-label { margin-top: 8px; font-size: 15px; line-height: 22px; color: #6c757d; }
+	.cover-empty { align-items: center; justify-content: center; border: 1px solid var(--color-border); }
+	.upload-label { margin-top: 8px; font-size: 15px; line-height: 22px; color: var(--color-text-secondary); }
 	.cover-pick { background-color: transparent; border-width: 0; }
 	.upload-hint { margin-top: 8px; font-size: 12px; line-height: 18px; text-align: center; color: #76818a; }
 	.stats-row { flex-wrap: wrap; margin: -6px; }
 	.stat-cell { width: 50%; padding: 6px; }
 	.stat-cell-wide { width: 25%; }
-	.stat-card { align-items: center; padding: 20px 6px; border-radius: 12px; background-color: var(--color-bg-active); background-image: linear-gradient(to bottom right, var(--color-bg-hover), var(--color-bg-active)); }
+	.stat-card { align-items: center; padding: 20px 6px; border-radius: 12px; background-color: var(--color-bg-active); background-image: var(--theme-gradient-accent-surface); }
 	.stat-value { margin-bottom: 8px; font-size: 28px; font-weight: 700; color: var(--color-primary); }
-	.stat-label, .member-count { font-size: 14px; color: #6c757d; }
-	.manage-button { margin: 0; padding: 0 14px; border-width: 1px; border-style: solid; border-color: var(--color-primary); border-radius: 6px; background-color: #ffffff; color: var(--color-primary-dark); font-size: 13px; }
-	.member-summary { flex-wrap: wrap; padding: 16px; border-radius: 8px; background-color: #f7f8fa; }
+	.stat-label, .member-count { font-size: 14px; color: var(--color-text-secondary); }
+	.manage-button { margin: 0; padding: 0 14px; border-width: 1px; border-style: solid; border-color: var(--color-primary); border-radius: 6px; background-color: var(--color-bg-card); color: var(--color-primary-dark); font-size: 13px; }
+	.member-summary { flex-wrap: wrap; padding: 16px; border-radius: 8px; background-color: var(--color-gray-1); }
 	.avatars { margin-right: 24px; }
-	.avatar { align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: -8px; border: 2px solid #ffffff; border-radius: 20px; background-color: var(--color-primary); background-image: var(--theme-gradient-primary); }
-	.avatar-more { background-color: #6c757d; background-image: linear-gradient(to bottom right, #6c757d, #495057); }
-	.avatar-text { font-size: 14px; font-weight: 600; color: #ffffff; }
-	.empty-members { align-items: center; padding: 24px; border-radius: 8px; background-color: #f7f8fa; }
+	.avatar { align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: -8px; border: 2px solid var(--color-white); border-radius: 20px; background-color: var(--color-primary); background-image: var(--theme-gradient-primary); }
+	.avatar-more { background-color: var(--color-gray-6); background-image: var(--theme-gradient-neutral); }
+	.avatar-text { font-size: 14px; font-weight: 600; color: var(--color-white); }
+	.empty-members { align-items: center; padding: 24px; border-radius: 8px; background-color: var(--color-gray-1); }
 	.empty-text { margin-top: 6px; font-size: 14px; color: #76818a; }
-	.danger-title { color: #e74c3c; }
-	.danger-item { justify-content: space-between; padding: 16px; border-radius: 8px; background-color: #f7f8fa; }
+	.danger-title { color: var(--color-danger); }
+	.danger-item { justify-content: space-between; padding: 16px; border-radius: 8px; background-color: var(--color-gray-1); }
 	.danger-info { flex: 1; min-width: 0; margin-right: 16px; }
-	.action-title { margin-bottom: 4px; font-size: 15px; font-weight: 600; color: #2c3e50; }
-	.action-desc { font-size: 13px; line-height: 20px; color: #6c757d; }
+	.action-title { margin-bottom: 4px; font-size: 15px; font-weight: 600; color: var(--color-text-primary); }
+	.action-desc { font-size: 13px; line-height: 20px; color: var(--color-text-secondary); }
 	.action-button { flex-shrink: 0; margin: 0; padding: 2px 16px; border-radius: 6px; font-size: 14px; }
 	.archive-button { border: 1px solid #f59e0b; background-color: #fef3c7; color: #a95d08; }
-	.restore-button { background-color: var(--color-primary); color: #ffffff; }
+	.restore-button { background-color: var(--color-primary); color: var(--color-white); }
 	.delete-item { margin-top: 12px; border: 1px solid #fecaca; background-color: #fef2f2; }
 	.delete-title { color: #dc2626; }
 	.delete-desc { color: #991b1b; }
 	.delete-button { border: 1px solid #ef4444; background-color: #fee2e2; color: #dc2626; }
-	.permission-notice { margin: 20px 24px; padding: 16px; border: 1px solid #f39c12; border-radius: 8px; background-color: #fff9e6; }
+	.permission-notice { margin: 20px 24px; padding: 16px; border: 1px solid var(--color-warning); border-radius: 8px; background-color: #fff9e6; }
 	.permission-text { flex: 1; margin-left: 10px; font-size: 14px; color: #a76508; }
 	.status { align-items: center; padding: 32px; }
 	/* #ifdef WEB */

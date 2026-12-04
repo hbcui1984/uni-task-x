@@ -21,7 +21,7 @@
 						<!-- #ifdef WEB -->
 						title="删除分组" aria-label="删除分组"
 						<!-- #endif -->
-						@click.stop="emit('delete-group', group)"><TaskGlyph type="trash" color="#e74c3c" /></view>
+						@click.stop="emit('delete-group', group)"><TaskGlyph type="trash" :color="uiColors.danger" /></view>
 				</view>
 			</view>
 			<view v-show="!collapsedGroups[group._id]" class="group-content">
@@ -35,7 +35,7 @@
 						</SwipeableTaskItem>
 						<view v-else class="pc-task-row" @click="emit('task-click', item._id)">
 							<!-- #ifdef WEB -->
-							<view class="drag-handle" data-sort-handle="true" title="拖动排序" @click.stop><TaskGlyph type="bars" :size="14" color="#9ca3af" /></view>
+							<view class="drag-handle" data-sort-handle="true" title="拖动排序" @click.stop><TaskGlyph type="bars" :size="14" :color="uiColors.textMuted" /></view>
 							<!-- #endif -->
 							<checkbox :checked="item.status === 2 || !!completing[item._id]" :color="themeColors.primary" @click.stop="finishTask(item._id)" />
 							<view class="task-title-row">
@@ -60,7 +60,7 @@
 									<!-- #ifdef WEB -->
 									title="删除任务" aria-label="删除任务"
 									<!-- #endif -->
-									@click.stop="emit('delete-task', item._id)"><TaskGlyph type="trash" :size="14" color="#e74c3c" /></view>
+									@click.stop="emit('delete-task', item._id)"><TaskGlyph type="trash" :size="14" :color="uiColors.danger" /></view>
 								<view class="hover-action"
 									<!-- #ifdef WEB -->
 									title="编辑任务" aria-label="编辑任务"
@@ -114,6 +114,7 @@
 </template>
 
 <script setup>
+import { uiColors } from '@/common/color-tokens.js'
 import TaskItem from '../TaskItem/TaskItem.uvue'
 import SwipeableTaskItem from './SwipeableTaskItem.uvue'
 import TaskGlyph from './TaskGlyph.uvue'
@@ -358,27 +359,27 @@ defineExpose({ closeAllDropdowns, closePriorityDropdown, closeAssigneeDropdown, 
 <style lang="scss" scoped>
 @import '@/common/_priority.scss';
 .task-list-container { display: flex; flex-direction: column; padding-bottom: 12px; position: relative; overflow: visible; }
-.task-group { display: flex; flex-direction: column; margin-bottom: 24px; background-color: #fff; border-radius: 8px; overflow: visible; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
-.group-header { display: flex; flex-direction: row; align-items: center; padding: 12px 16px; background-color: #f8faf8; border-bottom: 1px solid #e9ecef; border-left-width: 3px; border-left-style: solid; border-left-color: var(--color-primary); }
-.group-title { margin-left: 8px; font-size: 14px; font-weight: 600; color: #2c3e50; }
-.task-count { margin-left: 8px; flex: 1; font-size: 12px; color: #6c757d; }
+.task-group { display: flex; flex-direction: column; margin-bottom: 24px; background-color: var(--color-bg-card); border-radius: 8px; overflow: visible; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+.group-header { display: flex; flex-direction: row; align-items: center; padding: 12px 16px; background-color: #f8faf8; border-bottom: 1px solid var(--color-border); border-left-width: 3px; border-left-style: solid; border-left-color: var(--color-primary); }
+.group-title { margin-left: 8px; font-size: 14px; font-weight: 600; color: var(--color-text-primary); }
+.task-count { margin-left: 8px; flex: 1; font-size: 12px; color: var(--color-text-secondary); }
 .group-actions { display: flex; flex-direction: row; align-items: center; }
 .group-action-btn { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; }
 .group-content, .task-list, .task-item-wrapper { display: flex; flex-direction: column; overflow: visible; }
 .task-item-wrapper { position: relative; transition: transform 0.4s ease, opacity 0.4s ease; }
 .task-completing { opacity: 0; transform: translateX(50px); background-color: var(--color-accent-soft); }
-.empty-group-hint { padding: 16px; text-align: center; color: #9ca3af; font-size: 13px; }
-.pc-task-row { display: flex; flex-direction: row; align-items: center; padding: 12px 16px; border-bottom: 1px solid #f0f0f0; }
+.empty-group-hint { padding: 16px; text-align: center; color: var(--color-text-muted); font-size: 13px; }
+.pc-task-row { display: flex; flex-direction: row; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--color-border-subtle); }
 .drag-handle { padding: 4px; margin-right: 4px; }
 .task-title-row { display: flex; flex-direction: row; flex: 1; min-width: 0; align-items: center; margin-left: 8px; }
-.task-title { font-size: 14px; line-height: 21px; color: #2c3e50; font-weight: 500; flex-shrink: 1; }
-.completed-title { color: #9ca3af; text-decoration-line: line-through; }
+.task-title { font-size: 14px; line-height: 21px; color: var(--color-text-primary); font-weight: 500; flex-shrink: 1; }
+.completed-title { color: var(--color-text-muted); text-decoration-line: line-through; }
 .in-progress { margin-left: 6px; font-size: 11px; color: #53759a; }
 .subtask-badge { display: flex; flex-direction: row; align-items: center; margin-left: 8px; padding: 2px 8px; background-color: #f3f4f6; border-radius: 10px; }
-.subtask-count { font-size: 11px; font-weight: 500; color: #6c757d; margin-left: 4px; }
+.subtask-count { font-size: 11px; font-weight: 500; color: var(--color-text-secondary); margin-left: 4px; }
 .subtask-all-done { color: var(--color-primary); }
-.deadline { margin-left: 8px; min-width: 80px; padding: 4px 8px; border-radius: 6px; font-size: 12px; text-align: center; background-color: #f7f8fa; color: #6c757d; }
-.overdue { color: #e74c3c; background-color: #fdecea; }
+.deadline { margin-left: 8px; min-width: 80px; padding: 4px 8px; border-radius: 6px; font-size: 12px; text-align: center; background-color: var(--color-gray-1); color: var(--color-text-secondary); }
+.overdue { color: var(--color-danger); background-color: #fdecea; }
 .priority-tag { margin-left: 8px; width: 36px; padding: 2px 0; border-radius: 4px; text-align: center; font-size: 11px; font-weight: 500; }
 .priority-0 { background-color: $priority-0-bg; color: $priority-0-color; }
 .priority-1 { background-color: $priority-1-bg; color: $priority-1-color; }
@@ -388,12 +389,12 @@ defineExpose({ closeAllDropdowns, closePriorityDropdown, closeAssigneeDropdown, 
 .assignee { width: 28px; height: 28px; margin-left: 8px; border-radius: 14px; background-color: var(--color-bg-active); }
 .small-avatar { width: 24px; height: 24px; border-radius: 12px; }
 .member-avatar { width: 36px; height: 36px; border-radius: 18px; }
-.avatar-initial { color: #fff; font-size: 12px; font-weight: 600; }
+.avatar-initial { color: var(--color-white); font-size: 12px; font-weight: 600; }
 .task-hover-actions { display: flex; flex-direction: row; align-items: center; margin-left: 8px; padding: 4px; background-color: var(--color-primary); border-radius: 6px; }
-.hover-action { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 22px; height: 22px; margin: 0 2px; background-color: #fff; border-radius: 4px; }
+.hover-action { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 22px; height: 22px; margin: 0 2px; background-color: var(--color-bg-card); border-radius: 4px; }
 .dropdown-backdrop { position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 999; }
 .task-menu-open { z-index: 1000; }
-.task-item-dropdown { position: absolute; top: 100%; right: 0; z-index: 1001; display: flex; flex-direction: column; margin-top: 4px; background-color: #fff; border-radius: 10px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); overflow: hidden; }
+.task-item-dropdown { position: absolute; top: 100%; right: 0; z-index: 1001; display: flex; flex-direction: column; margin-top: 4px; background-color: var(--color-bg-card); border-radius: 10px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); overflow: hidden; }
 .priority-menu { width: 140px; padding: 8px 0; }
 .assignee-menu { width: 240px; }
 .menu-option { display: flex; flex-direction: row; align-items: center; padding: 10px 14px; }
@@ -401,7 +402,7 @@ defineExpose({ closeAllDropdowns, closePriorityDropdown, closeAssigneeDropdown, 
 .selected-option { background-color: var(--color-bg-active); }
 .priority-dot { width: 10px; height: 10px; border-radius: 5px; }
 .option-name { margin-left: 10px; flex: 1; font-size: 14px; color: #333; }
-.assignee-search { display: flex; flex-direction: row; align-items: center; padding: 12px 16px; border-bottom: 1px solid #f0f0f0; }
+.assignee-search { display: flex; flex-direction: row; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--color-border-subtle); }
 .search-input { flex: 1; margin: 0 8px; font-size: 14px; color: #333; }
 .quick-add-section { display: flex; flex-direction: row; padding: 12px 16px; }
 .quick-add-trigger { display: flex; flex-direction: row; align-items: center; padding: 6px 0; }

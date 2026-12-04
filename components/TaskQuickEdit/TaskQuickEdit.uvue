@@ -172,10 +172,10 @@ defineExpose({ openPriorityEditor, closePriorityPopup, openDeadlineEditor, close
 <style lang="scss" scoped>
 @import '@/common/_priority.scss';
 .editor-mask { position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 1001; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: rgba(0, 0, 0, 0.4); }
-.editor-panel { display: flex; flex-direction: column; width: 92%; max-width: 300px; background-color: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); }
+.editor-panel { display: flex; flex-direction: column; width: 92%; max-width: 300px; background-color: var(--color-bg-card); border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); }
 .priority-panel { max-width: 280px; }
 .editor-header { padding: 16px; align-items: center; border-bottom: 1px solid #f1f3f5; }
-.editor-title { font-size: 16px; font-weight: 600; color: #2c3e50; text-align: center; }
+.editor-title { font-size: 16px; font-weight: 600; color: var(--color-text-primary); text-align: center; }
 .priority-options { display: flex; flex-direction: column; padding: 8px 16px; }
 .priority-option { display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 10px 12px; margin: 4px 0; border-radius: 8px; }
 .priority-tag { padding: 4px 12px; border-radius: 6px; font-size: 13px; font-weight: 500; }
@@ -185,15 +185,15 @@ defineExpose({ openPriorityEditor, closePriorityPopup, openDeadlineEditor, close
 .priority-3 { background-color: $priority-3-bg; color: $priority-3-color; }
 .deadline-content { padding: 20px 16px; }
 .deadline-picker { display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px solid #dfe3e8; border-radius: 10px; background-color: #f8fbf9; }
-.deadline-value { font-size: 14px; color: #2c3e50; }
-.date-placeholder { color: #9ca3af; }
+.deadline-value { font-size: 14px; color: var(--color-text-primary); }
+.date-placeholder { color: var(--color-text-muted); }
 .assignee-option { display: flex; flex-direction: row; align-items: center; height: 52px; padding: 0 16px; }
 .selected-option { background-color: var(--color-bg-active); }
 .member-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 16px; }
 .empty-avatar { background-color: #f1f3f5; }
-.avatar-initial { font-size: 14px; color: #fff; font-weight: 500; }
-.member-name { flex: 1; margin-left: 12px; font-size: 14px; color: #2c3e50; }
+.avatar-initial { font-size: 14px; color: var(--color-white); font-weight: 500; }
+.member-name { flex: 1; margin-left: 12px; font-size: 14px; color: var(--color-text-primary); }
 .editor-footer { display: flex; flex-direction: row; padding: 12px 16px; border-top: 1px solid #f1f3f5; }
-.editor-button { flex: 1; height: 40px; line-height: 40px; font-size: 14px; color: #6c757d; background-color: #f7f8fa; border-radius: 8px; }
-.primary-button { margin-left: 12px; color: #fff; background-color: var(--color-primary); }
+.editor-button { flex: 1; height: 40px; line-height: 40px; font-size: 14px; color: var(--color-text-secondary); background-color: var(--color-gray-1); border-radius: 8px; }
+.primary-button { margin-left: 12px; color: var(--color-white); background-color: var(--color-primary); }
 </style>

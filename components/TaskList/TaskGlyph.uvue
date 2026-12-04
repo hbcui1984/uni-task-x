@@ -3,12 +3,13 @@
 </template>
 
 <script setup>
+import { uiColors } from '@/common/color-tokens.js'
 import { fontData } from '@/uni_modules/uni-icons/components/uni-icons/uniicons_file_vue.js'
 
 const props = defineProps({
 	type: { type: String, required: true },
 	size: { type: Number, default: 16 },
-	color: { type: String, default: '#6c757d' }
+	color: { type: String, default: uiColors.textSecondary }
 })
 const glyph = computed(() => fontData.find(item => item.font_class === props.type)?.unicode || '')
 </script>

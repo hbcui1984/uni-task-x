@@ -230,8 +230,8 @@
 
   .list {
     position: relative;
-    background-color: #fff;
-    border: 1px solid #d9e4db;
+    background-color: var(--color-bg-card);
+    border: 1px solid var(--color-auth-border);
     border-radius: 12px;
 
     &__item {
@@ -243,7 +243,7 @@
 
     &__title {
       flex: 1;
-      color: #1f2d26;
+      color: var(--color-auth-text);
     }
 
     &__text {

@@ -60,7 +60,7 @@
 		width: 30px;
 		height: 30px;
 		border-radius: 100px;
-		border: solid 1px #d9e4db;
+		border: 1px solid var(--color-auth-border);
 	}
 
 	.fab-login-logo-text {

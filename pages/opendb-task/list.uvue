@@ -60,7 +60,7 @@
 				:class="{ 'filter-trigger--active': hasActiveFilter }"
 				@click="openFilterPopup"
 			>
-				<uni-icons type="settings" size="18" color="#fff"></uni-icons>
+				<uni-icons type="settings" size="18" :color="uiColors.white"></uni-icons>
 				<view v-if="hasActiveFilter" class="filter-badge"></view>
 			</view>
 		</view>
@@ -78,12 +78,12 @@
 					:class="{ 'mobile-filter-btn--active': hasActiveFilter }"
 					@click="openFilterPopup"
 				>
-					<uni-icons type="settings" size="15" :color="hasActiveFilter ? themeColors.primary : '#6c757d'"></uni-icons>
-					<text class="mobile-btn-label" :style="{ color: hasActiveFilter ? themeColors.primary : '#6c757d' }">筛选</text>
+					<uni-icons type="settings" size="15" :color="hasActiveFilter ? themeColors.primary : uiColors.textSecondary"></uni-icons>
+					<text class="mobile-btn-label" :style="{ color: hasActiveFilter ? themeColors.primary : uiColors.textSecondary }">筛选</text>
 				</view>
 				<!-- #ifdef MP-WEIXIN -->
 				<view class="mobile-menu-btn" @click="openProjectMenu">
-					<uni-icons type="more-filled" size="15" color="#6c757d"></uni-icons>
+					<uni-icons type="more-filled" size="15" :color="uiColors.textSecondary"></uni-icons>
 					<text class="mobile-btn-label">更多</text>
 				</view>
 				<!-- #endif -->
@@ -91,7 +91,7 @@
 		</view>
 
 		<!-- 筛选弹出层 -->
-		<uni-popup ref="filterPopup" type="center" background-color="#fff">
+		<uni-popup ref="filterPopup" type="center" :background-color="uiColors.white">
 			<view class="filter-popup">
 				<view class="filter-popup__header">
 					<text class="filter-popup__title">筛选条件</text>
@@ -158,7 +158,7 @@
 				:class="{ 'bottom-link--narrow': isNarrowScreen }"
 				@click="openTaskHistory('list-archived')"
 			>
-				<uni-icons type="folder" size="16" color="#6c757d"></uni-icons>
+				<uni-icons type="folder" size="16" :color="uiColors.textSecondary"></uni-icons>
 				<text class="bottom-link-label" :class="{ 'bottom-link-label--narrow': isNarrowScreen }">已归档清单</text>
 			</view>
 			<view
@@ -190,7 +190,7 @@
 		<!-- #endif -->
 
 		<!-- 设置负责人弹出层 -->
-		<uni-popup ref="assigneePopup" type="center" background-color="#fff">
+		<uni-popup ref="assigneePopup" type="center" :background-color="uiColors.white">
 			<view class="assignee-popup">
 				<view class="popup-title">设置任务负责人</view>
 				<view class="popup-content">
@@ -208,7 +208,7 @@
 		</uni-popup>
 
 		<!-- 新增分组弹出层 -->
-		<uni-popup ref="addGroupPopup" type="center" background-color="#fff">
+		<uni-popup ref="addGroupPopup" type="center" :background-color="uiColors.white">
 			<view class="group-popup">
 				<view class="group-popup__title">新增任务分组</view>
 				<view class="group-popup__content">
@@ -222,7 +222,7 @@
 		</uni-popup>
 
 		<!-- 编辑分组弹出层 -->
-		<uni-popup ref="editGroupPopup" type="center" background-color="#fff">
+		<uni-popup ref="editGroupPopup" type="center" :background-color="uiColors.white">
 			<view class="group-popup">
 				<view class="group-popup__title">编辑任务分组</view>
 				<view class="group-popup__content">
@@ -241,6 +241,7 @@
 </template>
 
 <script setup lang="ts">
+	import { uiColors } from '@/common/color-tokens.js'
 	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
 	import TaskList from '@/components/TaskList/TaskList.uvue'
 	import TaskOptionPicker from '@/components/TaskList/TaskOptionPicker.uvue'
@@ -277,7 +278,7 @@
 
 	const fabPattern = computed(() => ({
 		buttonColor: themeColors.value.primary,
-		iconColor: '#fff'
+		iconColor: uiColors.white
 	}))
 
 	const state = reactive({
@@ -623,7 +624,7 @@
 			title: '删除确认',
 			content: `确定要删除任务"${taskName}"吗？此操作不可恢复。`,
 			confirmText: '删除',
-			confirmColor: '#e74c3c',
+			confirmColor: uiColors.danger,
 			success: (res) => {
 				if (res.confirm) {
 					doDeleteTask(taskId, taskName)
@@ -934,7 +935,7 @@
 			title: '删除确认',
 			content: content,
 			confirmText: '删除',
-			confirmColor: '#e74c3c',
+			confirmColor: uiColors.danger,
 			success: async (res) => {
 				if (res.confirm) {
 					try {
@@ -1143,7 +1144,7 @@
 	padding: 0;
 	border-radius: 28px;
 	background-color: var(--color-primary);
-	color: #fff;
+	color: var(--color-white);
 	font-size: 30px;
 	box-shadow: 0 4px 16px rgba(66, 185, 131, 0.4);
 }
@@ -1152,7 +1153,7 @@
 }
 /* #endif */
 .task-list-page {
-	background-color: #f7f8fa;
+	background-color: var(--color-bg-page);
 	/* #ifdef WEB || APP */
 	width: 100%;
 	/* #endif */
@@ -1219,7 +1220,7 @@
 .pc-title {
 	font-size: 18px;
 	font-weight: 600;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -1227,7 +1228,7 @@
 
 .pc-subtitle {
 	font-size: 12px;
-	color: #6c757d;
+	color: var(--color-text-secondary);
 	margin-top: 2px;
 }
 
@@ -1270,7 +1271,7 @@
 	align-items: center;
 	justify-content: center;
 	padding: 14px 20px;
-	background-color: #ffffff;
+	background-color: var(--color-bg-card);
 	border-radius: 10px;
 	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 	transition: all 0.25s ease;
@@ -1280,7 +1281,7 @@
 	margin-left: 8px;
 	font-size: 14px;
 	font-weight: 500;
-	color: #6c757d;
+	color: var(--color-text-secondary);
 }
 
 .completed-link-label {
@@ -1334,7 +1335,7 @@
 }
 
 .task-label__text {
-	color: #ffffff;
+	color: var(--color-white);
 	font-weight: 600;
 	font-size: 16px;
 }
@@ -1360,8 +1361,8 @@
 }
 
 .add-task-btn {
-	background-color: #ffffff;
-	border-color: #ffffff;
+	background-color: var(--color-bg-card);
+	border-color: var(--color-white);
 	color: var(--color-primary);
 	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
 }
@@ -1369,7 +1370,7 @@
 .add-group-btn {
 	margin-left: 10px;
 	background-color: rgba(255, 255, 255, 0.15);
-	color: #ffffff;
+	color: var(--color-white);
 	border: 1.5px solid rgba(255, 255, 255, 0.8);
 }
 
@@ -1414,13 +1415,13 @@
 	align-items: center;
 	justify-content: space-between;
 	padding: 16px 20px;
-	border-bottom: 1px solid #f0f0f0;
+	border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .filter-popup__title {
 	font-size: 16px;
 	font-weight: 600;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 .filter-popup__close {
@@ -1449,7 +1450,7 @@
 	/* #endif */
 	font-size: 13px;
 	font-weight: 500;
-	color: #6c757d;
+	color: var(--color-text-secondary);
 	margin-bottom: 8px;
 }
 
@@ -1461,7 +1462,7 @@
 	display: flex;
 	flex-direction: row;
 	padding: 16px 20px;
-	border-top: 1px solid #f0f0f0;
+	border-top: 1px solid var(--color-border-subtle);
 	background-color: #fafafa;
 }
 
@@ -1475,15 +1476,15 @@
 }
 
 .filter-popup__btn--reset {
-	background-color: #f7f8fa;
-	color: #6c757d;
-	border: 1px solid #e9ecef;
+	background-color: var(--color-gray-1);
+	color: var(--color-text-secondary);
+	border: 1px solid var(--color-border);
 }
 
 .filter-popup__btn--confirm {
 	margin-left: 12px;
 	background-color: var(--color-primary);
-	color: #ffffff;
+	color: var(--color-white);
 	border: none;
 }
 
@@ -1491,7 +1492,7 @@
 
 
 .error-message {
-	color: #e74c3c;
+	color: var(--color-danger);
 	text-align: center;
 	padding: 32px;
 	background-color: #fdecea;
@@ -1517,7 +1518,7 @@
 	justify-content: center;
 	font-weight: 600;
 	font-size: 17px;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 	margin-bottom: 24px;
 	padding-bottom: 16px;
 	border-bottom: 2px solid var(--color-bg-active);
@@ -1562,7 +1563,7 @@
 	font-weight: 600;
 	margin-bottom: 24px;
 	text-align: center;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 	padding-bottom: 16px;
 	border-bottom: 2px solid var(--color-bg-active);
 }
@@ -1600,13 +1601,13 @@
 .mobile-task-title {
 	font-size: 18px;
 	font-weight: 600;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 .task-total-count {
 	margin-left: 4px;
 	font-size: 14px;
-	color: #6c757d;
+	color: var(--color-text-secondary);
 	font-weight: 500;
 }
 
@@ -1623,7 +1624,7 @@
 	padding: 0 10px;
 	height: 32px;
 	border-radius: 16px;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 	transition: all 0.2s ease;
 }
 
@@ -1640,7 +1641,7 @@
 	padding: 0 10px;
 	height: 32px;
 	border-radius: 16px;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 }
 
 .mobile-menu-btn:active {
@@ -1651,7 +1652,7 @@
 .mobile-btn-label {
 	margin-left: 4px;
 	font-size: 13px;
-	color: #6c757d;
+	color: var(--color-text-secondary);
 	line-height: 1;
 }
 
@@ -1707,7 +1708,7 @@
 
 .add-group-btn:hover {
 	background-color: rgba(255, 255, 255, 0.25);
-	border-color: #ffffff;
+	border-color: var(--color-white);
 }
 
 .filter-trigger:hover {
@@ -1715,7 +1716,7 @@
 }
 
 .filter-popup__close:hover {
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 }
 
 .filter-popup__btn--reset:hover {
@@ -1780,12 +1781,12 @@
 
 /* ===== list.vue - uni-forms 样式优化 ===== */
 .task-list-page .uni-forms-item__label {
-	color: #2c3e50;
+	color: var(--color-text-primary);
 	font-weight: 500;
 }
 
 .task-list-page .uni-easyinput__content-input {
-	border-color: #e9ecef !important;
+	border-color: var(--color-border) !important;
 	border-radius: 6px !important;
 }
 
@@ -1796,7 +1797,7 @@
 
 /* ===== list.vue - uni-data-select 样式优化 ===== */
 .task-list-page .uni-stat__select {
-	border-color: #e9ecef !important;
+	border-color: var(--color-border) !important;
 	border-radius: 8px !important;
 }
 

@@ -181,7 +181,7 @@
 	}
 
 	.popup-content {
-		background-color: #FFF;
+		background-color: var(--color-bg-card);
 		padding-bottom: 0;
 		border-radius: 10px;
 		width: 84%;
@@ -197,7 +197,7 @@
 	}
 
 	.popup-title {
-		color: #1f2d26;
+		color: var(--color-auth-text);
 		font-size: 16px;
 		margin: 15px 0;
 		padding-left: 5px;

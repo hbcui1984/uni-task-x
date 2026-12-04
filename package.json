@@ -95,6 +95,7 @@
     "sortablejs": "^1.15.3"
   },
   "scripts": {
+    "theme:sync": "node scripts/sync-color-tokens.mjs",
     "test:unit": "vitest run --config vitest.config.js",
     "logcat:web": "uni-logcat web",
     "logcat:app-android": "uni-logcat app-android",

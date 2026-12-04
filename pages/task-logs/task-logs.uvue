@@ -301,26 +301,26 @@
 </script>
 
 <style scoped>
-	.task-logs { display: flex; flex-direction: column; flex: 1; background-color: #f7f8fa; }
+	.task-logs { display: flex; flex-direction: column; flex: 1; background-color: var(--color-bg-page); }
 	.log-feed { margin: 16px; }
 	.native-list { flex: 1; border-radius: 12px; }
 	.filter-bar { display: flex; flex-direction: row; align-items: center; justify-content: flex-end; width: 68%; max-width: 300px; }
-	.filter-chip { display: flex; flex-direction: row; align-items: center; flex-shrink: 1; min-width: 0; min-height: 40px; padding: 0 10px; margin-left: 6px; border: 1px solid #b7d8c4; border-radius: 16px; background-color: #ffffff; }
+	.filter-chip { display: flex; flex-direction: row; align-items: center; flex-shrink: 1; min-width: 0; min-height: 40px; padding: 0 10px; margin-left: 6px; border: 1px solid #b7d8c4; border-radius: 16px; background-color: var(--color-bg-card); }
 	.active-chip { background-color: var(--color-bg-active); border-color: var(--color-primary); }
 	.chip-text { flex-shrink: 1; min-width: 0; max-width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: #315c47; }
 	.arrow { flex-shrink: 0; margin-left: 4px; font-size: 14px; color: var(--color-accent-muted); }
 	.log-group { display: flex; flex-direction: column; }
 	.date-divider { display: flex; flex-direction: row; padding: 12px 20px; background-color: #eaf4ee; }
 	.date-text { color: #203d30; font-size: 14px; font-weight: bold; }
-	.log-row { display: flex; flex-direction: row; align-items: flex-start; padding: 14px 16px; background-color: #ffffff; border-bottom: 1px solid #e9ecef; }
+	.log-row { display: flex; flex-direction: row; align-items: flex-start; padding: 14px 16px; background-color: var(--color-bg-card); border-bottom: 1px solid var(--color-border); }
 	.log-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: 12px; border-radius: 18px; background-color: var(--color-bg-active); }
 	.action-icon { color: #50685b; font-size: 20px; }
 	.log-content { flex: 1; display: flex; flex-direction: column; }
 	.log-user { color: var(--color-primary-dark); font-weight: bold; font-size: 15px; margin-bottom: 6px; }
-	.log-detail { color: #2c3e50; font-size: 14px; line-height: 22px; margin-bottom: 6px; }
-	.log-project { color: #6c757d; font-size: 13px; margin-bottom: 4px; }
+	.log-detail { color: var(--color-text-primary); font-size: 14px; line-height: 22px; margin-bottom: 6px; }
+	.log-project { color: var(--color-text-secondary); font-size: 13px; margin-bottom: 4px; }
 	.log-time { color: #899497; font-size: 12px; }
-	.state-row { display: flex; flex-direction: row; justify-content: center; padding: 48px 16px; background-color: #ffffff; }
+	.state-row { display: flex; flex-direction: row; justify-content: center; padding: 48px 16px; background-color: var(--color-bg-card); }
 	.state-text { font-size: 15px; color: #808b90; }
 	.load-more { display: flex; flex-direction: row; justify-content: center; padding: 16px; }
 	.more-text { color: var(--color-primary-dark); font-size: 14px; }
@@ -328,18 +328,18 @@
 	.picker-panel {
 		display: flex;
 		flex-direction: column;
-		background-color: #ffffff;
+		background-color: var(--color-bg-card);
 		border-radius: 16px 16px 0 0;
 		/* #ifdef APP-IOS && VUE3-VAPOR */
 		padding-bottom: env(safe-area-inset-bottom);
 		/* #endif */
 	}
-	.picker-header { display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid #e9ecef; }
-	.picker-title { font-size: 16px; font-weight: bold; color: #2c3e50; }
-	.picker-close { padding: 6px; font-size: 14px; color: #6c757d; }
+	.picker-header { display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid var(--color-border); }
+	.picker-title { font-size: 16px; font-weight: bold; color: var(--color-text-primary); }
+	.picker-close { padding: 6px; font-size: 14px; color: var(--color-text-secondary); }
 	.picker-scroll { height: 280px; }
 	.picker-item { display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid #f1f3f2; }
-	.option-text { font-size: 15px; color: #2c3e50; }
+	.option-text { font-size: 15px; color: var(--color-text-primary); }
 	.selected-text { color: var(--color-primary-dark); }
 	.pressed { background-color: var(--color-bg-active); }
 	/* #ifndef APP */

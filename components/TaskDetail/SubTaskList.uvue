@@ -114,7 +114,7 @@ function handleDeleteSubTask(item) {
 .section-title {
 	font-weight: 600;
 	font-size: 16px;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 }
 
 .task-count {
@@ -134,19 +134,19 @@ function handleDeleteSubTask(item) {
 	gap: 12px;
 	margin-bottom: 16px;
 	padding: 12px;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 	border-radius: 8px;
-	border: 1px solid #e9ecef;
+	border: 1px solid var(--color-border);
 }
 
 .subtask-input {
 	flex: 1;
 	padding: 10px 14px;
-	border: 1px solid #e9ecef;
+	border: 1px solid var(--color-border);
 	border-radius: 6px;
 	font-size: 14px;
 	transition: all 0.25s ease;
-	background-color: #ffffff;
+	background-color: var(--color-bg-card);
 }
 
 .subtask-items {
@@ -161,9 +161,9 @@ function handleDeleteSubTask(item) {
 	justify-content: space-between;
 	align-items: center;
 	padding: 12px 16px;
-	background-color: #ffffff;
+	background-color: var(--color-bg-card);
 	border-radius: 8px;
-	border: 1px solid #e9ecef;
+	border: 1px solid var(--color-border);
 	transition: all 0.25s ease;
 }
 
@@ -176,13 +176,13 @@ function handleDeleteSubTask(item) {
 }
 
 .subtask-title {
-	color: #2c3e50;
+	color: var(--color-text-primary);
 	font-weight: 500;
 }
 
 .subtask-completed {
 	text-decoration: line-through;
-	color: #adb5bd;
+	color: var(--color-text-tertiary);
 	font-weight: 400;
 }
 
@@ -196,13 +196,13 @@ function handleDeleteSubTask(item) {
 .empty-state {
 	padding: 48px;
 	align-items: center;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 	border-radius: 8px;
-	border: 2px dashed #e9ecef;
+	border: 2px dashed var(--color-border);
 }
 
 .empty-text {
-	color: #adb5bd;
+	color: var(--color-text-tertiary);
 	font-size: 14px;
 }
 
@@ -215,8 +215,8 @@ function handleDeleteSubTask(item) {
 }
 
 .add-button-disabled {
-	background-color: #adb5bd;
-	border-color: #adb5bd;
+	background-color: var(--color-gray-5);
+	border-color: var(--color-gray-5);
 	opacity: 0.6;
 }
 

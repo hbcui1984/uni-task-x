@@ -21,9 +21,7 @@
 					<text class="menu-icon" :style="{ color: themeColors.primary }">{{ icon('color') }}</text>
 					<text class="menu-title theme-label">外观主题</text>
 					<button v-for="option in themeOptions" :key="option.id" class="theme-option"
-						:class="{ 'theme-option-active': option.id === activeTheme }" @click="chooseTheme(option.id)">
-						<text class="theme-option-label" :class="{ 'theme-option-label-active': option.id === activeTheme }">{{ option.label }}</text>
-					</button>
+						:class="{ 'theme-option-active': option.id === activeTheme }" @click="chooseTheme(option.id)">{{ option.label }}</button>
 				</view>
 			</view>
 			<view class="center-list">
@@ -174,23 +172,33 @@
 <style scoped>
 	@font-face { font-family: CenterIcons; src: url('../../uni_modules/uni-icons/components/uni-icons/uniicons.ttf'); }
 	.center-scroll { flex: 1; }
-	.center { display: flex; flex-direction: column; flex: 1; width: 100%; background-color: #f7f8fa; }
+	.center { display: flex; flex-direction: column; flex: 1; width: 100%; background-color: var(--color-bg-page); }
 	.profile-link { flex-shrink: 0; }
 	.avatar, .default-avatar { flex-shrink: 0; width: 52px; height: 52px; margin-left: 16px; border: 1px solid var(--color-accent-border); border-radius: 26px; }
 	.default-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; background-color: var(--color-bg-hover); }
 	.avatar-icon { font-family: CenterIcons; color: var(--color-accent-text); font-size: 30px; }
-	.center-list { display: flex; flex-direction: column; margin: 12px 16px 0; border-radius: 12px; background-color: #ffffff; overflow: hidden; }
+	.center-list { display: flex; flex-direction: column; margin: 12px 16px 0; border-radius: 12px; background-color: var(--color-bg-card); overflow: hidden; }
 	.menu-row { display: flex; flex-direction: row; align-items: center; min-height: 48px; padding: 0 16px; border-bottom: 1px solid #edf1ef; }
-	.menu-icon { font-family: CenterIcons; color: #6c757d; font-size: 20px; margin-right: 12px; }
-	.menu-title { flex: 1; font-size: 16px; color: #2c3e50; }
+	.menu-icon { font-family: CenterIcons; color: var(--color-gray-6); font-size: 20px; margin-right: 12px; }
+	.menu-title { flex: 1; font-size: 16px; color: var(--color-text-primary); }
 	.theme-row { flex-wrap: wrap; }
 	.theme-label { min-width: 64px; }
-	.theme-option { display: flex; flex-direction: row; align-items: center; justify-content: center; margin: 4px 0 4px 6px; padding: 0 8px; height: 36px; background-color: #f7f8fa; border: 1px solid #e9ecef; border-radius: 8px; }
-	.theme-option-active { border-color: var(--color-primary); background-color: var(--color-bg-hover); }
-	.theme-option-label { font-size: 13px; color: #6c757d; }
-	.theme-option-label-active { color: var(--color-accent-text); }
-	.version { font-size: 13px; color: #6c757d; }
-	.badge { margin-left: 6px; width: 8px; height: 8px; border-radius: 4px; background-color: #e74c3c; }
+	.theme-option {
+		margin: 4px 0 4px 6px;
+		padding: 0 8px;
+		height: 36px;
+		/* #ifndef APP-HARMONY */
+		line-height: 34px;
+		/* #endif */
+		font-size: 13px;
+		color: var(--color-text-secondary);
+		background-color: var(--color-gray-1);
+		border: 1px solid var(--color-border);
+		border-radius: 8px;
+	}
+	.theme-option-active { color: var(--color-accent-text); border-color: var(--color-primary); background-color: var(--color-bg-hover); }
+	.version { font-size: 13px; color: var(--color-text-secondary); }
+	.badge { margin-left: 6px; width: 8px; height: 8px; border-radius: 4px; background-color: var(--color-danger); }
 	.chevron { margin-left: 8px; font-size: 22px; color: #929d99; }
 	.pressed { background-color: var(--color-bg-active); }
 	/* #ifdef WEB */

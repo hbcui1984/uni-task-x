@@ -2,13 +2,13 @@
 	<view class="swipeable-item">
 		<view class="swipe-actions" :style="{ width: actionsWidth + 'px' }">
 			<view class="swipe-action swipe-complete" @click.stop="action('finish')">
-				<TaskGlyph type="checkmarkempty" :size="20" color="#fff" /><text class="swipe-label">完成</text>
+				<TaskGlyph type="checkmarkempty" :size="20" :color="uiColors.white" /><text class="swipe-label">完成</text>
 			</view>
 			<view class="swipe-action swipe-edit" @click.stop="action('edit')">
-				<TaskGlyph type="compose" :size="20" color="#fff" /><text class="swipe-label">编辑</text>
+				<TaskGlyph type="compose" :size="20" :color="uiColors.white" /><text class="swipe-label">编辑</text>
 			</view>
 			<view class="swipe-action swipe-delete" @click.stop="action('delete')">
-				<TaskGlyph type="trash" :size="20" color="#fff" /><text class="swipe-label">删除</text>
+				<TaskGlyph type="trash" :size="20" :color="uiColors.white" /><text class="swipe-label">删除</text>
 			</view>
 		</view>
 		<view class="swipe-content" :class="{ 'swipe-settled': !tracking }" :style="{ transform: 'translateX(' + offsetX + 'px)' }"
@@ -33,6 +33,7 @@
 </template>
 
 <script setup>
+import { uiColors } from '@/common/color-tokens.js'
 import TaskGlyph from './TaskGlyph.uvue'
 import { themeColors } from '@/common/theme.js'
 import { getPriorityText, getStatusText } from '@/utils/task.js'
@@ -117,14 +118,14 @@ defineExpose({ resetSwipe })
 
 <style lang="scss" scoped>
 @import '@/common/_priority.scss';
-.swipeable-item { position: relative; flex-direction: column; overflow: hidden; background-color: #fff; }
+.swipeable-item { position: relative; flex-direction: column; overflow: hidden; background-color: var(--color-bg-card); }
 .swipe-actions { position: absolute; top: 0; right: 0; bottom: 0; display: flex; flex-direction: row; align-items: stretch; }
 .swipe-action { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 60px; }
-.swipe-label { margin-top: 4px; font-size: 12px; color: #fff; }
+.swipe-label { margin-top: 4px; font-size: 12px; color: var(--color-white); }
 .swipe-complete { background-color: var(--color-primary); }
-.swipe-edit { background-color: #6c757d; }
-.swipe-delete { background-color: #e74c3c; }
-.swipe-content { position: relative; flex-direction: column; background-color: #fff; }
+.swipe-edit { background-color: var(--color-gray-6); }
+.swipe-delete { background-color: var(--color-danger); }
+.swipe-content { position: relative; flex-direction: column; background-color: var(--color-bg-card); }
 .swipe-settled { transition: transform 0.2s ease; }
 .swipe-cover { position: absolute; left: 0; top: 0; bottom: 0; right: 0; }
 /* #ifdef WEB */
@@ -132,11 +133,11 @@ defineExpose({ resetSwipe })
 /* #endif */
 .task-item-default { display: flex; flex-direction: row; align-items: center; padding: 14px 16px; }
 .task-info { flex: 1; flex-direction: column; min-width: 0; margin-left: 12px; }
-.task-title { font-size: 14px; color: #2c3e50; font-weight: 500; line-height: 20px; text-overflow: ellipsis; }
-.task-completed { color: #9ca3af; text-decoration-line: line-through; }
+.task-title { font-size: 14px; color: var(--color-text-primary); font-weight: 500; line-height: 20px; text-overflow: ellipsis; }
+.task-completed { color: var(--color-text-muted); text-decoration-line: line-through; }
 .task-meta { display: flex; flex-direction: row; align-items: center; margin-top: 6px; }
-.deadline { font-size: 12px; color: #6c757d; padding: 2px 8px; background-color: #f7f8fa; border-radius: 4px; margin-right: 8px; }
-.overdue { color: #e74c3c; background-color: #fdecea; }
+.deadline { font-size: 12px; color: var(--color-text-secondary); padding: 2px 8px; background-color: var(--color-gray-1); border-radius: 4px; margin-right: 8px; }
+.overdue { color: var(--color-danger); background-color: #fdecea; }
 .priority-tag { font-size: 11px; font-weight: 500; }
 .priority-0 { color: $priority-0-color; }
 .priority-1 { color: $priority-1-color; }

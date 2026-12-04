@@ -74,9 +74,9 @@ function handlePriorityChange(e) {
 	margin-top: 16px;
 	gap: 16px;
 	padding: 16px;
-	background-color: #f7f8fa;
+	background-color: var(--color-gray-1);
 	border-radius: 8px;
-	border: 1px solid #e9ecef;
+	border: 1px solid var(--color-border);
 }
 
 .info-item {
@@ -85,7 +85,7 @@ function handlePriorityChange(e) {
 	align-items: center;
 	gap: 8px;
 	padding: 8px 12px;
-	background-color: #ffffff;
+	background-color: var(--color-bg-card);
 	border-radius: 6px;
 	transition: all 0.25s ease;
 	border: 1px solid transparent;
@@ -104,7 +104,7 @@ function handlePriorityChange(e) {
 .info-picker {
 	padding: 6px 12px;
 	cursor: pointer;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 	font-weight: 500;
 	border-radius: 4px;
 	transition: all 0.25s ease;
@@ -116,7 +116,7 @@ function handlePriorityChange(e) {
 }
 
 .deadline-overdue {
-	color: #e74c3c;
+	color: var(--color-danger);
 	font-weight: 600;
 }
 

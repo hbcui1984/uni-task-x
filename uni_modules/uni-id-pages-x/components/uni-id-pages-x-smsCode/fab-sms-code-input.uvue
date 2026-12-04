@@ -157,7 +157,7 @@
 
 <style lang="scss" scoped>
 	.sms-code-content {
-		background-color: #FFF;
+		background-color: var(--color-bg-card);
 		width: 88%;
 		max-width: 360px;
 		justify-content: center;
@@ -168,7 +168,7 @@
 	.sms-code-title,
 	.sms-code-tip {
 		text-align: left;
-		color: #1f2d26;
+		color: var(--color-auth-text);
 	}
 
 	.sms-code-tip {
@@ -186,7 +186,7 @@
 	.code-input-list-item {
 		width: 14%;
 		height: 40px;
-		border: 1px solid #d9e4db;
+		border: 1px solid var(--color-auth-border);
 		border-radius: 8px;
 		margin: 14px 0;
 		text-align: center;

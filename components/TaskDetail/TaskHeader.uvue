@@ -10,14 +10,15 @@
 				</checkbox-group>
 			</view>
 			<view class="action-buttons">
-				<uni-icons type="compose" color="#6c757d" @click="emit('edit')" class="action-icon"></uni-icons>
-				<uni-icons type="trash" color="#6c757d" @click="emit('delete')" class="action-icon"></uni-icons>
+				<uni-icons type="compose" :color="uiColors.textSecondary" @click="emit('edit')" class="action-icon"></uni-icons>
+				<uni-icons type="trash" :color="uiColors.textSecondary" @click="emit('delete')" class="action-icon"></uni-icons>
 			</view>
 		</view>
 	</view>
 </template>
 
 <script setup>
+import { uiColors } from '@/common/color-tokens.js'
 import { themeColors } from '@/common/theme.js'
 
 const props = defineProps({
@@ -69,7 +70,7 @@ function handleStatusChange(e) {
 .title-text {
 	font-size: 20px;
 	font-weight: 600;
-	color: #2c3e50;
+	color: var(--color-text-primary);
 	line-height: 28px;
 	word-break: break-word;
 }
@@ -82,7 +83,7 @@ function handleStatusChange(e) {
 }
 
 .action-icon {
-	color: #6c757d;
+	color: var(--color-text-secondary);
 	cursor: pointer;
 	transition: all 0.25s ease;
 	padding: 6px;

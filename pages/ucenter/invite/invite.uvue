@@ -84,12 +84,12 @@
 	.invite { display: flex; flex-direction: column; flex: 1; min-height: 100%; }
 	.app-info { display: flex; flex-direction: column; align-items: center; margin-top: 100px; }
 	.logo-img { width: 80px; height: 80px; border-radius: 15px; }
-	.app-name { margin-top: 20px; color: #2c3e50; font-size: 22px; font-weight: bold; }
+	.app-name { margin-top: 20px; color: var(--color-text-primary); font-size: 22px; font-weight: bold; }
 	.tip { margin-top: 10px; font-size: 14px; color: #526367; }
 	.download { display: flex; flex-direction: row; align-items: center; justify-content: center; min-height: 40px; min-width: 100px; margin: 26px 0 12px; padding: 0 14px; border-radius: 22px; background-color: #2a9839; }
 	.download-pressed { background-color: #247e31; }
 	.icon { width: 18px; height: 20px; margin-right: 6px; }
-	.download-text { color: #ffffff; font-size: 16px; }
+	.download-text { color: var(--color-white); font-size: 16px; }
 	.copyright { position: fixed; bottom: 20px; left: 0; right: 0; text-align: center; color: #808b90; font-size: 13px; }
 	/* #ifdef WEB */
 	.mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: row; align-items: flex-start; justify-content: flex-end; z-index: 10; background-color: rgba(0,0,0,0.6); }

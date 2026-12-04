@@ -241,27 +241,27 @@ onUnload(() => { requestId++ })
 </script>
 
 <style scoped>
-.container { display: flex; flex-direction: column; flex: 1; background-color: #f7f8fa; }
+.container { display: flex; flex-direction: column; flex: 1; background-color: var(--color-bg-page); }
 .body { display: flex; flex-direction: column; flex: 1; padding: 16px; }
-.filter-bar { display: flex; flex-direction: row; align-items: center; padding: 12px 16px; margin-bottom: 16px; background-color: #ffffff; border-radius: 12px; }
-.filter-label, .count { font-size: 14px; color: #6c757d; }
-.filter-value { min-width: 100px; margin-left: 8px; padding: 6px 12px; color: #2c3e50; font-size: 14px; border: 1px solid #dfe6e3; border-radius: 8px; }
+.filter-bar { display: flex; flex-direction: row; align-items: center; padding: 12px 16px; margin-bottom: 16px; background-color: var(--color-bg-card); border-radius: 12px; }
+.filter-label, .count { font-size: 14px; color: var(--color-text-secondary); }
+.filter-value { min-width: 100px; margin-left: 8px; padding: 6px 12px; color: var(--color-text-primary); font-size: 14px; border: 1px solid #dfe6e3; border-radius: 8px; }
 .count { flex: 1; text-align: right; }
 .task-list { flex: 1; }
 .date-group { display: flex; flex-direction: column; }
 .date-divider { display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 16px; background-color: var(--color-primary-dark); }
-.date-label { color: #ffffff; font-size: 14px; font-weight: 600; }
-.date-count { color: #ffffff; font-size: 12px; }
-.task-item { display: flex; flex-direction: row; align-items: flex-start; padding: 16px; border-bottom: 1px solid #edf0ee; background-color: #ffffff; }
+.date-label { color: var(--color-white); font-size: 14px; font-weight: 600; }
+.date-count { color: var(--color-white); font-size: 12px; }
+.task-item { display: flex; flex-direction: row; align-items: flex-start; padding: 16px; border-bottom: 1px solid #edf0ee; background-color: var(--color-bg-card); }
 .check { width: 32px; height: 32px; line-height: 32px; text-align: center; border-radius: 16px; background-color: #e6fcf5; color: #28724e; }
 .task-content { display: flex; flex-direction: column; flex: 1; margin: 0 10px; }
-.task-title { font-size: 15px; color: #2c3e50; }
+.task-title { font-size: 15px; color: var(--color-text-primary); }
 .meta { display: flex; flex-direction: row; flex-wrap: wrap; margin-top: 6px; }
-.meta-text, .assignee { font-size: 12px; margin-right: 12px; color: #6c757d; }
+.meta-text, .assignee { font-size: 12px; margin-right: 12px; color: var(--color-text-secondary); }
 .assignee, .restore, .link { color: #28724e; }
 .restore { padding: 8px; font-size: 13px; }
-.empty-state { display: flex; flex-direction: column; align-items: center; padding: 56px 16px; background-color: #ffffff; border-radius: 12px; }
-.hint, .load-more { font-size: 14px; color: #6c757d; }
+.empty-state { display: flex; flex-direction: column; align-items: center; padding: 56px 16px; background-color: var(--color-bg-card); border-radius: 12px; }
+.hint, .load-more { font-size: 14px; color: var(--color-text-secondary); }
 .load-more { padding: 16px; text-align: center; }
 /* #ifndef APP */
 .date-divider { position: sticky; top: 0; z-index: 1; }

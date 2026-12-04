@@ -15,9 +15,10 @@
 /* 颜色变量 */
 
 @import '@/uni_modules/uni-scss/variables.scss';
+@import '@/common/_color-tokens.scss';
 
 /* 行为相关颜色 */
-$uni-color-primary: #42b983;
+$uni-color-primary: $task-brand-primary;
 $uni-color-success: #18bc37;
 $uni-color-warning: #f3a73f;
 $uni-color-error: #e43d33;

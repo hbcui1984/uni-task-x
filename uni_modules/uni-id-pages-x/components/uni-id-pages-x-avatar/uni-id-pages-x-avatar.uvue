@@ -121,7 +121,7 @@
 
 <style scoped>
 	.avatar-box-root {
-		background-color: #fff;
+		background-color: var(--color-bg-card);
 	}
 
 	.box {
@@ -150,6 +150,6 @@
 	}
 
 	.showBorder {
-		border: solid 1px #d9e4db;
+		border: 1px solid var(--color-auth-border);
 	}
 </style>

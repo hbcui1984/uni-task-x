@@ -7,72 +7,7 @@
 
 /* ===== CSS 变量定义 ===== */
 @mixin theme-tokens {
-	/* 主色系 */
-	--color-primary: #{$uni-color-primary};
-	--color-primary-light: #5fd89f;
-	--color-primary-lighter: #7de3b3;
-	--color-primary-dark: #359568;
-	--color-primary-darker: #2a7a53;
-	--color-primary-rgb: #{red($uni-color-primary)}, #{green($uni-color-primary)}, #{blue($uni-color-primary)};
-	--color-accent-soft: #d1f7e8;
-	--color-accent-text: #23744e;
-	--color-accent-strong: #216144;
-	--color-accent-muted: #3f6855;
-	--color-accent-border: #b7d8c4;
-	--color-accent-a12: #{rgba($uni-color-primary, 0.12)};
-	--color-accent-a60: #{rgba($uni-color-primary, 0.6)};
-	--color-header-bg: #d8efe1;
-	--color-header-border: #c3dfce;
-	--color-header-title: #193d30;
-	--color-auth-bg-start: #f4f7f4;
-	--theme-gradient-auth: linear-gradient(to bottom, #f4f7f4, #eef3ef);
-	--theme-gradient-primary: linear-gradient(to bottom right, #{$uni-color-primary}, #359568);
-	--theme-gradient-secondary: linear-gradient(to bottom right, #{$uni-color-primary}, #35495e);
-	--theme-gradient-light: linear-gradient(to bottom right, #{$uni-color-primary}, #5fd89f);
-	--theme-gradient-header: linear-gradient(to right, #e3f4e9, #c8e9d6);
-
-
-	/* 辅助色 */
-	--color-secondary: #35495e;
-	--color-secondary-light: #4a5f7a;
-	--color-secondary-dark: #2c3e50;
-
-	/* 功能色 */
-	--color-success: #{$uni-color-primary};
-	--color-warning: #f39c12;
-	--color-danger: #e74c3c;
-	--color-info: #3498db;
-
-	/* 中性色 */
-	--color-white: #ffffff;
-	--color-black: #000000;
-	--color-gray-1: #f7f8fa;
-	--color-gray-2: #e9ecef;
-	--color-gray-3: #dee2e6;
-	--color-gray-4: #ced4da;
-	--color-gray-5: #adb5bd;
-	--color-gray-6: #6c757d;
-	--color-gray-7: #495057;
-	--color-gray-8: #343a40;
-	--color-gray-9: #212529;
-
-	/* 文字颜色 */
-	--color-text-primary: #2c3e50;
-	--color-text-secondary: #6c757d;
-	--color-text-tertiary: #adb5bd;
-	--color-text-disabled: #ced4da;
-
-	/* 背景色 */
-	--color-bg-page: #f7f8fa;
-	--color-bg-card: #ffffff;
-	--color-bg-hover: #f0fdf7;
-	--color-bg-active: #e6fcf5;
-	--color-bg-disabled: #e9ecef;
-
-	/* 边框色 */
-	--color-border: #e9ecef;
-	--color-border-light: #f7f8fa;
-	--color-border-dark: #dee2e6;
+	@include task-color-tokens;
 
 	/* 间距 */
 	--spacing-xs: 4px;
@@ -122,8 +57,6 @@
 	--shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
 	--shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
 	--shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-	--shadow-primary: 0 4px 14px 0 rgba(66, 185, 131, 0.2);
-	--shadow-primary-lg: 0 8px 24px 0 rgba(66, 185, 131, 0.25);
 
 	/* 过渡 */
 	--transition-fast: all 0.15s ease;

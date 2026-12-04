@@ -64,7 +64,7 @@
 
 <style scoped>
 	.dialog-box {
-		background-color: #FFF;
+		background-color: var(--color-bg-card);
 		width: 84%;
 		max-width: 360px;
 		border-radius: 12px;

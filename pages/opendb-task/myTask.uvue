@@ -347,20 +347,20 @@ onUnload(() => { requestId++ })
 </script>
 
 <style scoped>
-.my-task-page { flex: 1; display: flex; flex-direction: column; background-color: #f7f8fa; }
+.my-task-page { flex: 1; display: flex; flex-direction: column; background-color: var(--color-bg-page); }
 .body { flex: 1; display: flex; flex-direction: column; padding: 0 16px 16px; }
 .hero-total { display: flex; flex-direction: column; align-items: flex-end; margin-left: 16px; }
 .hero-number { font-size: 38px; line-height: 42px; font-weight: 700; color: var(--color-accent-strong); }
 .hero-unit { font-size: 13px; line-height: 18px; color: var(--color-accent-muted); }
 .task-list { flex: 1; }
 .empty-state { display: flex; flex-direction: column; align-items: center; padding: 64px 16px; }
-.empty-text { font-size: 15px; color: #6c757d; }
+.empty-text { font-size: 15px; color: var(--color-text-secondary); }
 .hint { margin-top: 8px; font-size: 13px; color: #738176; }
-.project-header { display: flex; flex-direction: row; align-items: center; margin-top: 14px; padding: 8px 12px; border-left: 4px solid var(--color-primary); background-color: #ffffff; border-radius: 8px; }
+.project-header { display: flex; flex-direction: row; align-items: center; margin-top: 14px; padding: 8px 12px; border-left: 4px solid var(--color-primary); background-color: var(--color-bg-card); border-radius: 8px; }
 .project-info { flex: 1; display: flex; flex-direction: row; align-items: center; }
 .project-fold, .project-action { display: flex; flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; }
 .project-name { min-width: 0; flex-shrink: 1; margin-left: 8px; font-size: 16px; color: #243447; font-weight: 600; text-overflow: ellipsis; }
-.count { flex-shrink: 0; margin-left: 6px; color: #6c757d; font-size: 13px; }
+.count { flex-shrink: 0; margin-left: 6px; color: var(--color-text-secondary); font-size: 13px; }
 .project-action { padding: 4px 8px; }
 .group-header {
 	display: flex;
@@ -400,7 +400,7 @@ onUnload(() => { requestId++ })
 .checkbox-disabled { opacity: 0.4; }
 .parent-title { flex: 1; margin-left: 8px; color: #66727f; font-size: 13px; }
 .parent-assignee { margin-left: 8px; color: #66727f; font-size: 12px; }
-.task-row { position: relative; display: flex; flex-direction: column; padding: 0 8px; background-color: #ffffff; }
+.task-row { position: relative; display: flex; flex-direction: column; padding: 0 8px; background-color: var(--color-bg-card); }
 .grouped-task { margin-left: 16px; }
 .child-task { padding-left: 36px; }
 .subtask-branch {
@@ -414,7 +414,7 @@ onUnload(() => { requestId++ })
 	border-bottom-left-radius: 4px;
 }
 /* #ifdef APP */
-.my-task-page { background-color: #ffffff; }
+.my-task-page { background-color: var(--color-bg-card); }
 .body { padding: 0; }
 .project-header { min-height: 56px; margin-top: 0; padding: 0 16px 0 20px; border-left-width: 0; border-radius: 0; background-color: #eaf4ee; border-bottom: 1px solid #d6e6db; }
 .project-info { min-width: 0; }

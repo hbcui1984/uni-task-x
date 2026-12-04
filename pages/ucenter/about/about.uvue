@@ -107,7 +107,7 @@
 	.about { display: flex; flex-direction: column; align-items: center; }
 	.app-info { display: flex; flex-direction: column; align-items: center; margin-top: 60px; }
 	.logo-img { width: 80px; height: 80px; border-radius: 15px; }
-	.app-name { margin-top: 20px; font-size: 22px; font-weight: bold; color: #2c3e50; }
+	.app-name { margin-top: 20px; font-size: 22px; font-weight: bold; color: var(--color-text-primary); }
 	.tip { margin-top: 10px; font-size: 14px; color: #526367; text-align: center; }
 	.qrcode { width: 100px; height: 100px; margin-top: 12px; }
 	.share-button { margin-top: 12px; font-size: 14px; color: #359568; }

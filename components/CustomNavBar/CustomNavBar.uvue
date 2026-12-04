@@ -24,6 +24,7 @@
 </template>
 
 <script setup>
+	import { uiColors } from '@/common/color-tokens.js'
 	import { BREAKPOINTS } from '@/utils/responsive.js'
 
 	defineOptions({ name: 'CustomNavBar' })
@@ -47,7 +48,7 @@
 		// 背景色
 		backgroundColor: {
 			type: String,
-			default: '#ffffff'
+			default: uiColors.white
 		},
 		// 是否固定在顶部
 		fixed: {

@@ -5,12 +5,13 @@
 				<text class="project-name" :class="{ 'project-name--desktop': desktop, 'project-name--wide': wide }">{{ project.name }}</text>
 				<text v-if="archived && project.archived_date" class="archived-date">归档于 {{ formatDate(project.archived_date) }}</text>
 			</view>
-			<TaskGlyph type="right" color="#adb5bd" />
+			<TaskGlyph type="right" :color="uiColors.textTertiary" />
 		</view>
 	</navigator>
 </template>
 
 <script setup>
+import { uiColors } from '@/common/color-tokens.js'
 import TaskGlyph from '../TaskList/TaskGlyph.uvue'
 import { formatDate } from '@/utils/date.js'
 
@@ -30,15 +31,15 @@ const taskListUrl = computed(() => `/pages/opendb-task/list?id=${encodeURICompon
 	align-items: center;
 	padding: 16px 20px;
 	margin-bottom: 12px;
-	background-color: #fff;
-	border: 1px solid #e9ecef;
+	background-color: var(--color-bg-card);
+	border: 1px solid var(--color-border);
 	border-radius: 8px;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 .project-info { display: flex; flex-direction: column; flex: 1; min-width: 0; margin-right: 12px; }
-.project-name { color: #2c3e50; font-size: 15px; font-weight: 500; }
-.archived-date { color: #adb5bd; font-size: 12px; margin-top: 4px; }
-.project-row-pressed { background-color: #f7f8fa; }
+.project-name { color: var(--color-text-primary); font-size: 15px; font-weight: 500; }
+.archived-date { color: var(--color-text-tertiary); font-size: 12px; margin-top: 4px; }
+.project-row-pressed { background-color: var(--color-gray-1); }
 .project-row--desktop { padding: 20px 24px; margin-bottom: 14px; border-radius: 10px; }
 .project-name--desktop { font-size: 16px; }
 .project-row--wide { padding: 24px 28px; margin-bottom: 16px; border-radius: 12px; }
@@ -50,6 +51,6 @@ const taskListUrl = computed(() => `/pages/opendb-task/list?id=${encodeURICompon
 }
 .project-row { cursor: pointer; transition: all 0.25s ease; }
 .project-row:hover { border-color: var(--color-primary); box-shadow: 0 4px 12px rgba(66, 185, 131, 0.15); transform: translateY(-2px); }
-.archived-row:hover { border-color: #6c757d; box-shadow: 0 4px 12px rgba(108, 117, 125, 0.15); }
+.archived-row:hover { border-color: var(--color-gray-6); box-shadow: 0 4px 12px rgba(108, 117, 125, 0.15); }
 /* #endif */
 </style>

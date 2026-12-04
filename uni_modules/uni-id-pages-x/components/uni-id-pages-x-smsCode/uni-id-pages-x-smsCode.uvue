@@ -88,5 +88,5 @@
 </script>
 
 <style scoped>
-	.area { margin-right: 10px; padding-right: 10px; border-right: 1px solid #d9e4db; color: var(--color-accent-text); font-size: 15px; }
+	.area { margin-right: 10px; padding-right: 10px; border-right: 1px solid var(--color-auth-border); color: var(--color-accent-text); font-size: 15px; }
 </style>

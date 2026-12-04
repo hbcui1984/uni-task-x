@@ -35,13 +35,13 @@
 					<ProjectRow v-for="item in data" :key="item._id" :project="item" :desktop="isDesktopLayout" :wide="isWideLayout" />
 				</view>
 				<view v-else class="empty-state">
-					<TaskGlyph type="folder" :size="48" color="#e9ecef" />
+					<TaskGlyph type="folder" :size="48" :color="uiColors.border" />
 					<text class="empty-text">暂无项目</text>
 					<text class="empty-hint">点击上方按钮创建您的第一个项目</text>
 				</view>
 			</unicloud-db>
 			<view class="archived-link" @click="gotoArchivedProjects">
-				<TaskGlyph type="folder" color="#adb5bd" />
+				<TaskGlyph type="folder" :color="uiColors.textTertiary" />
 				<text class="archived-link-text">查看已归档项目</text>
 			</view>
 		</view>
@@ -59,6 +59,7 @@
 	import ProjectRow from '@/components/ProjectRow/ProjectRow.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
 	import { syncThemeTabBar, themeColors, themeStyle } from '@/common/theme.js'
+	import { uiColors } from '@/common/color-tokens.js'
 	import { getLayoutMetrics } from '@/utils/layout.js'
 	import { BREAKPOINTS, getWorkspaceListGutter } from '@/utils/responsive.js'
 	// #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR
@@ -119,7 +120,7 @@
 		display: flex;
 		flex-direction: column;
 		flex: 1;
-		background: linear-gradient(to bottom, #fafdfb, #f7f8fa);
+		background-image: var(--theme-gradient-projects);
 		/* #ifndef APP */
 		min-height: 100vh;
 		/* #endif */
@@ -141,7 +142,7 @@
 		font-size: 14px;
 		font-weight: 600;
 		color: var(--color-accent-strong);
-		background-color: #ffffff;
+		background-color: var(--color-bg-card);
 		border-width: 1px;
 		border-style: solid;
 		border-color: var(--color-accent-border);
@@ -159,7 +160,7 @@
 		background-color: #fef0f0;
 		border: 1px solid #fde2e2;
 		border-radius: 8px;
-		color: #e74c3c;
+		color: var(--color-danger);
 		font-size: 14px;
 	}
 
@@ -176,21 +177,21 @@
 		align-items: center;
 		justify-content: center;
 		padding: 64px 24px;
-		background-color: #ffffff;
+		background-color: var(--color-bg-card);
 		border-radius: 12px;
-		border: 2px dashed #e9ecef;
+		border: 2px dashed var(--color-border);
 	}
 
 	.empty-text {
 		margin-top: 16px;
-		color: #6c757d;
+		color: var(--color-text-secondary);
 		font-size: 16px;
 		font-weight: 500;
 	}
 
 	.empty-hint {
 		margin-top: 8px;
-		color: #adb5bd;
+		color: var(--color-text-tertiary);
 		font-size: 13px;
 	}
 
@@ -206,7 +207,7 @@
 
 	.archived-link-text {
 		margin-left: 6px;
-		color: #adb5bd;
+		color: var(--color-text-tertiary);
 		font-size: 13px;
 	}
 
@@ -221,7 +222,7 @@
 	}
 
 	.archived-link:hover .archived-link-text {
-		color: #6c757d;
+		color: var(--color-text-secondary);
 	}
 	/* #endif */
 </style>
