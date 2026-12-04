@@ -152,6 +152,7 @@
 		cover?: { url: string; name?: string; size: number } | null
 	}
 	type ProjectUpdate = Partial<Pick<ProjectSettings, 'name' | 'description' | 'archived' | 'cover'>> & { archived_date?: number | null }
+	type TaskCountResponse = { errCode: 0; data: { _id: string }[]; total?: number }
 	type ProjectChange = 'update' | 'archive' | 'cover' | 'delete'
 	type ChangeOptions = {
 		change: ProjectChange
@@ -163,6 +164,7 @@
 
 	const db = uniCloud.databaseForJQL()
 	const projectCo = uniCloud.importObject('project-co', { customUI: true })
+	const taskReadCo = uniCloud.importObject('task-read-co', { customUI: true })
 	const page = getCurrentInstance()?.proxy as TaskPageProxy | null | undefined
 	const wide = ref(uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET)
 	const projectId = ref('')
@@ -212,14 +214,15 @@
 	}
 
 	async function loadStats(version: number) {
-		const id = projectId.value
+		const query = { projectId: projectId.value, limit: 1, includeTotal: true }
 		try {
-			const [all, done] = await Promise.all([
-				db.collection('opendb-task').where({ project_id: id }).count(),
-				db.collection('opendb-task').where({ project_id: id, status: 2 }).count()
+			const [{ total }, { total: completed }] = await Promise.all([
+				taskReadCo.queryTasks<TaskCountResponse>(query),
+				taskReadCo.queryTasks<TaskCountResponse>({ ...query, status: 2 })
 			])
+			if (total == null || completed == null) throw new Error('任务查询未返回统计总数')
 			if (version === readVersion) stats.value = {
-				total: all.total, completed: done.total, rate: all.total ? Math.round(done.total * 100 / all.total) : 0
+				total, completed, rate: total ? Math.round(completed * 100 / total) : 0
 			}
 		} catch (error) {
 			console.error('加载项目统计失败', error)

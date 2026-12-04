@@ -246,17 +246,20 @@
 	import { PRIORITY_MAP, PRIORITY_OPTIONS } from '@/utils/task.js'
 	import type { PopupHandle, ProjectPageOptions, TaskGroup, TaskPageError, TaskUser } from '@/common/task-types'
 
-	type StoredTask = {
+	type TaskWithAssignee = {
 		_id: string
 		title: string
 		content?: string
-		assignee?: string | null
+		assignee: TaskUser[]
 		group_id?: string | null
 		deadline?: number | null
 		order?: number
 		priority?: number | null
 	}
-	type TaskWithAssignee = Omit<StoredTask, 'assignee'> & { assignee: TaskUser[] }
+	type ChildCountRow = { parent_id: string; status: number; total: number }
+	type TasksResponse = { errCode: 0; data: TaskWithAssignee[] }
+	type TaskGroupsResponse = { errCode: 0; data: TaskGroup[] }
+	type ChildCountsResponse = { errCode: 0; data: ChildCountRow[] }
 	type SubtaskCount = { total: number; completed: number }
 	type TaskListItem = Omit<TaskWithAssignee, 'group_id'> & { group_id: TaskGroup[]; subtaskCount?: SubtaskCount | null }
 	type QuickEditUpdate = { taskId: string } & (
@@ -266,8 +269,9 @@
 	)
 
 	const projectObj = uniCloud.importObject('project-co')
+	const taskRead = uniCloud.importObject('task-read-co', { customUI: true })
 	const db = uniCloud.databaseForJQL()
-	const dbCmd = db.command
+	let taskRequestId = 0
 
 	const fabPattern = computed(() => ({
 		buttonColor: themeColors.value.primary,
@@ -350,89 +354,36 @@
 	async function loadTaskList() {
 		if (!state.project_id) return
 
+		const request = ++taskRequestId
 		state.taskLoading = true
 		state.taskError = null
 
 		try {
-			const projectId = String(state.project_id)
+			const projectId = state.project_id
+			const { data: tasksWithAssignee } = await taskRead.queryTasks<TasksResponse>({
+				projectId,
+				rootsOnly: true,
+				openOnly: true,
+				assignee: state.filterAssignee || undefined,
+				priority: state.filterPriority === '' ? undefined : state.filterPriority,
+				sort: 'order',
+				limit: 1000,
+				joinUsers: true
+			})
+			if (request !== taskRequestId) return
 
-			// 构建查询条件
-			const whereCondition: { project_id: string; status: ReturnType<typeof dbCmd.neq>; assignee?: string; priority?: number } = {
-				project_id: projectId,
-				status: dbCmd.neq(2)
-			}
-			const rootTasks = dbCmd.or([{ parent_id: dbCmd.exists(false) }, { parent_id: '' }, { parent_id: null }])
-
-			// 负责人筛选
-			if (state.filterAssignee) {
-				whereCondition.assignee = state.filterAssignee
-			}
-
-			// 优先级筛选
-			if (state.filterPriority !== '') {
-				whereCondition.priority = state.filterPriority
-			}
-
-			// 查询任务列表
-			const { data: storedTasks } = await db.collection('opendb-task')
-				.where(dbCmd.and([whereCondition, rootTasks]))
-				.field('_id,title,content,assignee,group_id,deadline,order,priority')
-				.orderBy('order asc')
-				.get() as unknown as { data: StoredTask[] }
-
-			// 获取所有需要查询的 assignee ID
-			const assigneeIds = [...new Set(storedTasks.map(t => t.assignee).filter(Boolean))]
-
-			// 批量查询负责人信息
-			let tasksWithAssignee: TaskWithAssignee[]
-			if (assigneeIds.length > 0) {
-				const { data: users } = await db.collection('uni-id-users')
-					.where({ _id: dbCmd.in(assigneeIds) })
-					.field('_id,nickname')
-					.get() as unknown as { data: TaskUser[] }
-
-				const userMap: Record<string, TaskUser> = {}
-				users.forEach(u => {
-					userMap[u._id] = u
-				})
-
-				// 将 assignee 转换为数组格式（兼容原有模板）
-				tasksWithAssignee = storedTasks.map(task => ({
-					...task,
-					assignee: task.assignee && userMap[task.assignee]
-						? [{ _id: task.assignee, nickname: userMap[task.assignee].nickname }]
-						: []
-				}))
-			} else {
-				tasksWithAssignee = storedTasks.map(task => ({ ...task, assignee: [] }))
-			}
-
-			// 获取所有需要查询的 group_id
-			const groupIds = [...new Set(tasksWithAssignee.map(t => t.group_id).filter(Boolean))]
-
-			// 批量查询分组信息
-			let tasks: TaskListItem[]
+			const groupIds = [...new Set(tasksWithAssignee.map(t => t.group_id).filter((id): id is string => !!id))]
+			const groupMap = new Map<string, TaskGroup>()
 			if (groupIds.length > 0) {
-				const { data: groups } = await db.collection('task-group')
-					.where({ _id: dbCmd.in(groupIds) })
-					.field('_id,name,order')
-					.get() as unknown as { data: TaskGroup[] }
-
-				const groupMap: Record<string, TaskGroup> = {}
-				groups.forEach(g => {
-					groupMap[g._id] = g
-				})
-
-				// 将 group_id 转换为数组格式（兼容原有模板）
-				tasks = tasksWithAssignee.map(task => ({
-					...task,
-					group_id: task.group_id && groupMap[task.group_id]
-						? [groupMap[task.group_id]]
-						: []
-				}))
-			} else {
-				tasks = tasksWithAssignee.map(task => ({ ...task, group_id: [] }))
+				// 保留归档分组的关联，避免其中的任务被显示为未分组。
+				const { data: groups } = await taskRead.queryGroups<TaskGroupsResponse>({ projectId, ids: groupIds, limit: groupIds.length })
+				if (request !== taskRequestId) return
+				for (const group of groups) groupMap.set(group._id, group)
 			}
+			const tasks: TaskListItem[] = tasksWithAssignee.map(({ _id, title, content, assignee, group_id, deadline, order, priority }) => {
+				const group = group_id ? groupMap.get(group_id) : undefined
+				return { _id, title, content, assignee, group_id: group ? [group] : [], deadline, order, priority }
+			})
 
 			// 按分组排序
 			tasks.sort((a, b) => {
@@ -447,73 +398,52 @@
 			state.taskList = tasks
 
 			// 加载分组和子任务统计
-			await loadGroups()
-			await loadSubtaskCounts()
+			await Promise.all([loadGroups(), loadSubtaskCounts(projectId, request)])
 		} catch (e) {
+			if (request !== taskRequestId) return
 			console.error('加载任务列表失败:', e)
-			state.taskError = (e as TaskPageError).message || '加载失败'
+			const error = e as TaskPageError
+			state.taskError = error.errMsg || error.message || '加载失败'
 		} finally {
-			state.taskLoading = false
+			if (request === taskRequestId) state.taskLoading = false
 		}
 	}
 
-	// 数据加载处理
-	async function dataLoadHandle(data: TaskListItem[], ended: boolean, pagination: unknown) {
-		state.taskList = data;
-		await loadGroups();
-		// 加载子任务统计
-		await loadSubtaskCounts();
-	}
-
 	// 加载子任务统计
-	async function loadSubtaskCounts() {
-		if (!state.taskList || state.taskList.length === 0) return;
+	async function loadSubtaskCounts(projectId: string, request: number) {
+		if (!state.taskList.length) return
 
 		try {
-			const taskIds = state.taskList.map(t => t._id);
-
-			// 查询所有子任务
-			const { data: subtasks } = await db.collection('opendb-task')
-				.where({
-					parent_id: dbCmd.in(taskIds)
-				})
-				.field('_id,parent_id,status')
-				.get() as unknown as { data: { _id: string; parent_id: string; status: number }[] };
+			const parentIds = state.taskList.map(t => t._id)
+			const { data: counts } = await taskRead.countTaskChildren<ChildCountsResponse>({ projectId, parentIds })
+			if (request !== taskRequestId) return
 
 			// 按父任务ID分组统计
-			const subtaskMap: Record<string, SubtaskCount> = {};
-			subtasks.forEach(subtask => {
-				if (!subtaskMap[subtask.parent_id]) {
-					subtaskMap[subtask.parent_id] = { total: 0, completed: 0 };
-				}
-				subtaskMap[subtask.parent_id].total++;
-				if (subtask.status === 2) {
-					subtaskMap[subtask.parent_id].completed++;
-				}
-			});
+			const subtaskMap = new Map<string, SubtaskCount>()
+			for (const row of counts) {
+				const count = subtaskMap.get(row.parent_id) ?? { total: 0, completed: 0 }
+				count.total += row.total
+				if (row.status === 2) count.completed += row.total
+				subtaskMap.set(row.parent_id, count)
+			}
 
 			// 更新任务列表，添加子任务统计
 			state.taskList = state.taskList.map(task => ({
 				...task,
-				subtaskCount: subtaskMap[task._id] || null
-			}));
+				subtaskCount: subtaskMap.get(task._id) ?? null
+			}))
 		} catch (e) {
-			console.error('加载子任务统计失败:', e);
+			console.error('加载子任务统计失败:', e)
 		}
 	}
 
 	// 加载分组数据
 	async function loadGroups() {
+		const projectId = state.project_id
+		if (!projectId) return
 		try {
-			const { data } = await db.collection('task-group')
-				.where({
-					project_id: state.project_id,
-					archived: dbCmd.neq(true)
-				})
-				.orderBy('order asc')
-				.get();
-
-			state.groupList = data as unknown as TaskGroup[];
+			const { data } = await taskRead.queryGroups<TaskGroupsResponse>({ projectId, archived: false, limit: 1000 })
+			state.groupList = data
 		} catch (e) {
 			errorHandler.handleError(e, { showToast: true })
 		}

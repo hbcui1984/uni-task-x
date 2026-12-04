@@ -1,333 +1,163 @@
-/**
- * task-logs-co 云对象
- *
- * 功能说明：
- * - 任务操作日志管理
- * - 提供日志记录、查询功能
- * - 支持按项目、用户、任务维度查询日志
- *
- * 主要方法：
- * - getAllLogs: 获取所有动态（用于动态页面）
- * - addLog: 记录任务操作日志
- * - getTaskLogs: 获取指定任务的操作日志
- *
- * 权限说明：
- * - 所有接口需要登录（通过 _before 钩子验证 token）
- * - 日志查询仅返回用户有权限访问的项目数据
- *
- * @module task-logs-co
- * @see https://uniapp.dcloud.net.cn/uniCloud/cloud-obj
- */
 const uniIdCommon = require('uni-id-common')
 
-async function buildNameMapByIds(db, collectionName, ids, fieldName, fallback = '') {
-	const uniqueIds = Array.from(new Set((ids || []).filter(Boolean)))
-	if (!uniqueIds.length) {
-		return {}
-	}
+const PROJECTS = 'opendb-projects'
+const TASKS = 'opendb-task'
+const LOGS = 'opendb-task-logs'
+const TOKEN_ERRORS = new Set([
+	'TOKEN_EXPIRED', 'uni-id-token-expired', 'uni-id-check-token-failed',
+	'uni-id-account-not-exists', 'uni-id-account-banned', 'uni-id-account-auditing',
+	'uni-id-account-audit-failed', 'uni-id-account-closed'
+])
 
-	const res = await db.collection(collectionName)
-		.where({
-			_id: db.command.in(uniqueIds)
-		})
-		.field({
-			_id: true,
-			[fieldName]: true
-		})
-		.get()
-
-	return (res.data || []).reduce((map, item) => {
-		map[item._id] = item[fieldName] || fallback
-		return map
-	}, {})
+function isId(value) {
+	return typeof value === 'string' && value.length <= 256 && value.trim().length > 0
 }
 
-async function enrichLogs(db, logs, includeProjectName = true) {
-	const list = logs || []
-	if (!list.length) {
-		return []
+function positiveInt(value, fallback) {
+	if (value === undefined || value === null || value === '') return fallback
+	const number = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
+	return Number.isSafeInteger(number) && number > 0 ? number : null
+}
+
+function pagination(params) {
+	const page = positiveInt(params.page, 1)
+	const size = positiveInt(params.page_size, 20)
+	if (page === null || size === null) return null
+	const limit = Math.min(size, 1000)
+	const skip = (page - 1) * limit
+	return skip <= 2147483647 ? { skip, limit } : null
+}
+
+function projectMembership(cmd, uid, path = '') {
+	return cmd.or(
+		{ [`${path}managers`]: cmd.all([uid]) },
+		{ [`${path}members`]: cmd.all([uid]) }
+	)
+}
+
+async function hasProject(db, uid, projectId) {
+	const cmd = db.command
+	const membership = projectMembership(cmd, uid)
+	const where = projectId ? cmd.and({ _id: projectId }, membership) : membership
+	const { data } = await db.collection(PROJECTS).where(where).field({ _id: true }).limit(1).get()
+	return data.length > 0
+}
+
+function scopeTaskLogs(query, cmd, taskId) {
+	const $ = cmd.aggregate
+	const target = $.literal(taskId)
+	// 用日志的任务 ID 查旧子任务，避免先取一批子任务 ID 导致历史被截断。
+	return query.lookup({ from: TASKS, localField: 'task_id', foreignField: '_id', as: 'log_task' })
+		.addFields({ log_task: $.arrayElemAt(['$log_task', 0]) })
+		.match(cmd.expr($.or([
+			$.eq(['$task_id', target]),
+			$.eq(['$parent_task_id', target]),
+			$.and([
+				$.eq([$.ifNull(['$parent_task_id', '']), '']),
+				$.eq(['$task_id', '$log_task._id']),
+				$.eq(['$log_task.parent_id', target]),
+				$.eq(['$log_task.project_id', '$project_id'])
+			])
+		])))
+}
+
+async function readLogs(db, uid, filter, paging, taskId) {
+	const cmd = db.command
+	const $ = cmd.aggregate
+	const scoped = () => {
+		// 直接关联每条日志的项目，列表和总数不受项目查询默认条数影响。
+		const query = db.collection(LOGS).aggregate().match(filter)
+			.lookup({ from: PROJECTS, localField: 'project_id', foreignField: '_id', as: 'log_project' })
+			.unwind('$log_project')
+			.match(cmd.expr($.eq(['$project_id', '$log_project._id'])))
+			.match(projectMembership(cmd, uid, 'log_project.'))
+		return taskId ? scopeTaskLogs(query, cmd, taskId) : query
 	}
-
-	const userMap = await buildNameMapByIds(db, 'uni-id-users', list.map(item => item.user_id), 'nickname', '未知用户')
-	let projectMap = {}
-
-	if (includeProjectName) {
-		projectMap = await buildNameMapByIds(db, 'opendb-projects', list.map(item => item.project_id), 'name', '未知项目')
+	const projection = {
+		_id: 1, task_id: 1, project_id: 1, action_type: 1, action_detail: 1, create_time: 1,
+		user_nickname: $.ifNull([$.arrayElemAt(['$log_user.nickname', 0]), '未知用户'])
 	}
+	if (!taskId) projection.project_name = $.ifNull(['$log_project.name', '未知项目'])
+	const [rows, count] = await Promise.all([
+		scoped().sort({ create_time: -1, _id: -1 }).skip(paging.skip).limit(paging.limit)
+			.lookup({ from: 'uni-id-users', localField: 'user_id', foreignField: '_id', as: 'log_user' })
+			.project(projection).end(),
+		scoped().group({ _id: null, total: $.sum(1) }).end()
+	])
+	return { list: rows.data, total: count.data[0]?.total ?? 0 }
+}
 
-	return list.map(item => ({
-		...item,
-		user_nickname: userMap[item.user_id] || '未知用户',
-		...(includeProjectName ? {
-			project_name: projectMap[item.project_id] || '未知项目'
-		} : {})
-	}))
+function queryError(error, message) {
+	console.error('[task-logs-co]', message, error)
+	return { code: -1, message }
 }
 
 module.exports = {
-	/**
-	 * 前置钩子 - 验证用户登录状态
-	 *
-	 * 功能说明：
-	 * - 验证客户端传递的 token 是否有效
-	 * - 解析 token 获取用户 ID 存储到 this.userInfo
-	 * - 初始化数据库连接
-	 *
-	 * @throws {Object} TOKEN_INVALID - token 缺失或无效
-	 */
-	_before: async function() {
-		this.db = uniCloud.database()
-
-		const clientInfo = this.getClientInfo()
-		this.uniIdCommon = uniIdCommon.createInstance({
-			clientInfo
-		})
-
+	async _before() {
 		const token = this.getUniIdToken()
-		if (!token) {
-			throw {
-				errCode: 'TOKEN_INVALID',
-				errMsg: '缺少token'
-			}
+		if (!token) throw { errCode: 'TOKEN_INVALID', errMsg: '缺少token' }
+		let payload
+		try {
+			const auth = uniIdCommon.createInstance({ clientInfo: this.getClientInfo() })
+			payload = await auth.checkToken(token)
+		} catch (error) {
+			console.error('[task-logs-co] 登录校验失败', error)
+			throw { errCode: 'AUTH_FAILED', errMsg: '登录校验失败，请稍后重试' }
 		}
-
-		const payload = await this.uniIdCommon.checkToken(token)
-		if (payload.errCode) {
-			throw {
-				errCode: payload.errCode,
-				errMsg: payload.errMsg || '无效的token'
-			}
+		if (payload?.errCode || !isId(payload?.uid)) {
+			const errCode = TOKEN_ERRORS.has(payload?.errCode) ? payload.errCode : 'TOKEN_INVALID'
+			throw { errCode, errMsg: '登录状态无效，请重新登录' }
 		}
-
-		this.userInfo = {
-			uid: payload.uid
-		}
+		this.uid = payload.uid
+		this.db = uniCloud.database()
 	},
 
-	/**
-	 * 获取所有动态（用于动态页面）
-	 * @param {Object} params 查询参数
-	 * @param {String} [params.project_id] 项目ID（可选，筛选特定项目）
-	 * @param {String} [params.user_id] 用户ID（可选，筛选特定用户）
-	 * @param {Number} [params.page] 页码，默认1
-	 * @param {Number} [params.page_size] 每页条数，默认20
-	 */
 	async getAllLogs(params = {}) {
-		const db = this.db
-		const dbCmd = db.command
-
+		if (!params || typeof params !== 'object' || Array.isArray(params)) {
+			return { code: -1, message: '查询参数必须为对象' }
+		}
+		const filter = {}
+		for (const key of ['project_id', 'user_id']) {
+			const value = params[key]
+			if (value === undefined || value === null || value === '') continue
+			if (!isId(value)) return { code: -1, message: '筛选 ID 无效' }
+			filter[key] = value
+		}
+		const paging = pagination(params)
+		if (!paging) return { code: -1, message: '分页参数无效或超出范围' }
 		try {
-			const projectRes = await db.collection('opendb-projects')
-				.where(dbCmd.or([
-					{ members: dbCmd.all([this.userInfo.uid]) },
-					{ managers: dbCmd.all([this.userInfo.uid]) }
-				]))
-				.field({
-					_id: true
-				})
-				.get()
-
-			const projectIds = (projectRes.data || []).map(item => item._id)
-
-			if (!projectIds.length) {
-				return {
-					code: 0,
-					data: {
-						list: [],
-						total: 0,
-						has_projects: false
-					}
-				}
+			if (!await hasProject(this.db, this.uid, filter.project_id)) {
+				if (filter.project_id) return { code: 403, message: '无权访问该项目' }
+				return { code: 0, data: { list: [], total: 0, has_projects: false } }
 			}
-
-			const matchCondition = {
-				project_id: dbCmd.in(projectIds)
+			const data = await readLogs(this.db, this.uid, filter, paging)
+			if (filter.project_id && !await hasProject(this.db, this.uid, filter.project_id)) {
+				return { code: 403, message: '无权访问该项目' }
 			}
-
-			if (params.project_id) {
-				if (!projectIds.includes(params.project_id)) {
-					return {
-						code: 403,
-						message: '无权访问该项目'
-					}
-				}
-				matchCondition.project_id = params.project_id
-			}
-
-			if (params.user_id) {
-				matchCondition.user_id = params.user_id
-			}
-
-			const page = parseInt(params.page, 10) || 1
-			const pageSize = parseInt(params.page_size, 10) || 20
-			const skip = (page - 1) * pageSize
-
-			const collection = db.collection('opendb-task-logs')
-			const queryResult = await collection.where(matchCondition)
-				.field({
-					_id: true,
-					action_type: true,
-					task_id: true,
-					project_id: true,
-					task_name: true,
-					action_detail: true,
-					create_time: true,
-					user_id: true,
-					extra_data: true
-				})
-				.orderBy('create_time', 'desc')
-				.skip(skip)
-				.limit(pageSize)
-				.get()
-
-			const list = await enrichLogs(db, queryResult.data || [], true)
-			const countResult = await collection.where(matchCondition).count()
-
-			return {
-				code: 0,
-				data: {
-					list,
-					total: countResult.total,
-					has_projects: true
-				}
-			}
-		} catch (e) {
-			console.error('获取动态列表失败:', e)
-			return {
-				code: -1,
-				message: e.message || '获取动态列表失败'
-			}
+			return { code: 0, data: { ...data, has_projects: true } }
+		} catch (error) {
+			return queryError(error, '获取动态列表失败')
 		}
 	},
 
-	/**
-	 * 记录任务日志
-	 * @param {Object} params 日志参数
-	 * @param {String} params.action_type 动作类型：create, update, delete, complete
-	 * @param {String} params.task_id 任务ID
-	 * @param {String} params.project_id 项目ID
-	 * @param {String} [params.task_name] 任务名称
-	 * @param {String} params.action_detail 动作详情
-	 * @param {Object} [params.extra_data] 额外数据
-	 */
-	async addLog(params = {}) {
-		if (!params.action_type) {
-			return {
-				code: -1,
-				message: 'action_type 不能为空'
-			}
-		}
-
-		if (!params.task_id) {
-			return {
-				code: -1,
-				message: 'task_id 不能为空'
-			}
-		}
-
-		if (!params.project_id) {
-			return {
-				code: -1,
-				message: 'project_id 不能为空'
-			}
-		}
-
-		if (!params.action_detail) {
-			return {
-				code: -1,
-				message: 'action_detail 不能为空'
-			}
-		}
-
-		try {
-			const logData = {
-				action_type: params.action_type,
-				task_id: params.task_id,
-				project_id: params.project_id,
-				task_name: params.task_name || '',
-				user_id: this.userInfo.uid,
-				action_detail: params.action_detail,
-				extra_data: params.extra_data || {},
-				create_time: Date.now()
-			}
-
-			const res = await this.db.collection('opendb-task-logs').add(logData)
-
-			return {
-				code: 0,
-				data: {
-					id: res.id
-				}
-			}
-		} catch (e) {
-			console.error('添加日志失败:', e)
-			return {
-				code: -1,
-				message: e.message || '添加日志失败'
-			}
-		}
-	},
-
-	/**
-	 * 获取任务的操作日志
-	 * @param {Object} params 查询参数
-	 * @param {String} params.task_id 任务ID
-	 * @param {Number} [params.page] 页码
-	 * @param {Number} [params.page_size] 每页条数
-	 */
 	async getTaskLogs(params = {}) {
-		if (!params.task_id) {
-			return {
-				code: -1,
-				message: 'task_id 不能为空'
-			}
+		if (!params || typeof params !== 'object' || Array.isArray(params) || !isId(params.task_id)) {
+			return { code: -1, message: '任务 ID 无效' }
 		}
-
-		const db = this.db
-
+		const taskId = params.task_id
+		const paging = pagination(params)
+		if (!paging) return { code: -1, message: '分页参数无效或超出范围' }
 		try {
-			const page = parseInt(params.page, 10) || 1
-			const pageSize = parseInt(params.page_size, 10) || 20
-			const skip = (page - 1) * pageSize
-
-			const collection = db.collection('opendb-task-logs')
-			const result = await collection.where({
-				task_id: params.task_id
-			})
-				.field({
-					_id: true,
-					action_type: true,
-					action_detail: true,
-					create_time: true,
-					user_id: true,
-					extra_data: true,
-					task_id: true,
-					project_id: true,
-					task_name: true
-				})
-				.orderBy('create_time', 'desc')
-				.skip(skip)
-				.limit(pageSize)
-				.get()
-
-			const list = await enrichLogs(db, result.data || [], false)
-			const countResult = await collection.where({
-				task_id: params.task_id
-			}).count()
-
-			return {
-				code: 0,
-				data: {
-					list,
-					total: countResult.total
-				}
+			const { data } = await this.db.collection(TASKS).doc(taskId).field({ project_id: true }).get()
+			const projectId = data[0]?.project_id
+			if (!isId(projectId) || !await hasProject(this.db, this.uid, projectId)) {
+				return { code: 403, message: '无权访问该任务' }
 			}
-		} catch (e) {
-			console.error('获取任务日志失败:', e)
-			return {
-				code: -1,
-				message: e.message || '获取任务日志失败'
-			}
+			const logs = await readLogs(this.db, this.uid, { project_id: projectId }, paging, taskId)
+			if (!await hasProject(this.db, this.uid, projectId)) return { code: 403, message: '无权访问该任务' }
+			return { code: 0, data: logs }
+		} catch (error) {
+			return queryError(error, '获取任务日志失败')
 		}
 	}
 }

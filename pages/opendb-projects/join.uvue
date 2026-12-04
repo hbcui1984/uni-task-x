@@ -10,9 +10,9 @@
 						<text v-if="projectInfo.description" class="project-desc">{{ projectInfo.description }}</text>
 					</view>
 					<view class="join-status" :class="{ 'side-column': wide }">
-						<view v-if="memberRole" class="status-message">
+						<view v-if="projectInfo.role" class="status-message">
 							<text class="status-icon">✓</text>
-							<text class="status-text">{{ memberRole === '管理员' ? '您是该项目管理员' : '您已是该项目成员' }}</text>
+							<text class="status-text">{{ projectInfo.role === 'manager' ? '您是该项目管理员' : '您已是该项目成员' }}</text>
 						</view>
 						<button v-else class="action-button" :class="{ 'button-disabled': joining }" :disabled="joining" @click="joinProject">
 							{{ joining ? '加入中...' : '加入项目' }}
@@ -45,11 +45,12 @@
 <script setup lang="ts">
 	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
 	import { themeStyle } from '@/common/theme.js'
-	import type { ProjectMemberIds, TaskPageError } from '@/common/task-types'
+	import type { TaskPageError } from '@/common/task-types'
 
-	type InvitedProject = ProjectMemberIds & { _id: string; name: string; description?: string }
+	type InvitedProject = { _id: string; name: string; description?: string; role: 'manager' | 'member' | '' }
+	type InviteProjectResponse = { errCode: 0; data: InvitedProject }
 
-	const db = uniCloud.databaseForJQL()
+	const projectCo = uniCloud.importObject('project-co', { customUI: true })
 	const inviteCode = ref('')
 	const projectInfo = ref<InvitedProject | null>(null)
 	const focused = ref(false)
@@ -57,13 +58,6 @@
 	const joining = ref(false)
 	const wide = ref(uni.getWindowInfo().windowWidth >= 640)
 	const canCheck = computed(() => !checking.value && !joining.value && inviteCode.value.length === 6)
-	const memberRole = computed(() => {
-		const project = projectInfo.value
-		if (!project) return ''
-		const uid = uniCloud.getCurrentUserInfo().uid
-		if (project.managers?.includes(uid)) return '管理员'
-		return project.members?.includes(uid) ? '成员' : ''
-	})
 	let active = true
 	let redirectTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -74,13 +68,6 @@
 	function handleInput(event: { detail: { value: string } }) {
 		if (!checking.value) inviteCode.value = normalizeCode(event.detail.value).slice(0, 6)
 		return inviteCode.value
-	}
-
-	function validInviteWhere() {
-		return {
-			invite_code: inviteCode.value,
-			invite_code_expires: db.command.gt(db.getCloudEnv('$cloudEnv_now'))
-		}
 	}
 
 	async function checkInviteCode() {
@@ -95,12 +82,10 @@
 		}
 		checking.value = true
 		try {
-			const { data } = await db.collection('opendb-projects').where(validInviteWhere())
-				.field('_id,name,description,members,managers').limit(1).get()
+			const { data } = await projectCo.getInviteProject<InviteProjectResponse>(inviteCode.value)
 			if (!active) return
-			projectInfo.value = (data[0] as InvitedProject | undefined) || null
-			if (!projectInfo.value) uni.showToast({ title: '邀请码无效或已过期', icon: 'none' })
-			else if (memberRole.value) uni.showToast({ title: memberRole.value === '管理员' ? '您是该项目管理员' : '您已是该项目成员', icon: 'none' })
+			projectInfo.value = data
+			if (data.role) uni.showToast({ title: data.role === 'manager' ? '您是该项目管理员' : '您已是该项目成员', icon: 'none' })
 		} catch (e) {
 			const error = e as TaskPageError
 			if (active) uni.showToast({ title: error.errMsg || error.message || '验证失败，请重试', icon: 'none' })
@@ -110,47 +95,27 @@
 	}
 
 	async function joinProject() {
-		const project = projectInfo.value
-		if (!project || checking.value || joining.value || memberRole.value) return
-		const uid = uniCloud.getCurrentUserInfo().uid
-		if (!uid) {
+		if (!projectInfo.value || checking.value || joining.value || projectInfo.value.role) return
+		if (!uniCloud.getCurrentUserInfo().uid) {
 			uni.showToast({ title: '请先登录', icon: 'none' })
 			return
 		}
 		joining.value = true
 		try {
-			const previousMembers = project.members ?? []
-			const cloudUid = db.getCloudEnv('$cloudEnv_uid')
-			// JQL 拒绝用 == 比较整个数组。长度和各位置都匹配时才写入该快照。
-			const snapshot: Record<string, string | null | ReturnType<typeof db.command.size>> = {
-				members: project.members == null ? null : db.command.size(previousMembers.length)
-			}
-			previousMembers.forEach((id, index) => { snapshot[`members.${index}`] = id })
-			const eligible = {
-				...validInviteWhere(),
-				_id: project._id,
-				managers: db.command.neq(cloudUid),
-				members: db.command.neq(cloudUid)
-			}
-			const { updated } = await db.collection('opendb-projects').where(db.command.and([eligible, snapshot]))
-				.update({ members: [...previousMembers, cloudUid] })
-			if (updated !== 1) {
-				if (!active) return
-				projectInfo.value = null
-				await checkInviteCode()
-				if (active && projectInfo.value && !memberRole.value) uni.showToast({ title: '成员列表已更新，请重新确认加入', icon: 'none' })
-				return
-			}
+			const { data: project } = await projectCo.joinByInviteCode<InviteProjectResponse>(inviteCode.value)
 			uni.$emit('refresh-projects', { id: project._id, change: 'join' })
 			if (!active) return
-			projectInfo.value = { ...project, members: [...previousMembers, uid] }
+			projectInfo.value = project
 			uni.showToast({ title: '加入项目成功', icon: 'success' })
 			redirectTimer = setTimeout(() => uni.redirectTo({
 				url: `/pages/opendb-task/list?id=${encodeURIComponent(project._id)}&name=${encodeURIComponent(project.name)}`
 			}), 1500)
 		} catch (e) {
 			const error = e as TaskPageError
-			if (active) uni.showToast({ title: error.errMsg || error.message || '加入失败，请重试', icon: 'none' })
+			if (active) {
+				if (error.errCode === 'INVITE_INVALID') projectInfo.value = null
+				uni.showToast({ title: error.errMsg || error.message || '加入失败，请重试', icon: 'none' })
+			}
 		} finally {
 			joining.value = false
 		}

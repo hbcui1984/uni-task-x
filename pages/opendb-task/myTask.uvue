@@ -102,6 +102,9 @@ type ParentTask = Pick<AssignedTask, '_id' | 'title' | 'group_id'> & {
 	assigneeName?: string
 }
 
+type AssignedTasksResponse = { errCode: 0; data: AssignedTask[] }
+type ParentTasksResponse = { errCode: 0; data: ParentTask[] }
+type TaskGroupsResponse = { errCode: 0; data: TaskGroup[] }
 type GroupedTask = AssignedTask & { children?: AssignedTask[]; parentTask?: ParentTask }
 type TaskSection = { _id: string; name?: string; order?: number; tasks: GroupedTask[] }
 type TaskProject = { _id: string; name: string; count: number; groups: TaskSection[] }
@@ -113,6 +116,7 @@ type TaskRow =
 	| { kind: 'task'; type: 4 | 5; key: string; projectId: string; task: AssignedTask; child: boolean; grouped: boolean }
 
 const db = uniCloud.databaseForJQL()
+const taskRead = uniCloud.importObject('task-read-co', { customUI: true })
 const loading = ref(true)
 const refreshing = ref(false)
 const projectList = ref<TaskProject[]>([])
@@ -225,35 +229,37 @@ async function loadMyTasks() {
 	}
 	loading.value = true
 	try {
-		const { data: tasks } = await db.collection('opendb-task').where({ assignee: uid, status: db.command.neq(2) })
-			.field('_id,title,deadline,priority,status,project_id,group_id,parent_id,assignee').orderBy('deadline asc').limit(500).get() as unknown as { data: AssignedTask[] }
+		const { data: tasks } = await taskRead.queryTasks<AssignedTasksResponse>({
+			mine: true, openOnly: true, sort: 'deadline', limit: 500
+		})
 		if (request !== requestId) return
 		const projectIds = [...new Set(tasks.map(t => t.project_id).filter(Boolean))]
 		if (!projectIds.length) {
 			projectList.value = []
 			return
 		}
-		const parentIds = [...new Set(tasks.map(t => t.parent_id).filter(Boolean))]
+		const parentIds = [...new Set(tasks.map(t => t.parent_id).filter((id): id is string => !!id))]
 		const parents = new Map<string, ParentTask>()
 		if (parentIds.length) {
-			const taskTemp = db.collection('opendb-task').where({ _id: db.command.in(parentIds) }).field('_id,title,assignee,group_id').limit(parentIds.length).getTemp()
-			const userTemp = db.collection('uni-id-users').field('_id,nickname').getTemp()
-			const { data } = await db.collection(taskTemp, userTemp).get()
-			for (const task of data as unknown as Omit<ParentTask, 'assigneeName'>[]) {
+			const { data } = await taskRead.queryTasks<ParentTasksResponse>({
+				ids: parentIds, limit: parentIds.length, joinUsers: true
+			})
+			if (request !== requestId) return
+			for (const task of data) {
 				parents.set(task._id, { ...task, assigneeName: task.assignee?.[0]?.nickname })
 			}
 		}
-		const groupIds = [...new Set([...tasks, ...parents.values()].map(t => t.group_id).filter(Boolean))]
+		const groupIds = [...new Set([...tasks, ...parents.values()].map(t => t.group_id).filter((id): id is string => !!id))]
 		const [projects, groups] = await Promise.all([
 			db.collection('opendb-projects').where({ _id: db.command.in(projectIds) }).field('_id,name').limit(projectIds.length).get(),
-			groupIds.length ? db.collection('task-group').where({ _id: db.command.in(groupIds) }).field('_id,name,order').limit(groupIds.length).get() : { data: [] }
+			groupIds.length ? taskRead.queryGroups<TaskGroupsResponse>({ ids: groupIds, limit: groupIds.length }) : { data: [] }
 		])
 		if (request === requestId) {
 			projectList.value = organizeTasks(
 				tasks,
 				new Map((projects.data as unknown as Pick<TaskProject, '_id' | 'name'>[]).map(p => [p._id, p])),
 				parents,
-				new Map((groups.data as unknown as TaskGroup[]).map(g => [g._id, g]))
+				new Map(groups.data.map(g => [g._id, g]))
 			)
 		}
 	} catch (e) {

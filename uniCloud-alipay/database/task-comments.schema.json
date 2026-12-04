@@ -1,14 +1,16 @@
 {
 	"bsonType": "object",
 	"required": [
+		"task_id",
 		"user_id",
 		"content"
 	],
 	"permission": {
-		"read": "auth.uid != null",
-		"create": "auth.uid != null",
-		"update": "doc.user_id == auth.uid",
-		"delete": "doc.user_id == auth.uid"
+		"read": false,
+		"count": false,
+		"create": false,
+		"update": "auth.uid != null && doc.user_id == auth.uid",
+		"delete": false
 	},
 	"properties": {
 		"_id": {
@@ -16,6 +18,7 @@
 		},
 		"task_id": {
 			"bsonType": "string",
+			"minLength": 1,
 			"description": "任务ID，opendb-task 表中的`_id`字段",
 			"foreignKey": "opendb-task._id"
 		},
@@ -49,8 +52,7 @@
 		},
 		"reply_comment_id": {
 			"bsonType": "string",
-			"description": "被回复的评论ID，comment_type为1时有效",
-			"foreignKey": "opendb-news-comments._id"
+			"description": "被回复的任务评论ID，comment_type为1时有效"
 		},
 		"create_date": {
 			"bsonType": "timestamp",

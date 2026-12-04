@@ -104,6 +104,7 @@ export default {
   actions: {
     // 加载项目任务
     async loadProjectTasks({ commit, state }, projectId) {
+      if (!projectId) return []
       try {
         commit('SET_LOADING', true)
         commit('SET_ERROR', null)
@@ -115,17 +116,19 @@ export default {
         }
 
         // 从服务器加载数据
-        const db = uniCloud.database()
-        const { result } = await db.collection('opendb-task')
-          .where(`project_id=='${projectId}' && status!=2`)
-          .orderBy('create_date desc')
-          .get()
+        const taskRead = uniCloud.importObject('task-read-co', { customUI: true })
+        const limit = 100
+        const params = { projectId, openOnly: true, sort: 'created', limit }
+        const { data, total } = await taskRead.queryTasks({ ...params, includeTotal: true })
+        // created 按时间升序，取末页后反转，保留原来的最新任务列表。
+        const rows = total > limit ? (await taskRead.queryTasks({ ...params, offset: total - limit })).data : data
+        const tasks = rows.reverse()
 
-        commit('CACHE_TASKS', { projectId, tasks: result.data })
-        return result.data
+        commit('CACHE_TASKS', { projectId, tasks })
+        return tasks
 
       } catch (error) {
-        commit('SET_ERROR', error.message)
+        commit('SET_ERROR', error.errMsg || error.message)
         throw error
       } finally {
         commit('SET_LOADING', false)
@@ -156,6 +159,7 @@ export default {
 
     // 加载项目分组
     async loadProjectGroups({ commit, state }, projectId) {
+      if (!projectId) return []
       try {
         // 检查缓存 - LRU缓存会自动处理过期
         const cachedGroups = state.groupCache.get(projectId)
@@ -164,14 +168,11 @@ export default {
         }
 
         // 从服务器加载
-        const db = uniCloud.database()
-        const { result } = await db.collection('task-group')
-          .where(`project_id=='${projectId}'`)
-          .orderBy('order asc')
-          .get()
+        const taskRead = uniCloud.importObject('task-read-co', { customUI: true })
+        const { data: groups } = await taskRead.queryGroups({ projectId })
 
-        commit('CACHE_GROUPS', { projectId, groups: result.data })
-        return result.data
+        commit('CACHE_GROUPS', { projectId, groups })
+        return groups
 
       } catch (error) {
         console.error('加载项目分组失败:', error)
@@ -283,4 +284,4 @@ export default {
       groups: state.groupCache.stats()
     })
   }
-} 
+}

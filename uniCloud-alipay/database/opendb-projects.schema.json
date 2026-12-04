@@ -1,11 +1,10 @@
-// 文档教程: https://uniapp.dcloud.net.cn/uniCloud/schema
 {
 	"bsonType": "object",
 	"required": ["name"],
 	"permission": {
-		"read": "auth.uid != null",
+		"read": "auth.uid != null && (doc.managers == auth.uid || doc.members == auth.uid)",
 		"create": "auth.uid != null",
-		"update": "auth.uid != null",
+		"update": "auth.uid != null && doc.managers == auth.uid",
 		"delete": false
 	},
 	"properties": {
@@ -67,12 +66,14 @@
 		},
 		"invite_code": {
 			"bsonType": "string",
+			"permission": { "read": "doc.managers == auth.uid" },
 			"title": "邀请码",
 			"description": "项目邀请码，用于新成员加入项目",
 			"trim": "both"
 		},
 		"invite_code_expires": {
 			"bsonType": "timestamp",
+			"permission": { "read": "doc.managers == auth.uid" },
 			"title": "邀请码过期时间",
 			"description": "邀请码的有效期截止时间"
 		}

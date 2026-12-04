@@ -1,0 +1,197 @@
+const UID = 'task-co-test-member'
+const PROJECT = 'task-co-test-project'
+const TASK = 'task-co-test-task'
+const COMMENT = 'task-co-test-comment'
+
+const collection = name => uniCloudTest.db.collection(name)
+
+function http(path, body) {
+  return { path, method: 'POST', headers: { 'content-type': 'application/json' }, body }
+}
+
+async function mockLogin() {
+  const users = collection('uni-id-users')
+  users.get.mockImplementation(query => ({ data: query.doc === UID ? [{ _id: UID, role: ['admin'] }] : [] }))
+  users.add.mockResolvedValue({ id: UID })
+  users.update.mockResolvedValue({ updated: 1 })
+  collection('uni-id-log').add.mockResolvedValue({ id: 'test-auth-log' })
+  // 用本地认证对象给 mock 账号签发测试凭据，数据库操作由测试框架接管。
+  const result = await uniCloudTest.triggerHttp('uni-id-co', http('/registerAdmin', JSON.stringify({
+    clientInfo: { appId: '__UNI__7E10DA8', uniPlatform: 'web', platform: 'web', locale: 'zh-Hans' },
+    params: { username: 'task_co_fixture', password: 'TaskCoFixture123!' }
+  })))
+  expect(result).toMatchObject({ errCode: 0, newToken: { token: expect.any(String) } })
+  return { token: result.newToken.token }
+}
+
+function mockProject(fields = { managers: [], members: [UID] }) {
+  collection('opendb-projects').get.mockResolvedValue({ data: [{ _id: PROJECT, ...fields }] })
+}
+
+function mockTask(fields = {}) {
+  collection('opendb-task').get.mockResolvedValue({ data: [{
+    _id: TASK, project_id: PROJECT, title: '测试任务', status: 2, ...fields
+  }] })
+}
+
+test('缺少登录凭据时在数据库查询之前拒绝调用', async () => {
+  const client = uniCloudTest.importObject('task-co')
+  const result = await client.getTaskList({ project_id: PROJECT }).catch(error => error)
+  expect(result).toMatchObject({ errCode: 'TOKEN_INVALID' })
+  expect(collection('opendb-projects').get).not.toHaveBeenCalled()
+})
+
+describe('task-co 本地权限和参数校验', () => {
+  let auth
+  let client
+
+  beforeEach(async () => {
+    auth = await mockLogin()
+    client = uniCloudTest.importObject('task-co', auth)
+    mockProject()
+    mockTask()
+  })
+
+  test('普通调用与 URL 化 JSON 均可创建任务并保留优先级 0', async () => {
+    const tasks = collection('opendb-task')
+    tasks.add.mockResolvedValue({ id: TASK })
+    const input = { project_id: PROJECT, title: '测试任务', priority: 0 }
+    const result = { errCode: 0, data: { task_id: TASK } }
+    expect(await client.addTask(input)).toMatchObject(result)
+    expect(await uniCloudTest.triggerHttp('task-co', http('/addTask', JSON.stringify(input)), auth)).toMatchObject(result)
+    expect(await uniCloudTest.triggerHttp('task-co', http('/addTask', Buffer.from(JSON.stringify(input))), auth)).toMatchObject(result)
+    expect(tasks.add).toHaveBeenCalledTimes(3)
+    expect(tasks.add).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+      project_id: PROJECT, priority: 0, status: 0
+    }) }))
+  })
+
+  test('拒绝格式错误、非对象及超长 URL 化请求体', async () => {
+    for (const body of [null, '{', '[]', 'null', JSON.stringify({ content: '文'.repeat(25000) })]) {
+      expect(await uniCloudTest.triggerHttp('task-co', http('/updateTask', body), auth)).toMatchObject({ errCode: 'PARAM_ERROR' })
+    }
+    expect(collection('opendb-task').update).not.toHaveBeenCalled()
+  })
+
+  test('部分更新允许 0 和显式清空并保留省略字段', async () => {
+    const update = collection('opendb-task').update
+    update.mockResolvedValue({ updated: 1 })
+    expect(await client.updateTask({ id: TASK, project_id: PROJECT, priority: 0, order: 0, deadline: null })).toMatchObject({
+      errCode: 0, data: { task_id: TASK }
+    })
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { _id: TASK, project_id: PROJECT },
+      data: { priority: 0, order: 0, deadline: null, update_uid: UID, update_time: expect.any(Number) }
+    }))
+  })
+
+  test('URL 化更新只使用允许的业务字段', async () => {
+    const update = collection('opendb-task').update
+    update.mockResolvedValue({ updated: 1 })
+    const body = JSON.stringify({
+      id: TASK, content: '', parent_id: 'another-task', attachments: [], completion_uid: 'another-user', update_uid: 'another-user'
+    })
+    expect(await uniCloudTest.triggerHttp('task-co', http('/updateTask', body), auth)).toMatchObject({ errCode: 0 })
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({
+      data: { content: '', update_uid: UID, update_time: expect.any(Number) }
+    }))
+  })
+
+  test('拒绝项目转移、跨项目分组及外部负责人', async () => {
+    collection('task-group').get.mockResolvedValue({ data: [{ project_id: 'another-project' }] })
+    expect(await client.updateTask({ id: TASK, project_id: 'another-project' })).toMatchObject({ errCode: 'PROJECT_CHANGE_NOT_ALLOWED' })
+    expect(await client.updateTask({ id: TASK, group_id: 'another-group' })).toMatchObject({ errCode: 'PARAM_ERROR' })
+    expect(await client.updateTask({ id: TASK, assignee: 'another-user' })).toMatchObject({ errCode: 'PARAM_ERROR' })
+    expect(collection('opendb-task').update).not.toHaveBeenCalled()
+  })
+
+  test('非成员无法操作项目或任务，原负责人和评论作者也须仍在项目中', async () => {
+    mockProject({ managers: [], members: ['another-user'] })
+    mockTask({ assignee: UID })
+    collection('task-comments').get.mockResolvedValue({ data: [{ user_id: UID, task_id: TASK }] })
+    const cases = [
+      () => client.addTask({ project_id: PROJECT, title: '测试任务' }),
+      () => client.getTaskList({ project_id: PROJECT }),
+      () => client.getProjectLogs({ project_id: PROJECT }),
+      () => client.updateTask({ id: TASK, priority: 0 }),
+      () => client.changeState(TASK, 0),
+      () => client.deleteTask({ taskId: TASK }),
+      () => client.deleteAttachment(TASK, 0, { fileID: 'test-file' }),
+      () => client.addComment({ task_id: TASK, content: '测试评论' }),
+      () => client.deleteComment({ comment_id: COMMENT })
+    ]
+    for (const call of cases) expect(await call()).toMatchObject({ errCode: 'PERMISSION_DENIED' })
+    expect(collection('opendb-task').remove).not.toHaveBeenCalled()
+    expect(collection('task-comments').remove).not.toHaveBeenCalled()
+    expect(collection('opendb-task-logs').aggregate).not.toHaveBeenCalled()
+  })
+
+  test('普通成员不能删除他人负责的任务，项目管理员也不能删除他人的评论', async () => {
+    mockTask({ assignee: 'another-user' })
+    expect(await client.deleteTask({ taskId: TASK })).toMatchObject({ errCode: 'PERMISSION_DENIED' })
+    mockProject({ managers: [UID], members: [] })
+    collection('task-comments').get.mockResolvedValue({ data: [{ user_id: 'another-user', task_id: TASK }] })
+    expect(await client.deleteComment({ comment_id: COMMENT })).toMatchObject({ errCode: 'PERMISSION_DENIED' })
+  })
+
+  test('状态未变化或附件标识不匹配时不执行写入', async () => {
+    mockTask({ status: 0, attachments: [{ fileID: 'stored-file' }] })
+    expect(await client.changeState(TASK, 0)).toMatchObject({ errCode: 'STATUS_UNCHANGED' })
+    expect(await client.deleteAttachment(TASK, 0, { fileID: 'different-file' })).toMatchObject({ errCode: 'ATTACHMENT_NOT_MATCH' })
+    expect(collection('opendb-task').update).not.toHaveBeenCalled()
+    expect(collection('opendb-task-logs').add).not.toHaveBeenCalled()
+  })
+
+  test('事务不可用时保持状态与日志都未写入', async () => {
+    // 官方 unittest 运行时不支持启动事务，验证写入失败时不会降级为分开写。
+    expect(await client.updateTask({ id: TASK, status: 0 })).toMatchObject({
+      errCode: 'UPDATE_TASK_FAILED', errMsg: '任务更新失败'
+    })
+    expect(collection('opendb-task').update).not.toHaveBeenCalled()
+    expect(collection('opendb-task-logs').add).not.toHaveBeenCalled()
+  })
+
+  test('任务列表和计数使用相同项目及状态过滤', async () => {
+    const tasks = collection('opendb-task')
+    tasks.count.mockResolvedValue({ total: 8 })
+    expect(await client.getTaskList({ project_id: PROJECT, status: 0, pageId: '2', pageSize: 5 })).toMatchObject({
+      errCode: 0, data: { total: 8, pageId: 2, pageSize: 5 }
+    })
+    const where = { project_id: PROJECT, status: 0 }
+    expect(tasks.get).toHaveBeenCalledWith(expect.objectContaining({ where, skip: 5, limit: 5 }))
+    expect(tasks.count).toHaveBeenCalledWith(expect.objectContaining({ where }))
+  })
+
+  test('用户动态列表与总数共用项目成员、用户和时间条件', async () => {
+    const logs = collection('opendb-task-logs').aggregate
+    logs.mockImplementation(({ stages }) => ({ data: stages.some(stage => stage.group)
+      ? [{ total: 3 }]
+      : [{ _id: 'test-log', user: { _id: 'another-user' }, project: { _id: PROJECT } }] }))
+    expect(await client.getUserLogs({ user_id: 'another-user', start_time: 0, end_time: 100, page: 2, pageSize: 2 })).toMatchObject({
+      errCode: 0, data: { total: 3, page: 2, pageSize: 2, list: [{ user: { _id: 'another-user' } }] }
+    })
+    const [list, count] = logs.mock.calls.map(([query]) => query.stages)
+    expect(list.slice(0, 5)).toEqual(count.slice(0, 5))
+    expect(list[0].match).toMatchObject({ user_id: 'another-user', create_time: expect.any(Object) })
+    expect(list[1].lookup).toMatchObject({ from: 'opendb-projects', localField: 'project_id' })
+    expect(JSON.stringify(list[4])).toContain(UID)
+    expect(list[4]).toMatchObject({ match: { $or: expect.any(Array) } })
+    expect(list).toEqual(expect.arrayContaining([{ skip: 2 }, { limit: 2 }]))
+    expect(collection('opendb-projects').get).not.toHaveBeenCalled()
+  })
+
+  test('项目动态验证成员并将项目约束应用到列表、总数', async () => {
+    const logs = collection('opendb-task-logs').aggregate
+    logs.mockResolvedValue({ data: [] })
+    expect(await client.getProjectLogs({ project_id: PROJECT })).toMatchObject({ errCode: 0, data: { list: [], total: 0 } })
+    expect(logs).toHaveBeenCalledTimes(2)
+    expect(logs.mock.calls.every(([query]) => query.stages[0].match.project_id === PROJECT)).toBe(true)
+  })
+
+  test('查询异常使用稳定消息，客户端响应不包含内部异常', async () => {
+    collection('opendb-projects').get.mockRejectedValue(new Error('mock database diagnostic'))
+    expect(await client.getTaskList({ project_id: PROJECT })).toMatchObject({
+      errCode: 'GET_TASK_LIST_FAILED', errMsg: '获取任务列表失败'
+    })
+  })
+})

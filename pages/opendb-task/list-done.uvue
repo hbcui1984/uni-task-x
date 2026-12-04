@@ -90,6 +90,7 @@ type CompletedTask = {
 }
 
 const db = uniCloud.databaseForJQL()
+const taskRead = uniCloud.importObject('task-read-co', { customUI: true })
 const projectName = ref('')
 let projectId = ''
 const memberOptions = ref([{ value: '', text: '全部' }])
@@ -132,8 +133,8 @@ async function loadMembers() {
 
 async function loadGroups() {
 	try {
-		const { data } = await db.collection('task-group').where({ project_id: projectId }).field('_id,name').get()
-		for (const group of data as unknown as TaskGroup[]) groupNames[group._id] = group.name
+		const { data } = await taskRead.queryGroups<{ errCode: 0; data: TaskGroup[] }>({ projectId, limit: 1000 })
+		for (const group of data) groupNames[group._id] = group.name
 	} catch (error) {
 		console.error('加载分组失败', error)
 	}
@@ -151,23 +152,22 @@ async function loadTasks(clear: boolean) {
 	}
 	loading.value = true
 	failed.value = false
-	const where: { project_id: string; status: number; assignee?: string } = { project_id: projectId, status: 2 }
-	const assignee = memberOptions.value[memberIndex.value].value
-	if (assignee) where.assignee = assignee
 	try {
-		const taskTemp = db.collection('opendb-task').where(where)
-			.field('_id,title,assignee,group_id,completion_date,create_date')
-			.orderBy('completion_date desc, create_date desc').skip(page * pageSize).limit(pageSize).getTemp()
-		const userTemp = db.collection('uni-id-users').field('_id,nickname').getTemp()
-		const [result, count] = await Promise.all([
-			db.collection(taskTemp, userTemp).get(),
-			clear ? db.collection('opendb-task').where(where).count() : null
-		])
+		const { data, total } = await taskRead.queryTasks<{ errCode: 0; data: CompletedTask[]; total?: number }>({
+			projectId,
+			status: 2,
+			assignee: memberOptions.value[memberIndex.value].value || undefined,
+			sort: 'completed',
+			offset: page * pageSize,
+			limit: pageSize,
+			includeTotal: clear,
+			joinUsers: true
+		})
 		if (request !== requestId) return
-		if (count) totalCount.value = count.total
-		tasks.value.push(...result.data as unknown as CompletedTask[])
+		if (total !== undefined) totalCount.value = total
+		tasks.value.push(...data)
 		page++
-		ended.value = result.data.length < pageSize || tasks.value.length >= totalCount.value
+		ended.value = data.length < pageSize || (totalCount.value > 0 && tasks.value.length >= totalCount.value)
 	} catch (e) {
 		const error = e as TaskPageError
 		if (request !== requestId) return

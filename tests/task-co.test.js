@@ -10,7 +10,6 @@ const TASK_CO_PATH = '../uniCloud-alipay/cloudfunctions/task-co/index.obj.js'
 let taskCo
 
 beforeEach(async () => {
-  // 让顶层 const db = uniCloud.database() 在每个 case 重新执行，避免串扰
   vi.resetModules()
   const mod = await import(TASK_CO_PATH)
   taskCo = mod.default || mod
@@ -27,6 +26,15 @@ function buildCtx(overrides = {}) {
     userInfo: { uid: 'mock-uid-001' },
     ...overrides
   }
+}
+
+function installTaskListFixture(tasks) {
+  installDatabaseMock({
+    defaultCollection: tasks,
+    collectionsByName: {
+      'opendb-projects': createCollectionMock({ get: { data: [{ _id: 'p1', members: ['mock-uid-001'] }] } })
+    }
+  })
 }
 
 describe('task-co _before', () => {
@@ -69,7 +77,7 @@ describe('task-co getTaskList', () => {
       get: { data: fakeTasks },
       count: { total: 2 }
     })
-    installDatabaseMock({ defaultCollection: collection })
+    installTaskListFixture(collection)
 
     const ctx = buildCtx({ db: globalThis.uniCloud.database() })
     const res = await taskCo.getTaskList.call(ctx, {
@@ -98,7 +106,7 @@ describe('task-co getTaskList', () => {
       get: { data: [] },
       count: { total: 0 }
     })
-    installDatabaseMock({ defaultCollection: collection })
+    installTaskListFixture(collection)
 
     const ctx = buildCtx({ db: globalThis.uniCloud.database() })
     await taskCo.getTaskList.call(ctx, {

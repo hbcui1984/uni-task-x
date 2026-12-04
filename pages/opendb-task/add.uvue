@@ -85,7 +85,10 @@ import { formatDate } from '@/utils/date.js'
 import { isImageExtension, PRIORITY_OPTIONS as priorityOptions } from '@/utils/task.js'
 import type { PickerValueEvent, ProjectMemberIds, TaskAttachment, TaskEventChannel, TaskGroup, TaskPageError, TaskPageProxy, TaskUser } from '@/common/task-types'
 
+type TaskGroupsResponse = { errCode: 0; data: TaskGroup[] }
+
 const db = uniCloud.databaseForJQL()
+const taskReadCo = uniCloud.importObject('task-read-co', { customUI: true })
 // #ifdef WEB || MP || APP-HARMONY
 const proxy = getCurrentInstance()?.proxy as TaskPageProxy | null | undefined
 // #endif
@@ -124,10 +127,10 @@ async function loadGroupsAndMembers(projectId: string) {
 	if (!projectId) return
 	try {
 		const [groups, projects] = await Promise.all([
-			db.collection('task-group').where({ project_id: projectId }).field('_id,name').orderBy('order asc').get(),
+			taskReadCo.queryGroups<TaskGroupsResponse>({ projectId }),
 			db.collection('opendb-projects').doc(projectId).field('members,managers').get()
 		])
-		groupOptions.value.push(...(groups.data as unknown as TaskGroup[]).map(group => ({ value: group._id, text: group.name })))
+		groupOptions.value.push(...groups.data.map(group => ({ value: group._id, text: group.name })))
 		const project = projects.data[0] as ProjectMemberIds | undefined
 		const ids = [...new Set([...(project?.members || []), ...(project?.managers || [])])]
 		if (ids.length) {

@@ -31,7 +31,10 @@
 import { themeStyle } from '@/common/theme.js'
 import type { TaskEventChannel, TaskPageError, TaskPageProxy } from '@/common/task-types'
 
+type TaskDetailResponse = { errCode: 0; data: { title: string; content?: string }[] }
+
 const db = uniCloud.databaseForJQL()
+const taskReadCo = uniCloud.importObject('task-read-co', { customUI: true })
 // #ifdef WEB || MP || APP-HARMONY
 const proxy = getCurrentInstance()?.proxy as TaskPageProxy | null | undefined
 // #endif
@@ -66,12 +69,13 @@ async function getDetail(id: string) {
 	}
 	uni.showLoading({ title: '加载中', mask: true })
 	try {
-		const { data } = await db.collection('opendb-task').doc(id).field('title,content,assignee').get() as unknown as {
-			data: { title: string; content?: string; assignee?: string | null }[]
-		}
-		if (!data.length) throw new Error('任务不存在')
-		formData.title = data[0].title || ''
-		formData.content = data[0].content || ''
+		const { data: [task] } = await taskReadCo.queryTasks<TaskDetailResponse>({
+			ids: [id], limit: 1, ...(projectId ? { projectId } : {})
+		})
+		if (unloaded) return
+		if (!task) throw new Error('任务不存在')
+		formData.title = task.title || ''
+		formData.content = task.content || ''
 		loaded.value = true
 	} catch (e) {
 		const error = e as TaskPageError

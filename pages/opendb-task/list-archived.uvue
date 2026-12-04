@@ -85,6 +85,7 @@ type ArchivedGroup = TaskGroup & { archived_date?: number | null; taskCount: num
 type ArchivedGroupTask = { _id: string; title: string; completion_date?: number | null; status: number }
 
 const db = uniCloud.databaseForJQL()
+const taskRead = uniCloud.importObject('task-read-co', { customUI: true })
 const projectName = ref('')
 const isWideScreen = ref(false)
 const windowHeight = ref(0)
@@ -118,17 +119,11 @@ async function loadArchivedGroups() {
 	const request = ++requestId
 	loading.value = true
 	try {
-		const { data } = await db.collection('task-group').where({ project_id: projectId, archived: true }).orderBy('archived_date desc').get() as unknown as {
-			data: Omit<ArchivedGroup, 'taskCount'>[]
-		}
+		const { data } = await taskRead.queryGroups<{ errCode: 0; data: ArchivedGroup[] }>({
+			projectId, archived: true, includeTaskCounts: true
+		})
 		if (request !== requestId) return
-		const counts: Record<string, number> = {}
-		if (data.length) {
-			const result = await db.collection('opendb-task').where({ group_id: db.command.in(data.map(g => g._id)) })
-				.groupBy('group_id').groupField('count(*) as taskCount').get()
-			for (const row of result.data as unknown as { group_id: string; taskCount: number }[]) counts[row.group_id] = row.taskCount
-		}
-		if (request === requestId) groups.value = data.map(group => ({ ...group, taskCount: counts[group._id] || 0 }))
+		groups.value = data
 	} catch (e) {
 		const error = e as TaskPageError
 		if (request === requestId) uni.showToast({ title: error.errMsg || error.message || '加载失败', icon: 'none' })
@@ -145,9 +140,10 @@ async function viewGroupTasks(group: ArchivedGroup) {
 	groupTasksLoading.value = true
 	popupOpen.value = true
 	try {
-		const { data } = await db.collection('opendb-task').where({ group_id: group._id })
-			.field('_id,title,completion_date,status').orderBy('completion_date desc').get()
-		if (request === popupRequest) groupTasks.value = data as unknown as ArchivedGroupTask[]
+		const { data } = await taskRead.queryTasks<{ errCode: 0; data: ArchivedGroupTask[] }>({
+			projectId, groupIds: [group._id], sort: 'groupCompleted'
+		})
+		if (request === popupRequest) groupTasks.value = data
 	} catch (e) {
 		const error = e as TaskPageError
 		if (request === popupRequest) uni.showToast({ title: error.errMsg || error.message || '加载失败', icon: 'none' })

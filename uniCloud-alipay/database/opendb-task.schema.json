@@ -1,9 +1,9 @@
-// 文档教程: https://uniapp.dcloud.net.cn/uniCloud/schema
 {
 	"bsonType": "object",
 	"required": ["title","project_id"],
 	"permission": {
-		"read": "auth.uid != null",
+		"read": false,
+		"count": false,
 		"create": "auth.uid != null",
 		"update": "auth.uid != null",
 		"delete": "auth.uid != null"
@@ -71,6 +71,7 @@
 		},
 		"project_id": {
 			"bsonType": "string",
+			"minLength": 1,
 			"description": "项目ID",
 			"foreignKey": "opendb-projects._id"
 		},

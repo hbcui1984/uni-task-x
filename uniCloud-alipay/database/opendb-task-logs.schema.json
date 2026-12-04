@@ -2,10 +2,11 @@
 	"bsonType": "object",
 	"required": ["action_type", "task_id", "project_id", "user_id", "action_detail", "create_time"],
 	"permission": {
-		"read": "auth.uid != null",
-		"create": "auth.uid != null",
+		"read": false,
+		"count": false,
+		"create": false,
 		"update": false,
-		"delete": "auth.uid == doc.user_id"
+		"delete": false
 	},
 	"indexes": [{
 		"IndexName": "project_time",
@@ -57,6 +58,10 @@
 			"bsonType": "string",
 			"description": "任务ID",
 			"foreignKey": "opendb-task._id"
+		},
+		"parent_task_id": {
+			"bsonType": "string",
+			"description": "父任务ID，用于子任务删除后查询历史动态"
 		},
 		"project_id": {
 			"bsonType": "string",

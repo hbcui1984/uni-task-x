@@ -34,9 +34,8 @@
 		submitting.value = true
 		uni.showLoading({ title: '提交中...', mask: true })
 		try {
-			// 创建者权限和初始邀请码由原有 action 生成。
 			const db = uniCloud.databaseForJQL()
-			const res = await db.action('add-project').collection('opendb-projects').add({ name: value })
+			const res = await db.collection('opendb-projects').add({ name: value })
 			uni.$emit('refresh-projects', { id: res.id, change: 'add' })
 			if (active) {
 				uni.hideLoading()

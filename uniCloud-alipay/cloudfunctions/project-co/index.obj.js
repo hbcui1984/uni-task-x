@@ -28,6 +28,135 @@ const uniIdCommon = require('uni-id-common')
 const db = uniCloud.database()
 const dbCmd = db.command
 
+const INVITE_ATTEMPT_LIMIT = 8
+const INVITE_WINDOW_MS = 15 * 60 * 1000
+const inviteProjectFields = {
+	_id: true, name: true, description: true, archived: true,
+	managers: true, members: true, invite_code_expires: true
+}
+
+function invalidInvite() {
+	return { errCode: 'INVITE_INVALID', errMsg: '邀请码无效或已过期' }
+}
+
+function inviteRole(project, uid) {
+	if (Array.isArray(project.managers) && project.managers.includes(uid)) return 'manager'
+	if (Array.isArray(project.members) && project.members.includes(uid)) return 'member'
+	return ''
+}
+
+function inviteResult(project, role) {
+	const data = { _id: project._id, name: project.name, role }
+	if (typeof project.description === 'string') data.description = project.description
+	return { errCode: 0, data }
+}
+
+function activeInvite(code) {
+	return { invite_code: code, archived: dbCmd.in([false, null]) }
+}
+
+async function findInviteProject(code) {
+	const { data } = await db.collection('opendb-projects').where({
+		...activeInvite(code), invite_code_expires: dbCmd.gt(Date.now())
+	}).field(inviteProjectFields).limit(2).get()
+	// 同时有效的重码不可用于选择项目。
+	if (data.length !== 1) return null
+	const project = data[0]
+	if (typeof project._id !== 'string' || !project._id || typeof project.name !== 'string') return null
+	if (project.archived != null && project.archived !== false) return null
+	if (!Number.isSafeInteger(project.invite_code_expires) || project.invite_code_expires <= Date.now()) return null
+	return project
+}
+
+async function consumeInviteAttempt(uid) {
+	// 独立服务端集合，使用 uid 作为唯一 _id，两个邀请码接口共用额度。
+	const limits = db.collection('project-invite-rate-limits')
+	const now = Date.now()
+	const consume = async () => {
+		const { updated } = await limits.where({
+			_id: uid, window_end: dbCmd.gt(now), attempts: dbCmd.lt(INVITE_ATTEMPT_LIMIT)
+		}).update({ attempts: dbCmd.inc(1) })
+		return updated === 1
+	}
+	if (await consume()) return true
+
+	const nextWindow = { window_end: now + INVITE_WINDOW_MS, attempts: 1 }
+	const readBucket = async () => {
+		const { data } = await limits.doc(uid).field({ window_end: true, attempts: true }).get()
+		return data[0]
+	}
+	let bucket = await readBucket()
+	if (!bucket) {
+		try {
+			const { id } = await limits.add({ _id: uid, ...nextWindow })
+			if (id === uid) return true
+			throw new Error('未确认邀请码额度写入')
+		} catch (e) {
+			// 首次请求并发插入时，只有一个请求能创建该 _id，其他请求继续原子扣减。
+			bucket = await readBucket()
+			if (!bucket) throw e
+		}
+	}
+	if (bucket.window_end <= now) {
+		const { updated } = await limits.where({ _id: uid, window_end: dbCmd.lte(now) }).update(nextWindow)
+		if (updated === 1) return true
+	} else if (bucket.attempts >= INVITE_ATTEMPT_LIMIT) {
+		return false
+	}
+	return consume()
+}
+
+async function joinInviteProject(project, code, uid) {
+	const agg = dbCmd.aggregate
+	// 支付宝云 SDK 会把 JavaScript Date 序列化为字符串，需在数据库内构造日期。
+	const now = agg.subtract(['$$NOW', agg.dateFromString({ dateString: '1970-01-01T00:00:00.000Z' })])
+	let current = project
+	while (true) {
+		const membersAreNull = current.members === null
+		const { updated } = await db.collection('opendb-projects').where(dbCmd.and([
+			{
+				...activeInvite(code),
+				_id: project._id,
+				invite_code_expires: project.invite_code_expires,
+				managers: dbCmd.nin([uid]),
+				members: membersAreNull ? dbCmd.eq(null) : dbCmd.nin([uid])
+			},
+			// 由数据库在执行更新时比较时间，避免请求在传输中才过期。
+			dbCmd.expr(agg.gt(['$invite_code_expires', now]))
+		])).update({ members: membersAreNull ? dbCmd.set([uid]) : dbCmd.addToSet(uid) })
+		if (updated === 1) return inviteResult(current, 'member')
+		if (updated !== 0) throw new Error('未确认项目成员写入')
+
+		current = await findInviteProject(code)
+		if (!current || current._id !== project._id || current.invite_code_expires !== project.invite_code_expires) {
+			return invalidInvite()
+		}
+		const role = inviteRole(current, uid)
+		if (role) return inviteResult(current, role)
+		// 仅在其他账号先初始化了旧的 null 名单时再尝试追加一次。
+		if (!membersAreNull || !Array.isArray(current.members)) return invalidInvite()
+	}
+}
+
+async function useInvite(uid, rawCode, join) {
+	if (typeof uid !== 'string' || !uid.trim()) throw { errCode: 'TOKEN_INVALID', errMsg: '无效的token' }
+	const code = typeof rawCode === 'string' && rawCode.length <= 64 ? rawCode.replace(/\s+/g, '') : ''
+	if (!/^[A-Za-z0-9]{6}$/.test(code)) return { errCode: 'PARAM_ERROR', errMsg: '请输入6位邀请码' }
+	const inviteCode = code.toUpperCase()
+
+	try {
+		if (!await consumeInviteAttempt(uid)) {
+			return { errCode: 'INVITE_RATE_LIMITED', errMsg: '邀请码尝试次数过多，请稍后再试' }
+		}
+		const project = await findInviteProject(inviteCode)
+		if (!project) return invalidInvite()
+		const role = inviteRole(project, uid)
+		return join && !role ? await joinInviteProject(project, inviteCode, uid) : inviteResult(project, role)
+	} catch (e) {
+		return { errCode: 'INVITE_UNAVAILABLE', errMsg: '邀请码服务暂不可用，请稍后再试' }
+	}
+}
+
 /**
  * 检查用户是否是项目成员（成员或管理员）
  * @param {string} projectId 项目ID
@@ -85,6 +214,14 @@ module.exports = {
 		}
 
 		this.userInfo = { uid: payload.uid }
+	},
+
+	async getInviteProject(code) {
+		return useInvite(this.userInfo?.uid, code, false)
+	},
+
+	async joinByInviteCode(code) {
+		return useInvite(this.userInfo?.uid, code, true)
 	},
 
 	/**
@@ -355,7 +492,7 @@ module.exports = {
 
 		try {
 			await db.collection('opendb-projects').doc(projectId).update({
-				members: dbCmd.push(userId)
+				members: dbCmd.addToSet(userId)
 			})
 			return { errCode: 0, errMsg: '成员添加成功' }
 		} catch (e) {
@@ -445,7 +582,7 @@ module.exports = {
 				// 从管理员移除，添加到普通成员
 				await db.collection('opendb-projects').doc(projectId).update({
 					managers: dbCmd.pull(userId),
-					members: dbCmd.push(userId)
+					members: dbCmd.addToSet(userId)
 				})
 			}
 			return { errCode: 0, errMsg: isManager ? '已设为管理员' : '已取消管理员' }

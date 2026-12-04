@@ -8,6 +8,9 @@
 module.exports = {
 	// 数据写入前触发
 	before: async (state, event) => {
+		if (state.collection !== 'opendb-projects' || state.type !== 'create') {
+			throw new Error('此操作仅支持新建项目')
+		}
 		// 确保用户已登录
 		if (!state.auth || !state.auth.uid) {
 			throw new Error('请先登录')
