@@ -1,17 +1,94 @@
-/**
- * 全局主题配置
- * 统一的颜色、间距、字体等设计规范
- */
+import { computed, ref } from 'vue'
+
+const themes = {
+	default: {
+		label: 'Vue 绿', primary: '#42b983', light: '#5fd89f', lighter: '#7de3b3', dark: '#359568', darker: '#2a7a53',
+		hover: '#f0fdf7', active: '#e6fcf5', soft: '#d1f7e8', text: '#23744e', strong: '#216144', muted: '#3f6855', border: '#b7d8c4',
+		headerBg: '#d8efe1', headerStart: '#e3f4e9', headerEnd: '#c8e9d6', headerBorder: '#c3dfce', headerTitle: '#193d30',
+		authStart: '#f4f7f4', authEnd: '#eef3ef'
+	},
+	blue: {
+		label: '晴空蓝', primary: '#2878c8', light: '#55a4e8', lighter: '#83bff0', dark: '#2064ad', darker: '#194d89',
+		hover: '#f1f8ff', active: '#e5f2ff', soft: '#d5eaff', text: '#1f558e', strong: '#1b4574', muted: '#415f7d', border: '#b9d1eb',
+		headerBg: '#dcecff', headerStart: '#e8f3ff', headerEnd: '#c9e2fc', headerBorder: '#c0d7ef', headerTitle: '#173c63',
+		authStart: '#f3f7fc', authEnd: '#edf3f9'
+	}
+}
+
+export const themeOptions = Object.entries(themes).map(([id, colors]) => ({ id, label: colors.label }))
+export const successColor = themes.default.primary
+const themeId = ref('default')
+export const themeColors = computed(() => themes[themeId.value])
+let tabBarTheme = 'default'
+
+export const themeStyle = computed(() => {
+	const color = themeColors.value
+	return {
+		'--color-primary': color.primary,
+		'--color-primary-light': color.light,
+		'--color-primary-lighter': color.lighter,
+		'--color-primary-dark': color.dark,
+		'--color-primary-darker': color.darker,
+		'--color-primary-rgb': colorChannels(color.primary),
+		'--color-bg-hover': color.hover,
+		'--color-bg-active': color.active,
+		'--color-accent-soft': color.soft,
+		'--color-accent-text': color.text,
+		'--color-accent-strong': color.strong,
+		'--color-accent-muted': color.muted,
+		'--color-accent-border': color.border,
+		'--color-accent-a12': getColorWithOpacity(color.primary, 0.12),
+		'--color-accent-a60': getColorWithOpacity(color.primary, 0.6),
+		'--color-header-bg': color.headerBg,
+		'--color-header-border': color.headerBorder,
+		'--color-header-title': color.headerTitle,
+		'--color-auth-bg-start': color.authStart,
+		'--theme-gradient-auth': getGradient(color.authStart, color.authEnd, 'to bottom'),
+		'--theme-gradient-primary': getGradient(color.primary, color.dark, 'to bottom right'),
+		'--theme-gradient-secondary': getGradient(color.primary, '#35495e', 'to bottom right'),
+		'--theme-gradient-light': getGradient(color.primary, color.light, 'to bottom right'),
+		'--theme-gradient-header': getGradient(color.headerStart, color.headerEnd),
+		'--shadow-primary': `0 4px 14px 0 ${getColorWithOpacity(color.primary, 0.2)}`,
+		'--shadow-primary-lg': `0 8px 24px 0 ${getColorWithOpacity(color.primary, 0.25)}`
+	}
+})
+
+export function applyTheme(id) {
+	// Existing installations may have the old "green" theme key.
+	const nextId = themeOptions.some(option => option.id === id) ? id : 'default'
+	themeId.value = nextId
+	// #ifdef WEB
+	if (typeof document !== 'undefined') {
+		for (const [name, value] of Object.entries(themeStyle.value)) {
+			document.documentElement.style.setProperty(name, value)
+		}
+		document.body?.setAttribute('data-theme', nextId)
+	}
+	// #endif
+	return nextId
+}
+
+export function syncThemeTabBar() {
+	const id = themeId.value
+	if (tabBarTheme === id) return
+	tabBarTheme = id
+	const retryOnNextShow = () => { if (tabBarTheme === id) tabBarTheme = '' }
+	uni.setTabBarStyle({ selectedColor: themeColors.value.primary, fail: retryOnNextShow })
+	const suffix = id === 'default' ? '' : `_${id}`
+	for (const [index, icon] of ['me', 'grid', 'notify', 'settings'].entries()) {
+		uni.setTabBarItem({ index, selectedIconPath: `/static/tabbar/${icon}_active${suffix}.png`, fail: retryOnNextShow })
+	}
+}
 
 export default {
 	// ===== 主色系 =====
 	colors: {
 		// 主色 - Vue 绿色系
-		primary: '#42b983',
-		primaryLight: '#5fd89f',
-		primaryLighter: '#7de3b3',
-		primaryDark: '#359568',
-		primaryDarker: '#2a7a53',
+		primary: themes.default.primary,
+		primaryLight: themes.default.light,
+		primaryLighter: themes.default.lighter,
+		primaryDark: themes.default.dark,
+		primaryDarker: themes.default.darker,
 
 		// 辅助色
 		secondary: '#35495e',
@@ -19,7 +96,7 @@ export default {
 		secondaryDark: '#2c3e50',
 
 		// 功能色
-		success: '#42b983',  // 与主色一致
+		success: themes.default.primary,
 		warning: '#f39c12',
 		danger: '#e74c3c',
 		info: '#3498db',
@@ -165,18 +242,17 @@ export default {
 	},
 }
 
-/**
- * 获取主题颜色（带透明度）
- * @param {string} color - 颜色值
- * @param {number} opacity - 透明度 0-1
- */
-export function getColorWithOpacity(color, opacity) {
-	// 简单实现，实际项目中可以使用更完善的颜色处理库
+function colorChannels(color) {
 	const hex = color.replace('#', '')
 	const r = parseInt(hex.substring(0, 2), 16)
 	const g = parseInt(hex.substring(2, 4), 16)
 	const b = parseInt(hex.substring(4, 6), 16)
-	return `rgba(${r}, ${g}, ${b}, ${opacity})`
+	return `${r}, ${g}, ${b}`
+}
+
+/** 获取主题颜色的透明版本。 */
+export function getColorWithOpacity(color, opacity) {
+	return `rgba(${colorChannels(color)}, ${opacity})`
 }
 
 /**

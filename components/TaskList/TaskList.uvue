@@ -37,7 +37,7 @@
 							<!-- #ifdef WEB -->
 							<view class="drag-handle" data-sort-handle="true" title="拖动排序" @click.stop><TaskGlyph type="bars" :size="14" color="#9ca3af" /></view>
 							<!-- #endif -->
-							<checkbox :checked="item.status === 2 || !!completing[item._id]" color="#42b983" @click.stop="finishTask(item._id)" />
+							<checkbox :checked="item.status === 2 || !!completing[item._id]" :color="themeColors.primary" @click.stop="finishTask(item._id)" />
 							<view class="task-title-row">
 								<text class="task-title" :class="{ 'completed-title': item.status === 2 }">{{ item.title }}</text>
 								<text v-if="item.status === 1" class="in-progress">{{ getStatusText(item.status) }}</text>
@@ -53,7 +53,7 @@
 								<view v-else-if="assigneeId(item.assignee)" class="small-avatar" :style="{ backgroundColor: getAvatarColor(assigneeName(item.assignee)) }">
 									<text class="avatar-initial">{{ assigneeName(item.assignee).slice(0, 1) }}</text>
 								</view>
-								<TaskGlyph v-else type="person" :size="14" color="#42b983" />
+								<TaskGlyph v-else type="person" :size="14" :color="themeColors.primary" />
 							</view>
 							<view class="task-hover-actions" @click.stop>
 								<view class="hover-action"
@@ -74,7 +74,7 @@
 								<view v-for="opt in PRIORITY_OPTIONS" :key="opt.value" class="menu-option" :class="{ 'selected-option': dropdown.value === opt.value }" @click="selectPriority(item._id, opt.value)">
 									<view class="priority-dot" :style="{ backgroundColor: PRIORITY_COLORS[opt.value].color }" />
 									<text class="option-name">{{ opt.text }}</text>
-									<TaskGlyph v-if="dropdown.value === opt.value" type="checkmarkempty" color="#42b983" />
+									<TaskGlyph v-if="dropdown.value === opt.value" type="checkmarkempty" :color="themeColors.primary" />
 								</view>
 							</template>
 							<template v-else>
@@ -86,9 +86,9 @@
 								<list-view direction="vertical" :style="{ height: Math.min((filteredMembers.length + 1) * 52, 240) + 'px' }">
 									<list-item>
 										<view class="menu-option member-option" :class="{ 'selected-option': !dropdown.value }" @click="selectAssignee(item._id, null)">
-											<view class="member-avatar"><TaskGlyph type="person" :size="24" color="#42b983" /></view>
+											<view class="member-avatar"><TaskGlyph type="person" :size="24" :color="themeColors.primary" /></view>
 											<text class="option-name">无负责人</text>
-											<TaskGlyph v-if="!dropdown.value" type="checkmarkempty" :size="18" color="#42b983" />
+											<TaskGlyph v-if="!dropdown.value" type="checkmarkempty" :size="18" :color="themeColors.primary" />
 										</view>
 									</list-item>
 									<list-item v-for="member in filteredMembers" :key="member.value">
@@ -96,7 +96,7 @@
 											<image v-if="member.avatar" class="member-avatar" :src="member.avatar" mode="aspectFill" />
 											<view v-else class="member-avatar" :style="{ backgroundColor: getAvatarColor(member.text) }"><text class="avatar-initial">{{ member.text?.slice(0, 1) }}</text></view>
 											<text class="option-name">{{ member.text }}</text>
-											<TaskGlyph v-if="dropdown.value === member.value" type="checkmarkempty" :size="18" color="#42b983" />
+											<TaskGlyph v-if="dropdown.value === member.value" type="checkmarkempty" :size="18" :color="themeColors.primary" />
 										</view>
 									</list-item>
 								</list-view>
@@ -106,7 +106,7 @@
 				</view>
 				<text v-else-if="group._id" class="empty-group-hint">暂无任务</text>
 				<view v-if="isPC" class="quick-add-section">
-					<view class="quick-add-trigger" @click="emit('add-task', group._id)"><TaskGlyph type="plusempty" :size="14" color="#42b983" /><text class="quick-add-label">添加新任务</text></view>
+					<view class="quick-add-trigger" @click="emit('add-task', group._id)"><TaskGlyph type="plusempty" :size="14" :color="themeColors.primary" /><text class="quick-add-label">添加新任务</text></view>
 				</view>
 			</view>
 		</view>
@@ -117,6 +117,7 @@
 import TaskItem from '../TaskItem/TaskItem.uvue'
 import SwipeableTaskItem from './SwipeableTaskItem.uvue'
 import TaskGlyph from './TaskGlyph.uvue'
+import { themeColors } from '@/common/theme.js'
 import { formatDeadline, isOverdue, getPriorityText, getStatusText, getAvatarColor, PRIORITY_OPTIONS, PRIORITY_COLORS } from '@/utils/task.js'
 // #ifdef WEB
 import { BREAKPOINTS } from '@/utils/responsive.js'
@@ -358,14 +359,14 @@ defineExpose({ closeAllDropdowns, closePriorityDropdown, closeAssigneeDropdown, 
 @import '@/common/_priority.scss';
 .task-list-container { display: flex; flex-direction: column; padding-bottom: 12px; position: relative; overflow: visible; }
 .task-group { display: flex; flex-direction: column; margin-bottom: 24px; background-color: #fff; border-radius: 8px; overflow: visible; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
-.group-header { display: flex; flex-direction: row; align-items: center; padding: 12px 16px; background-color: #f8faf8; border-bottom: 1px solid #e9ecef; border-left: 3px solid #42b983; }
+.group-header { display: flex; flex-direction: row; align-items: center; padding: 12px 16px; background-color: #f8faf8; border-bottom: 1px solid #e9ecef; border-left-width: 3px; border-left-style: solid; border-left-color: var(--color-primary); }
 .group-title { margin-left: 8px; font-size: 14px; font-weight: 600; color: #2c3e50; }
 .task-count { margin-left: 8px; flex: 1; font-size: 12px; color: #6c757d; }
 .group-actions { display: flex; flex-direction: row; align-items: center; }
 .group-action-btn { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; }
 .group-content, .task-list, .task-item-wrapper { display: flex; flex-direction: column; overflow: visible; }
 .task-item-wrapper { position: relative; transition: transform 0.4s ease, opacity 0.4s ease; }
-.task-completing { opacity: 0; transform: translateX(50px); background-color: #d1f7e8; }
+.task-completing { opacity: 0; transform: translateX(50px); background-color: var(--color-accent-soft); }
 .empty-group-hint { padding: 16px; text-align: center; color: #9ca3af; font-size: 13px; }
 .pc-task-row { display: flex; flex-direction: row; align-items: center; padding: 12px 16px; border-bottom: 1px solid #f0f0f0; }
 .drag-handle { padding: 4px; margin-right: 4px; }
@@ -375,7 +376,7 @@ defineExpose({ closeAllDropdowns, closePriorityDropdown, closeAssigneeDropdown, 
 .in-progress { margin-left: 6px; font-size: 11px; color: #53759a; }
 .subtask-badge { display: flex; flex-direction: row; align-items: center; margin-left: 8px; padding: 2px 8px; background-color: #f3f4f6; border-radius: 10px; }
 .subtask-count { font-size: 11px; font-weight: 500; color: #6c757d; margin-left: 4px; }
-.subtask-all-done { color: #42b983; }
+.subtask-all-done { color: var(--color-primary); }
 .deadline { margin-left: 8px; min-width: 80px; padding: 4px 8px; border-radius: 6px; font-size: 12px; text-align: center; background-color: #f7f8fa; color: #6c757d; }
 .overdue { color: #e74c3c; background-color: #fdecea; }
 .priority-tag { margin-left: 8px; width: 36px; padding: 2px 0; border-radius: 4px; text-align: center; font-size: 11px; font-weight: 500; }
@@ -384,11 +385,11 @@ defineExpose({ closeAllDropdowns, closePriorityDropdown, closeAssigneeDropdown, 
 .priority-2 { background-color: $priority-2-bg; color: $priority-2-color; }
 .priority-3 { background-color: $priority-3-bg; color: $priority-3-color; }
 .assignee, .small-avatar, .member-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; }
-.assignee { width: 28px; height: 28px; margin-left: 8px; border-radius: 14px; background-color: #e6fcf5; }
+.assignee { width: 28px; height: 28px; margin-left: 8px; border-radius: 14px; background-color: var(--color-bg-active); }
 .small-avatar { width: 24px; height: 24px; border-radius: 12px; }
 .member-avatar { width: 36px; height: 36px; border-radius: 18px; }
 .avatar-initial { color: #fff; font-size: 12px; font-weight: 600; }
-.task-hover-actions { display: flex; flex-direction: row; align-items: center; margin-left: 8px; padding: 4px; background-color: #42b983; border-radius: 6px; }
+.task-hover-actions { display: flex; flex-direction: row; align-items: center; margin-left: 8px; padding: 4px; background-color: var(--color-primary); border-radius: 6px; }
 .hover-action { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 22px; height: 22px; margin: 0 2px; background-color: #fff; border-radius: 4px; }
 .dropdown-backdrop { position: fixed; top: 0; bottom: 0; left: 0; right: 0; z-index: 999; }
 .task-menu-open { z-index: 1000; }
@@ -397,14 +398,14 @@ defineExpose({ closeAllDropdowns, closePriorityDropdown, closeAssigneeDropdown, 
 .assignee-menu { width: 240px; }
 .menu-option { display: flex; flex-direction: row; align-items: center; padding: 10px 14px; }
 .member-option { height: 52px; padding: 0 16px; }
-.selected-option { background-color: #e6fcf5; }
+.selected-option { background-color: var(--color-bg-active); }
 .priority-dot { width: 10px; height: 10px; border-radius: 5px; }
 .option-name { margin-left: 10px; flex: 1; font-size: 14px; color: #333; }
 .assignee-search { display: flex; flex-direction: row; align-items: center; padding: 12px 16px; border-bottom: 1px solid #f0f0f0; }
 .search-input { flex: 1; margin: 0 8px; font-size: 14px; color: #333; }
 .quick-add-section { display: flex; flex-direction: row; padding: 12px 16px; }
 .quick-add-trigger { display: flex; flex-direction: row; align-items: center; padding: 6px 0; }
-.quick-add-label { margin-left: 6px; font-size: 14px; font-weight: 500; color: #42b983; }
+.quick-add-label { margin-left: 6px; font-size: 14px; font-weight: 500; color: var(--color-primary); }
 /* #ifdef WEB */
 .pc-task-row, .group-header, .menu-option, .quick-add-trigger { cursor: pointer; }
 .drag-handle { cursor: grab; }
@@ -422,8 +423,8 @@ defineExpose({ closeAllDropdowns, closePriorityDropdown, closeAssigneeDropdown, 
 		opacity: 1;
 		pointer-events: auto;
 	}
-	.pc-task-row:hover, .group-header:hover { background-color: #f0fdf7; }
-	.menu-option:hover, .group-action-btn:hover { background-color: #d1f7e8; }
+	.pc-task-row:hover, .group-header:hover { background-color: var(--color-bg-hover); }
+	.menu-option:hover, .group-action-btn:hover { background-color: var(--color-accent-soft); }
 }
 @media (min-width: 1280px) and (hover: hover) {
 	.pc-task-row { overflow: visible; }

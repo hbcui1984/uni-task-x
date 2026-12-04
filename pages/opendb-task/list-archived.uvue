@@ -1,6 +1,6 @@
 <!-- 项目下已归档的清单，支持查看任务、恢复以及删除分组。 -->
 <template>
-	<view class="container">
+	<view class="container" :style="themeStyle">
 		<CustomNavBar v-if="!isWideScreen" :title="projectName" subtitle="已归档清单" />
 		<view v-else class="pc-header">
 			<text class="back" @tap="goBack">‹</text>
@@ -75,6 +75,7 @@
 
 <script setup lang="ts">
 import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
+import { themeStyle } from '@/common/theme.js'
 import { formatDateCN, formatDateTimeCN } from '@/utils/date.js'
 import { BREAKPOINTS } from '@/utils/responsive.js'
 import type { ProjectPageOptions, TaskGroup, TaskPageError } from '@/common/task-types'
@@ -237,7 +238,7 @@ onUnload(() => {
 <style scoped>
 .container { flex: 1; display: flex; flex-direction: column; background-color: #f7f8fa; }
 .pc-header { display: flex; flex-direction: row; align-items: center; padding: 16px 24px; }
-.back { width: 36px; height: 36px; line-height: 36px; border-radius: 8px; background-color: #e6fcf5; color: #28724e; font-size: 26px; text-align: center; }
+.back { width: 36px; height: 36px; line-height: 36px; border-radius: 8px; background-color: var(--color-bg-active); color: #28724e; font-size: 26px; text-align: center; }
 .heading, .group-content { display: flex; flex-direction: column; flex: 1; }
 .heading { margin-left: 12px; }
 .project-name { color: #2c3e50; font-size: 18px; font-weight: 600; }
@@ -253,7 +254,7 @@ onUnload(() => {
 .danger { color: #ba382f; background-color: #fef2f2; }
 .popup-mask { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .popup { display: flex; flex-direction: column; width: 90%; max-width: 400px; background-color: #ffffff; border-radius: 12px; overflow: hidden; }
-.popup-header { display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 16px; background-color: #359568; }
+.popup-header { display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 16px; background-color: var(--color-primary-dark); }
 .popup-title { flex: 1; color: #ffffff; font-size: 16px; font-weight: 600; }
 .close { padding: 4px 8px; color: #ffffff; font-size: 14px; }
 .popup-scroll { width: 100%; }

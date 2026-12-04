@@ -12,13 +12,13 @@
  * 路由：/pages/opendb-task/list?id={projectId}&name={projectName}
 -->
 <template>
-	<view class="task-list-page">
+	<view class="task-list-page" :style="themeStyle">
 		<!-- 自定义导航栏（仅移动端非微信小程序显示） -->
 		<!-- #ifndef MP-WEIXIN -->
 		<CustomNavBar v-if="!isWideScreen" :title="project_name" subtitle="任务管理">
 			<template #right>
 				<view class="nav-action-btn" hover-class="action-pressed" @click="openProjectMenu">
-					<uni-icons type="more-filled" size="20" color="#42b983"></uni-icons>
+					<uni-icons type="more-filled" size="20" :color="themeColors.primary"></uni-icons>
 				</view>
 			</template>
 		</CustomNavBar>
@@ -29,7 +29,7 @@
 		<view v-if="isWideScreen" class="pc-page-header">
 			<view class="pc-header-left">
 				<view class="pc-back-btn" @click="goBack">
-					<uni-icons type="left" size="18" color="#42b983"></uni-icons>
+					<uni-icons type="left" size="18" :color="themeColors.primary"></uni-icons>
 				</view>
 				<view class="pc-header-title">
 					<text class="pc-title" :max-lines="1">{{ project_name }}</text>
@@ -38,7 +38,7 @@
 			</view>
 			<view class="pc-header-right">
 				<view class="nav-action-btn" hover-class="action-pressed" @click="openProjectMenu">
-					<uni-icons type="more-filled" size="20" color="#42b983"></uni-icons>
+					<uni-icons type="more-filled" size="20" :color="themeColors.primary"></uni-icons>
 				</view>
 			</view>
 		</view>
@@ -78,8 +78,8 @@
 					:class="{ 'mobile-filter-btn--active': hasActiveFilter }"
 					@click="openFilterPopup"
 				>
-					<uni-icons type="settings" size="15" :color="hasActiveFilter ? '#42b983' : '#6c757d'"></uni-icons>
-					<text class="mobile-btn-label" :style="{ color: hasActiveFilter ? '#42b983' : '#6c757d' }">筛选</text>
+					<uni-icons type="settings" size="15" :color="hasActiveFilter ? themeColors.primary : '#6c757d'"></uni-icons>
+					<text class="mobile-btn-label" :style="{ color: hasActiveFilter ? themeColors.primary : '#6c757d' }">筛选</text>
 				</view>
 				<!-- #ifdef MP-WEIXIN -->
 				<view class="mobile-menu-btn" @click="openProjectMenu">
@@ -167,7 +167,7 @@
 				:style="{ marginLeft: isNarrowScreen ? '8px' : '12px' }"
 				@click="openTaskHistory('list-done')"
 			>
-				<uni-icons type="checkmarkempty" size="16" color="#42b983"></uni-icons>
+				<uni-icons type="checkmarkempty" size="16" :color="successColor"></uni-icons>
 				<text class="bottom-link-label completed-link-label" :class="{ 'bottom-link-label--narrow': isNarrowScreen }">已完成任务</text>
 			</view>
 		</view>
@@ -246,6 +246,7 @@
 	import TaskOptionPicker from '@/components/TaskList/TaskOptionPicker.uvue'
 	import TaskGroupFields from '@/components/TaskList/TaskGroupFields.uvue'
 	import TaskQuickEdit from '@/components/TaskQuickEdit/TaskQuickEdit.uvue'
+	import { successColor, themeColors, themeStyle } from '@/common/theme.js'
 	import errorHandler from '@/utils/errorHandler.js'
 	import { BREAKPOINTS, getWindowWidth, getWorkspaceListGutter } from '@/utils/responsive.js'
 	import { PRIORITY_MAP, PRIORITY_OPTIONS } from '@/utils/task.js'
@@ -274,12 +275,12 @@
 	const db = uniCloud.databaseForJQL()
 	const dbCmd = db.command
 
+	const fabPattern = computed(() => ({
+		buttonColor: themeColors.value.primary,
+		iconColor: '#fff'
+	}))
+
 	const state = reactive({
-		// uni-fab 样式配置
-		fabPattern: {
-			buttonColor: '#42b983',
-			iconColor: '#fff'
-		},
 		project_name: '',
 		project_id: '' as string | undefined,
 		taskList: [] as TaskListItem[],
@@ -309,7 +310,7 @@
 		filterPriority: '' as number | ''
 	})
 	const {
-		fabPattern, project_name, project_id, taskList, groupList, taskLoading, taskError, needRefresh,
+		project_name, project_id, taskList, groupList, taskLoading, taskError, needRefresh,
 		loadMore, currentTaskId, currentTaskAssignee, members, newGroup, editGroup,
 		filterAssignee, filterPriority,
 	} = toRefs(state)
@@ -1141,7 +1142,7 @@
 	line-height: 56px;
 	padding: 0;
 	border-radius: 28px;
-	background-color: #42b983;
+	background-color: var(--color-primary);
 	color: #fff;
 	font-size: 30px;
 	box-shadow: 0 4px 16px rgba(66, 185, 131, 0.4);
@@ -1203,7 +1204,7 @@
 	align-items: center;
 	justify-content: center;
 	border-radius: 8px;
-	background-color: #e6fcf5;
+	background-color: var(--color-bg-active);
 	transition: all 0.2s ease;
 }
 
@@ -1283,7 +1284,7 @@
 }
 
 .completed-link-label {
-	color: #42b983;
+	color: var(--color-success);
 }
 
 /* #ifdef APP */
@@ -1305,8 +1306,8 @@
 	align-items: center;
 	justify-content: space-between;
 	padding: 18px 24px;
-	background-color: #42b983;
-	background-image: linear-gradient(to bottom right, #42b983, #359568);
+	background-color: var(--color-primary);
+	background-image: var(--theme-gradient-primary);
 	border-radius: 12px;
 	box-shadow: 0 2px 8px rgba(66, 185, 131, 0.25);
 	transition: all 0.25s ease;
@@ -1361,7 +1362,7 @@
 .add-task-btn {
 	background-color: #ffffff;
 	border-color: #ffffff;
-	color: #42b983;
+	color: var(--color-primary);
 	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
 }
 
@@ -1397,7 +1398,7 @@
 	height: 8px;
 	background-color: #ffcc00;
 	border-radius: 50%;
-	border: 2px solid #42b983;
+	border: 2px solid var(--color-primary);
 }
 
 /* 筛选弹出层 */
@@ -1481,7 +1482,7 @@
 
 .filter-popup__btn--confirm {
 	margin-left: 12px;
-	background-color: #42b983;
+	background-color: var(--color-primary);
 	color: #ffffff;
 	border: none;
 }
@@ -1519,7 +1520,7 @@
 	color: #2c3e50;
 	margin-bottom: 24px;
 	padding-bottom: 16px;
-	border-bottom: 2px solid #e6fcf5;
+	border-bottom: 2px solid var(--color-bg-active);
 }
 
 .popup-content {
@@ -1545,8 +1546,8 @@
 
 .popup-btn-primary {
 	margin-right: 12px;
-	background-color: #42b983;
-	border-color: #42b983;
+	background-color: var(--color-primary);
+	border-color: var(--color-primary);
 }
 
 /* 分组弹出层 */
@@ -1563,7 +1564,7 @@
 	text-align: center;
 	color: #2c3e50;
 	padding-bottom: 16px;
-	border-bottom: 2px solid #e6fcf5;
+	border-bottom: 2px solid var(--color-bg-active);
 }
 
 .group-popup__content {
@@ -1627,7 +1628,7 @@
 }
 
 .mobile-filter-btn--active {
-	background-color: #e6fcf5;
+	background-color: var(--color-bg-active);
 }
 
 /* #ifdef MP-WEIXIN */
@@ -1643,7 +1644,7 @@
 }
 
 .mobile-menu-btn:active {
-	background-color: #e6fcf5;
+	background-color: var(--color-bg-active);
 }
 /* #endif */
 
@@ -1664,7 +1665,7 @@
 }
 
 .pc-back-btn:hover {
-	background-color: #d1f7e8;
+	background-color: var(--color-accent-soft);
 }
 
 .nav-action-btn:hover {
@@ -1686,7 +1687,7 @@
 }
 
 .bottom-link--completed:hover {
-	background-color: #f0fdf7;
+	background-color: var(--color-bg-hover);
 }
 
 .task-actions:hover {
@@ -1751,7 +1752,7 @@
 	width: 56px !important;
 	height: 56px !important;
 	border-radius: 28px !important;
-	background: linear-gradient(to bottom right, #42b983, #359568) !important;
+	background: var(--theme-gradient-primary) !important;
 	box-shadow: 0 4px 16px rgba(66, 185, 131, 0.4) !important;
 	z-index: 100 !important;
 	transition: all 0.25s ease !important;
@@ -1789,7 +1790,7 @@
 }
 
 .task-list-page .uni-easyinput__content-input:focus {
-	border-color: #42b983 !important;
+	border-color: var(--color-primary) !important;
 	box-shadow: 0 0 0 3px rgba(66, 185, 131, 0.1) !important;
 }
 
@@ -1800,11 +1801,11 @@
 }
 
 .task-list-page .uni-stat__select:hover {
-	border-color: #42b983 !important;
+	border-color: var(--color-primary) !important;
 }
 
 .task-list-page .uni-stat__select-text {
-	color: #42b983 !important;
+	color: var(--color-primary) !important;
 	font-weight: 500 !important;
 }
 /* #endif */

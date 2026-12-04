@@ -3,7 +3,7 @@
 	<!-- #ifdef APP -->
 	<scroll-view class="page-scroll" direction="vertical">
 	<!-- #endif -->
-	<view class="edit-page">
+	<view class="edit-page" :style="themeStyle">
 		<view class="card">
 			<view class="field">
 				<text class="label">标题</text>
@@ -28,6 +28,7 @@
 </template>
 
 <script setup lang="ts">
+import { themeStyle } from '@/common/theme.js'
 import type { TaskEventChannel, TaskPageError, TaskPageProxy } from '@/common/task-types'
 
 const db = uniCloud.databaseForJQL()
@@ -129,7 +130,7 @@ onUnload(() => {
 .description { width: 100%; height: 100px; padding: 10px; border: 1px solid #dfe6e3; border-radius: 6px; color: #2c3e50; font-size: 14px; }
 .actions { display: flex; flex-direction: row; justify-content: center; margin-top: 24px; }
 .action { flex: 1; max-width: 220px; margin: 0 6px; font-size: 15px; }
-.primary { background-color: #42b983; color: #ffffff; }
+.primary { background-color: var(--color-primary); color: #ffffff; }
 /* #ifdef WEB */
 .edit-page { min-height: 100vh; box-sizing: border-box; }
 .card { max-width: 1200px; box-sizing: border-box; }

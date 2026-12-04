@@ -1,5 +1,5 @@
 <template>
-	<view class="center">
+	<view class="center" :style="themeStyle">
 		<view class="profile-link" @click="openProfile(account.isLogin)">
 			<TabPageHeader title="设置" :subtitle="profileName">
 				<image v-if="avatarUrl" class="avatar" :src="avatarUrl" mode="aspectFill" @error="avatarUrl = ''" />
@@ -16,6 +16,14 @@
 				</view>
 				<view class="menu-row" hover-class="pressed" @click="navigate('/pages/ucenter/settings/settings')">
 					<text class="menu-icon">{{ icon('gear') }}</text><text class="menu-title">账号设置</text><text class="chevron">›</text>
+				</view>
+				<view class="menu-row theme-row">
+					<text class="menu-icon" :style="{ color: themeColors.primary }">{{ icon('color') }}</text>
+					<text class="menu-title theme-label">外观主题</text>
+					<button v-for="option in themeOptions" :key="option.id" class="theme-option"
+						:class="{ 'theme-option-active': option.id === activeTheme }" @click="chooseTheme(option.id)">
+						<text class="theme-option-label" :class="{ 'theme-option-label-active': option.id === activeTheme }">{{ option.label }}</text>
+					</button>
 				</view>
 			</view>
 			<view class="center-list">
@@ -50,6 +58,8 @@
 </template>
 
 <script setup>
+	import { syncThemeTabBar, themeColors, themeOptions, themeStyle } from '@/common/theme.js'
+	import store from '@/store/index.js'
 	import TabPageHeader from '@/components/TabPageHeader/TabPageHeader.uvue'
 	import { fontData } from '@/uni_modules/uni-icons/components/uni-icons/uniicons_file_vue.js'
 	import { openProfile } from './account.js'
@@ -61,6 +71,7 @@
 	// #endif
 
 	const userInfo = computed(() => account.userInfo)
+	const activeTheme = computed(() => store.state.app.theme)
 	const profileName = computed(() => account.isLogin ? (userInfo.value.nickname || userInfo.value.username || userInfo.value.mobile || '个人资料') : '未登录')
 	const avatarUrl = ref('')
 	watch(() => account.isLogin ? userInfo.value.avatar_file?.url : '', async (src, previous, onCleanup) => {
@@ -81,6 +92,11 @@
 	}, { immediate: true })
 
 	function icon(name) { return fontData.find(item => item.font_class === name)?.unicode || '' }
+	function chooseTheme(id) {
+		if (id === activeTheme.value) return
+		store.commit('app/SET_THEME', id)
+		syncThemeTabBar()
+	}
 	function navigate(url) {
 		uni.navigateTo({ url, fail: () => uni.showToast({ title: '页面暂时无法打开', icon: 'none' }) })
 	}
@@ -147,6 +163,7 @@
 	}
 	// #endif
 	onPageShow(() => {
+		syncThemeTabBar()
 		uni.$emit('routeChange')
 		// #ifdef APP
 		checkVersion(false)
@@ -159,17 +176,23 @@
 	.center-scroll { flex: 1; }
 	.center { display: flex; flex-direction: column; flex: 1; width: 100%; background-color: #f7f8fa; }
 	.profile-link { flex-shrink: 0; }
-	.avatar, .default-avatar { flex-shrink: 0; width: 52px; height: 52px; margin-left: 16px; border: 1px solid #b7d8c4; border-radius: 26px; }
-	.default-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; background-color: #f5fbf7; }
-	.avatar-icon { font-family: CenterIcons; color: #28724e; font-size: 30px; }
+	.avatar, .default-avatar { flex-shrink: 0; width: 52px; height: 52px; margin-left: 16px; border: 1px solid var(--color-accent-border); border-radius: 26px; }
+	.default-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; background-color: var(--color-bg-hover); }
+	.avatar-icon { font-family: CenterIcons; color: var(--color-accent-text); font-size: 30px; }
 	.center-list { display: flex; flex-direction: column; margin: 12px 16px 0; border-radius: 12px; background-color: #ffffff; overflow: hidden; }
 	.menu-row { display: flex; flex-direction: row; align-items: center; min-height: 48px; padding: 0 16px; border-bottom: 1px solid #edf1ef; }
 	.menu-icon { font-family: CenterIcons; color: #6c757d; font-size: 20px; margin-right: 12px; }
 	.menu-title { flex: 1; font-size: 16px; color: #2c3e50; }
+	.theme-row { flex-wrap: wrap; }
+	.theme-label { min-width: 64px; }
+	.theme-option { display: flex; flex-direction: row; align-items: center; justify-content: center; margin: 4px 0 4px 6px; padding: 0 8px; height: 36px; background-color: #f7f8fa; border: 1px solid #e9ecef; border-radius: 8px; }
+	.theme-option-active { border-color: var(--color-primary); background-color: var(--color-bg-hover); }
+	.theme-option-label { font-size: 13px; color: #6c757d; }
+	.theme-option-label-active { color: var(--color-accent-text); }
 	.version { font-size: 13px; color: #6c757d; }
 	.badge { margin-left: 6px; width: 8px; height: 8px; border-radius: 4px; background-color: #e74c3c; }
 	.chevron { margin-left: 8px; font-size: 22px; color: #929d99; }
-	.pressed { background-color: #e6fcf5; }
+	.pressed { background-color: var(--color-bg-active); }
 	/* #ifdef WEB */
 	@media screen and (min-width: 768px) {
 		.center-content { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 16px; box-sizing: border-box; }

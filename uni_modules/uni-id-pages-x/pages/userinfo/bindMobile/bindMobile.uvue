@@ -7,6 +7,7 @@
 </template>
 
 <script setup>
+	import { themeColors } from '@/common/theme.js'
 	import { mutations } from '../../../store.uts'
 	import { needsCaptcha, requireSuccess, showError } from '../../auth-form.js'
 	const smsCodeRef = ref(null)
@@ -20,7 +21,7 @@
 			requireSuccess(await uniIdCo.bindMobileBySms(params))
 			smsCodeRef.value?.hideCodeInput()
 			mutations.updateUserInfo({ mobile: params.mobile })
-			uni.showModal({ title: '手机号已绑定', content: params.mobile, showCancel: false, confirmColor: '#23744e', success: () => uni.navigateBack() })
+			uni.showModal({ title: '手机号已绑定', content: params.mobile, showCancel: false, confirmColor: themeColors.value.primary, success: () => uni.navigateBack() })
 		} catch (error) {
 			busy.value = false
 			if (needsCaptcha(error)) smsCodeRef.value?.requestCaptcha()

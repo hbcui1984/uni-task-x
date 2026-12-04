@@ -2,7 +2,7 @@
 	<view class="task-info">
 		<!-- 负责人 -->
 		<view class="info-item">
-			<uni-icons type="contact" size="18" color="#42b983" class="info-icon"></uni-icons>
+			<uni-icons type="contact" size="18" :color="themeColors.primary" class="info-icon"></uni-icons>
 			<uni-data-select
 				class="info-select"
 				:clear-icon="false"
@@ -14,7 +14,7 @@
 
 		<!-- 截止日期 -->
 		<view class="info-item">
-			<uni-icons type="calendar" size="18" color="#42b983" class="info-icon"></uni-icons>
+			<uni-icons type="calendar" size="18" :color="themeColors.primary" class="info-icon"></uni-icons>
 			<view>
 				<uni-datetime-picker
 					type="date"
@@ -27,7 +27,7 @@
 
 		<!-- 优先级 -->
 		<view class="info-item">
-			<uni-icons type="tune" size="18" color="#42b983" class="info-icon"></uni-icons>
+			<uni-icons type="tune" size="18" :color="themeColors.primary" class="info-icon"></uni-icons>
 			<picker
 				:value="task.priority"
 				:range="priorityOptions"
@@ -39,6 +39,7 @@
 </template>
 
 <script setup>
+import { themeColors } from '@/common/theme.js'
 import { isOverdue, PRIORITY_OPTIONS } from '@/utils/task.js'
 
 const props = defineProps({
@@ -91,7 +92,7 @@ function handlePriorityChange(e) {
 }
 
 .info-icon {
-	color: #42b983;
+	color: var(--color-primary);
 	font-size: 18px;
 }
 
@@ -110,7 +111,7 @@ function handlePriorityChange(e) {
 }
 
 .info-date {
-	color: #42b983;
+	color: var(--color-primary);
 	font-weight: 500;
 }
 
@@ -122,13 +123,13 @@ function handlePriorityChange(e) {
 /* #ifdef WEB */
 @media (hover: hover) and (pointer: fine) {
 	.info-item:hover {
-		border-color: #42b983;
+		border-color: var(--color-primary);
 		box-shadow: 0 2px 8px rgba(66, 185, 131, 0.1);
 	}
 
 	.info-picker:hover {
-		background-color: #e6fcf5;
-		color: #42b983;
+		background-color: var(--color-bg-active);
+		color: var(--color-primary);
 	}
 }
 /* #endif */
@@ -139,12 +140,12 @@ function handlePriorityChange(e) {
 /* #ifndef APP */
 /* TaskInfo - uni-datetime-picker 样式优化 */
 .task-info .uni-date-x {
-	color: #42b983;
+	color: var(--color-primary);
 	font-weight: 500;
 }
 
 .task-info .uni-date-x:hover {
-	color: #359568;
+	color: var(--color-primary-dark);
 }
 
 /* TaskInfo - uni-data-select 样式优化 */
@@ -153,11 +154,11 @@ function handlePriorityChange(e) {
 }
 
 .task-info .uni-stat__select:hover {
-	border-color: #42b983;
+	border-color: var(--color-primary);
 }
 
 .task-info .uni-stat__select-text {
-	color: #42b983;
+	color: var(--color-primary);
 	font-weight: 500;
 }
 /* #endif */

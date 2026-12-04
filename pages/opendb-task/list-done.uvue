@@ -1,6 +1,6 @@
 <!-- 已完成任务按日期分组，可按负责人筛选、分页或恢复任务。 -->
 <template>
-	<view class="container">
+	<view class="container" :style="themeStyle">
 		<CustomNavBar :title="projectName" subtitle="已完成任务" />
 		<view class="body">
 			<view class="filter-bar">
@@ -76,6 +76,7 @@
 
 <script setup lang="ts">
 import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
+import { themeStyle } from '@/common/theme.js'
 import { formatDateLabel, formatTime } from '@/utils/date.js'
 import type { PickerValueEvent, ProjectMemberIds, ProjectPageOptions, TaskGroup, TaskPageError, TaskUser } from '@/common/task-types'
 
@@ -248,7 +249,7 @@ onUnload(() => { requestId++ })
 .count { flex: 1; text-align: right; }
 .task-list { flex: 1; }
 .date-group { display: flex; flex-direction: column; }
-.date-divider { display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 16px; background-color: #359568; }
+.date-divider { display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 16px; background-color: var(--color-primary-dark); }
 .date-label { color: #ffffff; font-size: 14px; font-weight: 600; }
 .date-count { color: #ffffff; font-size: 12px; }
 .task-item { display: flex; flex-direction: row; align-items: flex-start; padding: 16px; border-bottom: 1px solid #edf0ee; background-color: #ffffff; }

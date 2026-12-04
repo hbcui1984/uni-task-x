@@ -1,5 +1,5 @@
 <template>
-	<scroll-view direction="vertical" class="page">
+	<scroll-view direction="vertical" class="page" :style="themeStyle">
 		<view class="card">
 			<view class="field" :class="{ 'wide-field': wide }">
 				<text class="label">项目名称</text>
@@ -14,6 +14,7 @@
 </template>
 
 <script setup lang="ts">
+	import { themeStyle } from '@/common/theme.js'
 	import { BREAKPOINTS } from '@/utils/responsive.js'
 	import type { TaskPageError } from '@/common/task-types'
 
@@ -71,6 +72,6 @@
 	.label { width: 90px; margin: 8px 0; font-size: 15px; color: #2c3e50; }
 	.input-box { display: flex; flex-direction: row; align-items: center; flex-grow: 1; padding: 0 10px; border: 1px solid #dce3df; border-radius: 6px; }
 	.name-input { flex: 1; height: 42px; font-size: 15px; color: #2c3e50; }
-	.clear { padding: 8px; font-size: 13px; color: #359568; }
-	.submit-btn { align-self: center; width: 200px; margin: 48px 0 0; border-radius: 6px; background-color: #42b983; color: #ffffff; font-size: 16px; }
+	.clear { padding: 8px; font-size: 13px; color: var(--color-primary-dark); }
+	.submit-btn { align-self: center; width: 200px; margin: 48px 0 0; border-radius: 6px; background-color: var(--color-primary); color: #ffffff; font-size: 16px; }
 </style>

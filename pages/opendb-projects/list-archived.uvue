@@ -9,7 +9,7 @@
  * 路由：/pages/opendb-projects/list-archived
 -->
 <template>
-	<view class="container" :class="{ 'container--desktop': isDesktopLayout }">
+	<view class="container" :class="{ 'container--desktop': isDesktopLayout }" :style="themeStyle">
 		<view class="uni-header" :class="{ 'uni-header--desktop': isDesktopLayout }">
 			<view class="header-title">
 				<text class="title-text" :class="{ 'title-text--desktop': isDesktopLayout }">已归档项目</text>
@@ -44,6 +44,7 @@
 	import { getLayoutMetrics } from '@/utils/layout.js'
 	import ProjectRow from '@/components/ProjectRow/ProjectRow.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
+	import { themeStyle } from '@/common/theme.js'
 	// #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR
 	import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
 	// #endif

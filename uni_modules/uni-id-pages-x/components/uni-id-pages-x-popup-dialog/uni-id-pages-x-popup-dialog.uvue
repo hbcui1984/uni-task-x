@@ -2,7 +2,7 @@
 	<page-container :show="popupShow" position="center" :overlay="true"
 		overlay-style="background-color: rgba(0, 0, 0, 0.35);" :custom-style="popupContainerStyle"
 		@clickoverlay="closePopup" @afterleave="closePopup">
-		<view class="dialog-box">
+		<view class="dialog-box" :style="themeStyle">
 			<text class="title dialog-box-title">{{ title }}</text>
 			<view class="dialog-field"><uni-id-pages-x-input ref="inputRef" v-model="value" :title="title" @confirm="confirm" /></view>
 			<view class="btn-group dialog-box-btn-group">
@@ -14,6 +14,8 @@
 </template>
 
 <script setup lang="ts">
+	import { themeStyle } from '@/common/theme.js'
+
 	let confirmCallBack = (_ : string) : void => {}
 
 	const emit = defineEmits(['confirm', 'cancel'])
@@ -94,7 +96,7 @@
 	}
 
 	.dialog-box-btn-confirm {
-		color: #23744e;
+		color: var(--color-accent-text);
 		border-left: solid 1px #eee;
 	}
 </style>

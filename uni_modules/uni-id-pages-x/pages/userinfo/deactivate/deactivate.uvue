@@ -10,6 +10,7 @@
 </template>
 
 <script setup lang="ts">
+	import { themeColors } from '@/common/theme.js'
 	import { logout } from '../../../common/common.uts'
 	import { requireSuccess, showError } from '../../auth-form.js'
 	const closing = ref(false)
@@ -33,7 +34,7 @@
 			content: '已经仔细阅读注销提示，知晓可能带来的后果，并确认要注销',
 			cancelText: "返回",
 			confirmText: "确定",
-			confirmColor: '#23744e',
+			confirmColor: themeColors.value.primary,
 			success: async (e) => {
 				if (!e.confirm || closing.value) return
 				closing.value = true
@@ -72,8 +73,8 @@
 		justify-content: center;
 		align-items: center;
 		border-radius: 12px;
-		border: solid 1px #42b983;
-		background-color: #42b983;
+		border: 1px solid var(--color-primary);
+		background-color: var(--color-primary);
 		color: #fff;
 		width: 46%;
 		height: 42px;
@@ -83,7 +84,7 @@
 	}
 
 	.button-group-btn-next {
-		color: #23744e;
+		color: var(--color-accent-text);
 		background-color: #fff;
 	}
 </style>

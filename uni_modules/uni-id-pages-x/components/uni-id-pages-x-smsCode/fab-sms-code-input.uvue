@@ -5,7 +5,7 @@
 			<text class="sms-code-tip">{{ testMode ? '当前为测试模式，请使用服务端提示的验证码' : '短信验证码已发送至 ' + mobile }}</text>
 			<view class="code-input-list">
 				<template v-for="(item,i) in smsCodeList" :key="i">
-					<input @input="setSmsCode(i,$event as InputEvent)" :value="item" type="number" cursor-color="#42b983"
+					<input @input="setSmsCode(i,$event as InputEvent)" :value="item" type="number" :cursor-color="themeColors.primary"
 						class="code-input-list-item" :class="{ 'code-active': isOpen && focusIndex == i }" :maxlength="6" :focus="isOpen && focusIndex == i" @focus="onFocus(i)" @confirm="complete" />
 				</template>
 			</view>
@@ -19,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+	import { themeColors } from '@/common/theme.js'
 	import AuthPopup from '@/uni_modules/uni-popup/components/uni-popup/uni-popup.uvue'
 	const emit = defineEmits(['complete', 'reGetSmsCode'])
 	const props = defineProps({
@@ -190,7 +191,7 @@
 		margin: 14px 0;
 		text-align: center;
 	}
-	.code-active { border-color: #42b983; box-shadow: 0 0 0 4px rgba(66, 185, 131, 0.12); }
+	.code-active { border-color: var(--color-primary); box-shadow: 0 0 0 4px var(--color-accent-a12); }
 
 	.fab-sms-code-input-foot {
 		margin-top: 5px;
@@ -212,6 +213,6 @@
 	}
 
 	.get-sms-code-tip-active {
-		color: #23744e;
+		color: var(--color-accent-text);
 	}
 </style>

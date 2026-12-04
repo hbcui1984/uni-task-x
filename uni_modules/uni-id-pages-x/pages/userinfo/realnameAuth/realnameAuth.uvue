@@ -43,6 +43,7 @@
 </template>
 
 <script setup lang="ts">
+    import { themeColors } from '@/common/theme.js'
     import {state, mutations} from '@/uni_modules/uni-id-pages-x/store.uts';
     import { requireSuccess, showError } from '../../auth-form.js'
 
@@ -102,7 +103,7 @@
             uni.showModal({
                 content: '实名认证成功',
                 showCancel: false,
-                confirmColor: '#23744e',
+                confirmColor: themeColors.value.primary,
                 success: () => {
                     mutations.updateUserInfo(null)
                     verifyFail.value = false
@@ -120,7 +121,7 @@
     function startFacialRecognitionVerify() {
         uni.startFacialRecognitionVerify({
             certifyId: certifyId.value,
-            progressBarColor: '#42b983',
+            progressBarColor: themeColors.value.primary,
             success: () => {
                 verifyFail.value = false
                 getFrvAuthResult()

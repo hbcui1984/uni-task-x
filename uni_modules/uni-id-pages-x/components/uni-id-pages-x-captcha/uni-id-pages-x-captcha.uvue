@@ -41,5 +41,5 @@
 
 <style scoped>
 	.captcha-image { width: 90px; height: 36px; justify-content: center; align-items: center; }
-	.captcha-reload { color: #23744e; font-size: 13px; }
+	.captcha-reload { color: var(--color-accent-text); font-size: 13px; }
 </style>

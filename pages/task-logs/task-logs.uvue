@@ -1,5 +1,5 @@
 <template>
-	<view class="task-logs">
+	<view class="task-logs" :style="themeStyle">
 		<TabPageHeader title="动态" :subtitle="logs.length ? `共 ${total} 条动态` : ''">
 			<view v-if="hasProjects" class="filter-bar">
 				<view class="filter-chip" :class="{ 'active-chip': selectedProjectId }" @click="openPicker('project')">
@@ -111,6 +111,7 @@
 </template>
 
 <script setup lang="ts">
+	import { syncThemeTabBar, themeStyle } from '@/common/theme.js'
 	import TabPageHeader from '@/components/TabPageHeader/TabPageHeader.uvue'
 	import { formatDateLabel, formatTime } from '@/utils/date.js'
 	import { getCurrentUserId } from '@/utils/auth.js'
@@ -271,6 +272,7 @@
 	}
 	onLoad((options: OnLoadOptions) => { selectedProjectId.value = options?.project_id || '' })
 	onPageShow(() => {
+		syncThemeTabBar()
 		uni.$emit('routeChange')
 		const uid = getCurrentUserId()
 		if (uid === ownerId) return
@@ -304,24 +306,24 @@
 	.native-list { flex: 1; border-radius: 12px; }
 	.filter-bar { display: flex; flex-direction: row; align-items: center; justify-content: flex-end; width: 68%; max-width: 300px; }
 	.filter-chip { display: flex; flex-direction: row; align-items: center; flex-shrink: 1; min-width: 0; min-height: 40px; padding: 0 10px; margin-left: 6px; border: 1px solid #b7d8c4; border-radius: 16px; background-color: #ffffff; }
-	.active-chip { background-color: #e6fcf5; border-color: #42b983; }
+	.active-chip { background-color: var(--color-bg-active); border-color: var(--color-primary); }
 	.chip-text { flex-shrink: 1; min-width: 0; max-width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: #315c47; }
-	.arrow { flex-shrink: 0; margin-left: 4px; font-size: 14px; color: #3f6855; }
+	.arrow { flex-shrink: 0; margin-left: 4px; font-size: 14px; color: var(--color-accent-muted); }
 	.log-group { display: flex; flex-direction: column; }
 	.date-divider { display: flex; flex-direction: row; padding: 12px 20px; background-color: #eaf4ee; }
 	.date-text { color: #203d30; font-size: 14px; font-weight: bold; }
 	.log-row { display: flex; flex-direction: row; align-items: flex-start; padding: 14px 16px; background-color: #ffffff; border-bottom: 1px solid #e9ecef; }
-	.log-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: 12px; border-radius: 18px; background-color: #e6fcf5; }
+	.log-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: 12px; border-radius: 18px; background-color: var(--color-bg-active); }
 	.action-icon { color: #50685b; font-size: 20px; }
 	.log-content { flex: 1; display: flex; flex-direction: column; }
-	.log-user { color: #359568; font-weight: bold; font-size: 15px; margin-bottom: 6px; }
+	.log-user { color: var(--color-primary-dark); font-weight: bold; font-size: 15px; margin-bottom: 6px; }
 	.log-detail { color: #2c3e50; font-size: 14px; line-height: 22px; margin-bottom: 6px; }
 	.log-project { color: #6c757d; font-size: 13px; margin-bottom: 4px; }
 	.log-time { color: #899497; font-size: 12px; }
 	.state-row { display: flex; flex-direction: row; justify-content: center; padding: 48px 16px; background-color: #ffffff; }
 	.state-text { font-size: 15px; color: #808b90; }
 	.load-more { display: flex; flex-direction: row; justify-content: center; padding: 16px; }
-	.more-text { color: #359568; font-size: 14px; }
+	.more-text { color: var(--color-primary-dark); font-size: 14px; }
 	.picker-mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end; background-color: rgba(0,0,0,0.4); }
 	.picker-panel {
 		display: flex;
@@ -338,8 +340,8 @@
 	.picker-scroll { height: 280px; }
 	.picker-item { display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid #f1f3f2; }
 	.option-text { font-size: 15px; color: #2c3e50; }
-	.selected-text { color: #359568; }
-	.pressed { background-color: #e6fcf5; }
+	.selected-text { color: var(--color-primary-dark); }
+	.pressed { background-color: var(--color-bg-active); }
 	/* #ifndef APP */
 	.date-divider { position: sticky; top: 0; z-index: 1; }
 	.log-detail { white-space: pre-wrap; }

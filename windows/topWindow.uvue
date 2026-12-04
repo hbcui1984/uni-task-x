@@ -108,14 +108,6 @@
 	const appName = computed(() => store.state.app.appName)
 	const logs = computed(() => store.state.error.logs)
 	const userInfo = computed(() => account.userInfo)
-	const themeIndex = computed(() => store.state.app.theme === 'green' ? 1 : 0)
-
-	function changeTheme(event) {
-		const index = Number(event?.detail?.value ?? event)
-		const theme = index === 1 ? 'green' : 'default'
-		if (store.state.app.theme !== theme) store.commit('app/SET_THEME', theme)
-	}
-
 	function showErrorLogs() {
 		popupMenuOpened.value = false
 		errorLogsPopup.value?.open()
@@ -166,8 +158,6 @@
 		uni.switchTab({ url: path })
 	}
 
-	defineExpose({ themeIndex, changeTheme })
-
 	onMounted(() => {
 		uni.onAppRoute(syncNavigation)
 		desktop.addEventListener('change', syncNavigation)
@@ -186,7 +176,7 @@
 		height: 100%;
 		width: 100%;
 		box-sizing: border-box;
-		border-bottom: 2px solid #e6fcf5;
+		border-bottom: 2px solid var(--color-bg-active);
 		background: linear-gradient(to right, #ffffff, #fafdfb);
 		box-shadow: 0 2px 8px rgba(66, 185, 131, 0.08);
 		color: #2c3e50;
@@ -223,7 +213,7 @@
 			margin-left: 12px;
 			font-size: 18px;
 			font-weight: 600;
-			background: linear-gradient(135deg, #42b983 0%, #359568 100%);
+			background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
 			-webkit-background-clip: text;
 			-webkit-text-fill-color: transparent;
 			background-clip: text;
@@ -239,7 +229,7 @@
 		width: 32px;
 		height: 32px;
 		line-height: 32px;
-		color: #42b983 !important;
+		color: var(--color-primary) !important;
 		transition: all 0.25s ease;
 	}
 
@@ -287,12 +277,12 @@
 				font-weight: 500;
 
 				&:hover {
-					color: #42b983;
-					background-color: #f0fdf7;
+					color: var(--color-primary);
+					background-color: var(--color-bg-hover);
 				}
 
 				&.active {
-					color: #42b983;
+					color: var(--color-primary);
 					position: relative;
 					font-weight: 600;
 
@@ -303,7 +293,7 @@
 						left: 20px;
 						right: 20px;
 						height: 3px;
-						background: linear-gradient(to right, #42b983, #359568);
+						background: linear-gradient(to right, var(--color-primary), var(--color-primary-dark));
 						border-radius: 3px 3px 0 0;
 						box-shadow: 0 -2px 8px rgba(66, 185, 131, 0.3);
 					}
@@ -350,7 +340,7 @@
 	}
 
 	.menu-item:hover {
-		color: #42b983;
+		color: var(--color-primary);
 	}
 
 	.debug {
@@ -399,7 +389,7 @@
 		border-width: 6px;
 		margin-right: 3px;
 		border-top-width: 0;
-		border-bottom-color: #e6fcf5;
+		border-bottom-color: var(--color-bg-active);
 		filter: drop-shadow(0 6px 12px rgba(66, 185, 131, 0.15));
 	}
 
@@ -463,7 +453,7 @@
 		background-color: #fff;
 		z-index: 999;
 		padding: 10px 0;
-		border: 1px solid #e6fcf5;
+		border: 1px solid var(--color-bg-active);
 		border-radius: 8px;
 		box-shadow: 0 6px 16px 0 rgba(66, 185, 131, 0.2);
 	}
@@ -480,7 +470,7 @@
 	}
 
 	.hover-highlight:hover {
-		color: #42b983;
+		color: var(--color-primary);
 	}
 
 	.svg-icon {
@@ -509,7 +499,7 @@
 	}
 
 	.navbar-right-item-gap:hover {
-		background-color: #f0fdf7;
+		background-color: var(--color-bg-hover);
 	}
 
 	/* 用户菜单 hover 效果 */
@@ -521,11 +511,11 @@
 	}
 
 	.navbar-user:hover {
-		background-color: #f0fdf7;
+		background-color: var(--color-bg-hover);
 	}
 
 	.navbar-user:hover .arrowdown {
-		color: #42b983 !important;
+		color: var(--color-primary) !important;
 	}
 
 	/* 图标 hover 效果 */
@@ -536,12 +526,12 @@
 	}
 
 	.navbar-right-item-gap:hover :deep(.uni-icons) {
-		color: #42b983 !important;
+		color: var(--color-primary) !important;
 	}
 
 	/* SVG 图标 hover 效果 */
 	.debug:hover .svg-icon {
-		fill: #42b983;
+		fill: var(--color-primary);
 		transition: all 0.25s ease;
 	}
 
@@ -554,7 +544,7 @@
 	}
 
 	.menu-icon:hover {
-		background-color: #f0fdf7;
-		color: #42b983 !important;
+		background-color: var(--color-bg-hover);
+		color: var(--color-primary) !important;
 	}
 </style>

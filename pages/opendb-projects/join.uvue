@@ -1,5 +1,5 @@
 <template>
-	<view class="join-page">
+	<view class="join-page" :style="themeStyle">
 		<CustomNavBar title="加入项目" />
 		<scroll-view direction="vertical" class="page-scroll">
 			<view class="join-content">
@@ -44,6 +44,7 @@
 
 <script setup lang="ts">
 	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
+	import { themeStyle } from '@/common/theme.js'
 	import type { ProjectMemberIds, TaskPageError } from '@/common/task-types'
 
 	type InvitedProject = ProjectMemberIds & { _id: string; name: string; description?: string }
@@ -181,14 +182,14 @@
 	.project-name { font-size: 24px; font-weight: 700; text-align: center; color: #2c3e50; }
 	.project-desc { margin-top: 8px; font-size: 14px; line-height: 22px; text-align: center; color: #6c757d; }
 	.join-status { display: flex; flex-direction: column; margin-top: 20px; }
-	.status-message { display: flex; flex-direction: row; align-items: center; justify-content: center; padding: 12px; border-radius: 6px; background-color: #e6fcf5; }
-	.status-icon { margin-right: 8px; font-size: 18px; color: #359568; }
-	.status-text { flex-shrink: 1; font-size: 14px; font-weight: 500; color: #359568; }
+	.status-message { display: flex; flex-direction: row; align-items: center; justify-content: center; padding: 12px; border-radius: 6px; background-color: var(--color-bg-active); }
+	.status-icon { margin-right: 8px; font-size: 18px; color: var(--color-primary-dark); }
+	.status-text { flex-shrink: 1; font-size: 14px; font-weight: 500; color: var(--color-primary-dark); }
 	.input-title { margin-bottom: 20px; font-size: 18px; font-weight: 600; color: #2c3e50; text-align: center; }
-	.code-input { height: 56px; padding: 0 12px; border: 2px solid #e9ecef; border-radius: 6px; background-color: #e6fcf5; font-size: 20px; font-weight: 700; text-align: center; color: #42b983; }
-	.code-focused { border-color: #42b983; }
+	.code-input { height: 56px; padding: 0 12px; border: 2px solid #e9ecef; border-radius: 6px; background-color: var(--color-bg-active); font-size: 20px; font-weight: 700; text-align: center; color: var(--color-primary); }
+	.code-focused { border-color: var(--color-primary); }
 	.code-placeholder { font-size: 16px; font-weight: 500; color: #6c757d; }
-	.action-button { align-self: stretch; margin: 0; padding: 10px 16px; border-radius: 6px; background-color: #42b983; font-size: 16px; line-height: 24px; font-weight: 600; color: #ffffff; }
+	.action-button { align-self: stretch; margin: 0; padding: 10px 16px; border-radius: 6px; background-color: var(--color-primary); font-size: 16px; line-height: 24px; font-weight: 600; color: #ffffff; }
 	.check-button { margin-top: 20px; }
 	.button-disabled { opacity: 0.6; }
 	.tips { display: flex; flex-direction: column; margin-top: 24px; padding: 16px; border-radius: 6px; background-color: #f7f8fa; }

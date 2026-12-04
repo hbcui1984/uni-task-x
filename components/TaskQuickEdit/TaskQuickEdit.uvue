@@ -6,14 +6,14 @@
 				<view v-for="option in PRIORITY_OPTIONS" :key="option.value" class="priority-option"
 					:class="{ 'selected-option': editor.priority === option.value }" @click="selectPriority(option.value)">
 					<text class="priority-tag" :class="'priority-' + option.value">{{ option.text }}</text>
-					<TaskGlyph v-if="editor.priority === option.value" type="checkmarkempty" :size="18" color="#42b983" />
+					<TaskGlyph v-if="editor.priority === option.value" type="checkmarkempty" :size="18" :color="themeColors.primary" />
 				</view>
 			</view>
 			<view v-else-if="editor.type === 'deadline'" class="deadline-content">
 				<picker mode="date" :value="editor.date" @change="editor.date = $event.detail.value">
 					<view class="deadline-picker">
 						<text class="deadline-value" :class="{ 'date-placeholder': !editor.date }">{{ editor.date || '请选择截止日期' }}</text>
-						<TaskGlyph type="calendar" :size="18" color="#42b983" />
+						<TaskGlyph type="calendar" :size="18" :color="themeColors.primary" />
 					</view>
 				</picker>
 			</view>
@@ -22,7 +22,7 @@
 					<view class="assignee-option" :class="{ 'selected-option': !editor.assignee }" @click="selectAssignee('')">
 						<view class="member-avatar empty-avatar"><TaskGlyph type="person" color="#999" /></view>
 						<text class="member-name">不指定</text>
-						<TaskGlyph v-if="!editor.assignee" type="checkmarkempty" :size="18" color="#42b983" />
+						<TaskGlyph v-if="!editor.assignee" type="checkmarkempty" :size="18" :color="themeColors.primary" />
 					</view>
 				</list-item>
 				<list-item v-for="member in editor.members" :key="member.value">
@@ -32,7 +32,7 @@
 							<text class="avatar-initial">{{ member.text?.slice(0, 1) }}</text>
 						</view>
 						<text class="member-name">{{ member.text }}</text>
-						<TaskGlyph v-if="editor.assignee === member.value" type="checkmarkempty" :size="18" color="#42b983" />
+						<TaskGlyph v-if="editor.assignee === member.value" type="checkmarkempty" :size="18" :color="themeColors.primary" />
 					</view>
 				</list-item>
 			</list-view>
@@ -49,6 +49,7 @@
 
 <script setup>
 import TaskGlyph from '../TaskList/TaskGlyph.uvue'
+import { themeColors } from '@/common/theme.js'
 import { getAvatarColor, PRIORITY_OPTIONS } from '@/utils/task.js'
 import { formatDate } from '@/utils/date.js'
 // #ifdef WEB
@@ -187,12 +188,12 @@ defineExpose({ openPriorityEditor, closePriorityPopup, openDeadlineEditor, close
 .deadline-value { font-size: 14px; color: #2c3e50; }
 .date-placeholder { color: #9ca3af; }
 .assignee-option { display: flex; flex-direction: row; align-items: center; height: 52px; padding: 0 16px; }
-.selected-option { background-color: #e6fcf5; }
+.selected-option { background-color: var(--color-bg-active); }
 .member-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 16px; }
 .empty-avatar { background-color: #f1f3f5; }
 .avatar-initial { font-size: 14px; color: #fff; font-weight: 500; }
 .member-name { flex: 1; margin-left: 12px; font-size: 14px; color: #2c3e50; }
 .editor-footer { display: flex; flex-direction: row; padding: 12px 16px; border-top: 1px solid #f1f3f5; }
 .editor-button { flex: 1; height: 40px; line-height: 40px; font-size: 14px; color: #6c757d; background-color: #f7f8fa; border-radius: 8px; }
-.primary-button { margin-left: 12px; color: #fff; background-color: #42b983; }
+.primary-button { margin-left: 12px; color: #fff; background-color: var(--color-primary); }
 </style>

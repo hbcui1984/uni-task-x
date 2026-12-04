@@ -1,12 +1,12 @@
 <!-- 项目设置：项目成员可查看，管理员可修改。 -->
 <template>
-	<view class="page column">
+	<view class="page column" :style="themeStyle">
 		<CustomNavBar v-if="!wide" title="项目设置" />
 		<scroll-view direction="vertical" class="page-scroll">
 			<view class="content column">
 				<view v-if="wide" class="pc-header row">
 					<button class="back-button" aria-label="返回" @click="goBack">
-						<TaskGlyph type="left" :size="18" color="#42b983" />
+						<TaskGlyph type="left" :size="18" :color="themeColors.primary" />
 					</button>
 					<text class="pc-title">项目设置</text>
 				</view>
@@ -19,7 +19,7 @@
 
 					<view class="section column">
 						<view class="section-heading row">
-							<TaskGlyph type="info-filled" :size="18" color="#42b983" />
+							<TaskGlyph type="info-filled" :size="18" :color="themeColors.primary" />
 							<text class="section-title">基本信息</text>
 						</view>
 						<form class="column" @submit="saveProject()">
@@ -67,7 +67,7 @@
 
 					<view v-if="stats" class="section column">
 						<view class="section-heading row">
-							<TaskGlyph type="bars" :size="18" color="#42b983" />
+							<TaskGlyph type="bars" :size="18" :color="themeColors.primary" />
 							<text class="section-title">项目统计</text>
 						</view>
 						<view class="stats-row row">
@@ -82,7 +82,7 @@
 
 					<view class="section column">
 						<view class="section-heading row">
-							<TaskGlyph type="person-filled" :size="18" color="#42b983" />
+							<TaskGlyph type="person-filled" :size="18" :color="themeColors.primary" />
 							<text class="section-title">项目成员</text>
 							<button v-if="isManager" size="mini" class="manage-button" :disabled="!!busy" @click="openMembers">管理成员</button>
 						</view>
@@ -138,6 +138,7 @@
 <script setup lang="ts">
 	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
+	import { themeColors, themeStyle } from '@/common/theme.js'
 	import { isProjectManager } from '@/utils/auth.js'
 	import { BREAKPOINTS } from '@/utils/responsive.js'
 	import { getAvatarText } from '@/utils/task.js'
@@ -403,12 +404,12 @@
 	.page-scroll { flex: 1; }
 	.content { width: 100%; align-self: center; }
 	.pc-header { padding: 16px 20px; }
-	.back-button { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0 12px 0 0; padding: 0; border-radius: 8px; background-color: #e6fcf5; }
+	.back-button { display: flex; flex-direction: row; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0 12px 0 0; padding: 0; border-radius: 8px; background-color: var(--color-bg-active); }
 	.pc-title { font-size: 18px; font-weight: 600; color: #2c3e50; }
 	.card { width: 100%; background-color: #ffffff; overflow: hidden; }
-	.page-header { padding: 32px 24px 24px; background-color: #42b983; background-image: linear-gradient(to bottom right, #42b983, #359568); }
+	.page-header { padding: 32px 24px 24px; background-color: var(--color-primary); background-image: var(--theme-gradient-primary); }
 	.header-title { font-size: 24px; font-weight: 600; color: #ffffff; }
-	.header-subtitle { margin-top: 8px; font-size: 14px; color: #e6fcf5; }
+	.header-subtitle { margin-top: 8px; font-size: 14px; color: var(--color-bg-active); }
 	.section { padding: 24px; border-bottom: 1px solid #e9ecef; }
 	.section-heading { margin-bottom: 20px; }
 	.section-title { flex: 1; margin-left: 8px; font-size: 16px; font-weight: 600; color: #2c3e50; }
@@ -420,10 +421,10 @@
 	.field-body { flex-grow: 1; min-width: 0; }
 	.input-box { padding: 0 10px; border: 1px solid #dce3df; border-radius: 6px; }
 	.name-input { flex: 1; min-width: 0; height: 38px; font-size: 15px; color: #2c3e50; }
-	.clear-name { padding: 6px; font-size: 13px; color: #359568; }
+	.clear-name { padding: 6px; font-size: 13px; color: var(--color-primary-dark); }
 	.description { width: 100%; height: 120px; padding: 12px; border: 1px solid #dce3df; border-radius: 6px; font-size: 14px; color: #2c3e50; }
 	.readonly-field { background-color: #f7f8fa; }
-	.save-button { width: 100%; margin: 16px 0 0; border-radius: 8px; background-color: #42b983; color: #ffffff; font-size: 16px; }
+	.save-button { width: 100%; margin: 16px 0 0; border-radius: 8px; background-color: var(--color-primary); color: #ffffff; font-size: 16px; }
 	.cover-box { width: 100%; max-width: 400px; height: 200px; margin: 0; border-radius: 8px; background-color: #f7f8fa; }
 	.cover-preview { position: relative; align-items: center; justify-content: center; overflow: hidden; }
 	.cover-image { width: 100%; height: 100%; }
@@ -438,13 +439,13 @@
 	.stats-row { flex-wrap: wrap; margin: -6px; }
 	.stat-cell { width: 50%; padding: 6px; }
 	.stat-cell-wide { width: 25%; }
-	.stat-card { align-items: center; padding: 20px 6px; border-radius: 12px; background-color: #e6fcf5; background-image: linear-gradient(to bottom right, #f0fdf7, #e6fcf5); }
-	.stat-value { margin-bottom: 8px; font-size: 28px; font-weight: 700; color: #42b983; }
+	.stat-card { align-items: center; padding: 20px 6px; border-radius: 12px; background-color: var(--color-bg-active); background-image: linear-gradient(to bottom right, var(--color-bg-hover), var(--color-bg-active)); }
+	.stat-value { margin-bottom: 8px; font-size: 28px; font-weight: 700; color: var(--color-primary); }
 	.stat-label, .member-count { font-size: 14px; color: #6c757d; }
-	.manage-button { margin: 0; padding: 0 14px; border: 1px solid #42b983; border-radius: 6px; background-color: #ffffff; color: #359568; font-size: 13px; }
+	.manage-button { margin: 0; padding: 0 14px; border-width: 1px; border-style: solid; border-color: var(--color-primary); border-radius: 6px; background-color: #ffffff; color: var(--color-primary-dark); font-size: 13px; }
 	.member-summary { flex-wrap: wrap; padding: 16px; border-radius: 8px; background-color: #f7f8fa; }
 	.avatars { margin-right: 24px; }
-	.avatar { align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: -8px; border: 2px solid #ffffff; border-radius: 20px; background-color: #42b983; background-image: linear-gradient(to bottom right, #42b983, #359568); }
+	.avatar { align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: -8px; border: 2px solid #ffffff; border-radius: 20px; background-color: var(--color-primary); background-image: var(--theme-gradient-primary); }
 	.avatar-more { background-color: #6c757d; background-image: linear-gradient(to bottom right, #6c757d, #495057); }
 	.avatar-text { font-size: 14px; font-weight: 600; color: #ffffff; }
 	.empty-members { align-items: center; padding: 24px; border-radius: 8px; background-color: #f7f8fa; }
@@ -456,7 +457,7 @@
 	.action-desc { font-size: 13px; line-height: 20px; color: #6c757d; }
 	.action-button { flex-shrink: 0; margin: 0; padding: 2px 16px; border-radius: 6px; font-size: 14px; }
 	.archive-button { border: 1px solid #f59e0b; background-color: #fef3c7; color: #a95d08; }
-	.restore-button { background-color: #42b983; color: #ffffff; }
+	.restore-button { background-color: var(--color-primary); color: #ffffff; }
 	.delete-item { margin-top: 12px; border: 1px solid #fecaca; background-color: #fef2f2; }
 	.delete-title { color: #dc2626; }
 	.delete-desc { color: #991b1b; }

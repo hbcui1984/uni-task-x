@@ -1,6 +1,7 @@
 import {
 	uniAdminCacheKey
 } from '../constants.js'
+import { applyTheme } from '@/common/theme.js'
 
 // #ifndef VUE3
 const statConfig = require('uni-stat-config').default || require('uni-stat-config');
@@ -34,13 +35,8 @@ export default {
 			state.routes = routes
 		},
 		SET_THEME: (state, theme) => {
-			// #ifdef H5
-			document
-				.getElementsByTagName('body')[0]
-				.setAttribute('data-theme', theme)
-			// #endif
-			uni.setStorageSync(uniAdminCacheKey.theme, theme)
-			state.theme = theme
+			state.theme = applyTheme(theme)
+			uni.setStorageSync(uniAdminCacheKey.theme, state.theme)
 		}
 	},
 	actions: {

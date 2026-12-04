@@ -136,30 +136,11 @@ npm install
 
 ## 主题配置
 
-项目支持自定义主题色，修改以下文件即可：
+在「设置 → 外观主题」切换 Vue 绿和晴空蓝。应用会记住上次选择。
 
-```javascript
-// common/theme.js
-colors: {
-    primary: '#42b983',  // 修改为你的主题色
-}
-```
+运行时色板集中在 [common/theme.js](common/theme.js)。页面根容器绑定 `themeStyle`，样式使用 `var(--color-primary)` 等变量。图标和需要实际色值的原生组件绑定 `themeColors.primary`。
 
-```scss
-// common/global.scss
-:root {
-    --color-primary: #42b983;  // 修改为你的主题色
-}
-```
-
-**预设主题色：**
-
-| 主题 | 色值 |
-|------|------|
-| Vue 绿（默认） | `#42b983` |
-| 天空蓝 | `#2979ff` |
-| 珊瑚橙 | `#ff6b6b` |
-| 薰衣紫 | `#7c4dff` |
+`uni.scss` 和 `common/global.scss` 提供编译和首屏默认值，`pages.json` 提供原生底栏初始配置。新增色板时，在 `static/tabbar` 下加入对应的选中图标，例如 `me_active_blue.png`。
 
 ## 开发计划
 

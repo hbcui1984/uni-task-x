@@ -1,5 +1,5 @@
 <template>
-	<scroll-view class="auth-screen" direction="vertical">
+	<scroll-view class="auth-screen" direction="vertical" :style="themeStyle">
 		<view class="auth-page">
 			<image class="auth-logo" src="/static/logo.png" mode="aspectFit" />
 			<text class="auth-title">{{ title }}</text>
@@ -9,6 +9,8 @@
 </template>
 
 <script setup>
+	import { themeStyle } from '@/common/theme.js'
+
 	defineProps({ title: { type: String, required: true } })
 </script>
 

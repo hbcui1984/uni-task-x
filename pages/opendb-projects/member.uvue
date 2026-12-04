@@ -1,5 +1,5 @@
 <template>
-	<view class="member-page">
+	<view class="member-page" :style="themeStyle">
 		<CustomNavBar :title="projectName" subtitle="项目成员管理" />
 		<scroll-view direction="vertical" class="page-scroll">
 			<view class="member-content">
@@ -44,7 +44,7 @@
 								</view>
 								<text class="member-id">ID: {{ user._id.slice(-8) }}</text>
 							</view>
-							<switch class="member-switch" color="#42b983" :checked="user.join_project"
+							<switch class="member-switch" :color="themeColors.primary" :checked="user.join_project"
 								:disabled="user.role_in_project === '管理员' || saving" @change="switchChange($event, user)" />
 						</view>
 						<view v-if="!filteredUsers.length" class="empty-state">
@@ -60,6 +60,7 @@
 
 <script setup lang="ts">
 	import CustomNavBar from '@/components/CustomNavBar/CustomNavBar.uvue'
+	import { themeColors, themeStyle } from '@/common/theme.js'
 	import { getAvatarText } from '@/utils/task.js'
 	import type { TaskEventChannel, TaskPageError, TaskPageProxy, TaskUser } from '@/common/task-types'
 
@@ -240,7 +241,7 @@
 	.stats-card { display: flex; flex-direction: row; align-self: flex-start; align-items: center; padding: 8px 24px; margin-bottom: 12px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
 	.stat-label { font-size: 13px; font-weight: 500; color: #6c757d; }
 	.stat-value { margin-left: 4px; font-size: 18px; font-weight: 700; color: #2c3e50; }
-	.stat-joined { color: #42b983; }
+	.stat-joined { color: var(--color-primary); }
 	.stat-divider { width: 1px; height: 20px; margin: 0 24px; background-color: #e9ecef; }
 	.search-box { display: flex; flex-direction: row; align-items: center; margin-bottom: 16px; padding: 8px 16px; background-color: #ffffff; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
 	.search-icon { margin-right: 8px; font-size: 16px; }
@@ -250,15 +251,15 @@
 	.member-list { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
 	.member-card { display: flex; flex-direction: row; align-items: center; width: 100%; box-sizing: border-box; margin-bottom: 12px; padding: 16px; border: 2px solid transparent; border-radius: 8px; background-color: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
 	.member-card-wide { width: 49%; }
-	.member-active { border-color: #42b983; background-color: #f0fdf7; }
-	.member-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; width: 48px; height: 48px; margin-right: 12px; border-radius: 24px; background-color: #42b983; background-image: linear-gradient(to bottom right, #42b983, #5fd89f); box-shadow: 0 2px 8px rgba(66,185,131,0.2); }
+	.member-active { border-color: var(--color-primary); background-color: var(--color-bg-hover); }
+	.member-avatar { display: flex; flex-direction: row; align-items: center; justify-content: center; flex-shrink: 0; width: 48px; height: 48px; margin-right: 12px; border-radius: 24px; background-color: var(--color-primary); background-image: var(--theme-gradient-light); box-shadow: 0 2px 8px rgba(66,185,131,0.2); }
 	.avatar-text { font-size: 18px; font-weight: 700; color: #ffffff; }
 	.member-info { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 	.member-name-row { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
 	.member-name { flex-shrink: 1; font-size: 15px; font-weight: 600; color: #2c3e50; }
 	.role-badge { flex-shrink: 0; margin-left: 8px; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 500; }
 	.role-admin { background-color: #fef3e6; color: #c87619; }
-	.role-member { background-color: #e6fcf5; color: #359568; }
+	.role-member { background-color: var(--color-bg-active); color: var(--color-primary-dark); }
 	.member-id { font-size: 12px; color: #6c757d; }
 	.member-switch { flex-shrink: 0; margin-left: 12px; transform: scale(0.9); }
 	.empty-state { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 48px 0; }
@@ -267,5 +268,5 @@
 	.invite-section { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 12px; }
 	.invite-panel { display: flex; flex-direction: column; width: 100%; padding: 12px; border-radius: 8px; background-color: #ffffff; }
 	.invite-actions { display: flex; flex-direction: row; flex-wrap: wrap; }
-	.small-button { align-self: flex-start; margin: 8px 8px 0 0; padding: 4px 12px; border-radius: 6px; background-color: #e6fcf5; font-size: 13px; color: #28724e; }
+	.small-button { align-self: flex-start; margin: 8px 8px 0 0; padding: 4px 12px; border-radius: 6px; background-color: var(--color-bg-active); font-size: 13px; color: #28724e; }
 </style>

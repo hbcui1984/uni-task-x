@@ -2,6 +2,8 @@
  * 任务相关工具函数
  */
 
+import { themeColors } from '@/common/theme.js'
+
 /**
  * 优先级颜色配置（与 App.vue 中的 CSS 变量保持同步）
  * JS 侧使用此常量，CSS 侧使用 var(--priority-N-color / --priority-N-bg)
@@ -110,7 +112,7 @@ export function isOverdue(deadline) {
  * @returns {string} 颜色值
  */
 export function getAvatarColor(name) {
-	if (!name) return '#42b983'
+	if (!name) return themeColors.value.primary
 	const colors = [
 		'#f56a00', '#7265e6', '#ffbf00', '#00a2ae',
 		'#87d068', '#108ee9', '#722ed1', '#eb2f96'

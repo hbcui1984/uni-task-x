@@ -239,7 +239,7 @@ uni-page-head .uni-btn-icon {
 }
 
 .uni-eye-active {
-	color: #42b983;
+	color: var(--color-primary);
 }
 
 /* #ifndef APP */
@@ -312,7 +312,7 @@ uni-page-head .uni-btn-icon {
 .link-btn {
 	line-height: 26px;
 	margin-top: 5px;
-	color: #42b983 !important;
+	color: var(--color-primary) !important;
 	text-decoration: underline;
 	cursor: pointer;
 }

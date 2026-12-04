@@ -3,7 +3,7 @@
 	<!-- #ifdef APP -->
 	<scroll-view class="page-scroll" direction="vertical">
 	<!-- #endif -->
-	<view class="task-add-page">
+	<view class="task-add-page" :style="themeStyle">
 		<view class="container">
 			<view class="card">
 				<text class="card-heading">任务信息</text>
@@ -79,6 +79,7 @@
 </template>
 
 <script setup lang="ts">
+import { themeStyle } from '@/common/theme.js'
 import { formatDate } from '@/utils/date.js'
 import { isImageExtension, PRIORITY_OPTIONS as priorityOptions } from '@/utils/task.js'
 import type { PickerValueEvent, ProjectMemberIds, TaskAttachment, TaskEventChannel, TaskGroup, TaskPageError, TaskPageProxy, TaskUser } from '@/common/task-types'
@@ -257,7 +258,7 @@ onUnload(() => {
 .card-heading, .attachment-heading { padding: 16px 20px; background-color: #edf9f2; }
 .card-heading, .heading-text { color: #2c3e50; font-size: 16px; font-weight: 600; }
 .attachment-heading { display: flex; flex-direction: row; align-items: center; justify-content: space-between; }
-.badge { padding: 2px 8px; border-radius: 10px; background-color: #42b983; color: #ffffff; font-size: 12px; }
+.badge { padding: 2px 8px; border-radius: 10px; background-color: var(--color-primary); color: #ffffff; font-size: 12px; }
 .card-body { display: flex; flex-direction: column; padding: 16px 20px; }
 .form-row, .settings, .setting { display: flex; flex-direction: column; }
 .form-row { margin-bottom: 16px; }
@@ -280,7 +281,7 @@ onUnload(() => {
 .upload { width: 100%; background-color: #edf9f2; color: #28724e; font-size: 14px; }
 .actions { display: flex; flex-direction: row; justify-content: center; margin-top: 12px; }
 .action { flex: 1; margin: 0 6px; max-width: 220px; font-size: 15px; }
-.primary { background-color: #42b983; color: #ffffff; }
+.primary { background-color: var(--color-primary); color: #ffffff; }
 /* #ifdef WEB */
 .task-add-page { min-height: 100vh; }
 .container { max-width: 900px; box-sizing: border-box; }

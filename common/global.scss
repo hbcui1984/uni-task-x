@@ -13,7 +13,23 @@
 	--color-primary-lighter: #7de3b3;
 	--color-primary-dark: #359568;
 	--color-primary-darker: #2a7a53;
-	--color-primary-rgb: 66, 185, 131;
+	--color-primary-rgb: #{red($uni-color-primary)}, #{green($uni-color-primary)}, #{blue($uni-color-primary)};
+	--color-accent-soft: #d1f7e8;
+	--color-accent-text: #23744e;
+	--color-accent-strong: #216144;
+	--color-accent-muted: #3f6855;
+	--color-accent-border: #b7d8c4;
+	--color-accent-a12: #{rgba($uni-color-primary, 0.12)};
+	--color-accent-a60: #{rgba($uni-color-primary, 0.6)};
+	--color-header-bg: #d8efe1;
+	--color-header-border: #c3dfce;
+	--color-header-title: #193d30;
+	--color-auth-bg-start: #f4f7f4;
+	--theme-gradient-auth: linear-gradient(to bottom, #f4f7f4, #eef3ef);
+	--theme-gradient-primary: linear-gradient(to bottom right, #{$uni-color-primary}, #359568);
+	--theme-gradient-secondary: linear-gradient(to bottom right, #{$uni-color-primary}, #35495e);
+	--theme-gradient-light: linear-gradient(to bottom right, #{$uni-color-primary}, #5fd89f);
+	--theme-gradient-header: linear-gradient(to right, #e3f4e9, #c8e9d6);
 
 
 	/* 辅助色 */
@@ -22,7 +38,7 @@
 	--color-secondary-dark: #2c3e50;
 
 	/* 功能色 */
-	--color-success: #42b983;
+	--color-success: #{$uni-color-primary};
 	--color-warning: #f39c12;
 	--color-danger: #e74c3c;
 	--color-info: #3498db;

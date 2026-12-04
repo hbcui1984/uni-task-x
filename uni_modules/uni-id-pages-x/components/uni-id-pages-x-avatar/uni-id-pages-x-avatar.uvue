@@ -14,7 +14,7 @@
 				src="@/uni_modules/uni-id-pages-x/static/default-avatar.png" :style="{ width, height }"
 				mode="aspectFill"></image>
 			<view v-else class="upload-img-icon">
-				<uni-id-pages-x-icons :size="28" color="#23744e" type="jiahao"></uni-id-pages-x-icons>
+				<uni-id-pages-x-icons :size="28" :color="themeColors.primary" type="jiahao"></uni-id-pages-x-icons>
 			</view>
 
 			<!-- #ifndef MP-WEIXIN -->
@@ -27,6 +27,7 @@
 </template>
 
 <script setup>
+	import { themeColors } from '@/common/theme.js'
 	import { state, mutations } from '@/uni_modules/uni-id-pages-x/store.uts';
 	import { showError } from '../../pages/auth-form.js'
 	/**

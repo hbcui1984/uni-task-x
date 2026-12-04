@@ -6,10 +6,10 @@
 			<input class="input" :placeholder="placeholderText" placeholder-style="color: #75857b; font-size: 15px;"
 				:value="modelValue" @input="updateValue" :type="type" :maxlength="maxlength"
 				:password="password && !visiblePwd" :focus="inputFocus" @blur="onBlur" @focus="onFocus" @confirm="confirm"
-				:disabled="disabled" cursor-color="#42b983" :confirm-type="confirmType" />
+				:disabled="disabled" :cursor-color="themeColors.primary" :confirm-type="confirmType" />
 		</view>
 		<view class="my-input-icon-box" v-if="modelValue && !disabled">
-			<uni-id-pages-x-icons v-if="password" :color="visiblePwd ? '#23744e' : '#82988a'"
+			<uni-id-pages-x-icons v-if="password" :color="visiblePwd ? themeColors.primary : '#82988a'"
 				@icon-click="setVisiblePwd('click')" @icon-touchstart="setVisiblePwd('touchstart')"
 				@icon-touchend="setVisiblePwd('touchend')" @icon-touchcancel="setVisiblePwd('touchcancel')"
 				type="eyes" />
@@ -22,6 +22,8 @@
 </template>
 
 <script setup lang="ts">
+	import { themeColors } from '@/common/theme.js'
+
 	const emit = defineEmits(['update:modelValue', 'blur', 'focus', 'confirm'])
 	const props = defineProps({
 		title: {
@@ -203,8 +205,8 @@
 	}
 
 	.is-focused {
-		border-color: #42b983;
-		box-shadow: 0 0 0 4px rgba(66, 185, 131, 0.12);
+		border-color: var(--color-primary);
+		box-shadow: 0 0 0 4px var(--color-accent-a12);
 	}
 
 	.input-body {

@@ -1,6 +1,6 @@
 @import '@/uni.scss';
 
-$theme-map: ();
+$theme-map: map-get($themes, default);
 $primary-key: 'primary';
 $success-key: 'success';
 $warn-key: 'warn';
@@ -8,14 +8,14 @@ $warning-key: 'warning';
 $error-key: 'error';
 
 @mixin themeify {
-	@each $theme-name, $theme-map in $themes {
-		$theme-map: $theme-map !global;
-		[data-theme='#{inspect($theme-name)}'] {
-			@content;
-		}
+	[data-theme] {
+		@content;
 	}
 }
 @function getTheme($key) {
+	@if $key == 'primary-color' {
+		@return var(--color-primary);
+	}
 	@return map-get($theme-map, $key);
 }
 @mixin uni-button($button-type) {
@@ -25,7 +25,7 @@ $error-key: 'error';
 		&[type='#{$button-type}'] {
 			background-color: $button-type-color;
 			&[disabled] {
-				background-color: opacify($button-type-color, 0.6);
+				background-color: $button-type-color;
 			}
 			&[plain] {
 				color: $button-type-color;
@@ -39,10 +39,10 @@ $error-key: 'error';
 				}
 			}
 			&.button-hover {
-				$hover-color: darken(
-					$color: $button-type-color,
-					$amount: 10%
-				);
+				$hover-color: var(--color-primary-dark);
+				@if $button-type != $primary-key {
+					$hover-color: darken($button-type-color, 10%);
+				}
 				background-color: $hover-color;
 				&[plain] {
 					color: $hover-color;
@@ -196,7 +196,7 @@ $error-key: 'error';
 			background-color: $primary-color;
 		}
 		&-text {
-			color: darken($color: $primary-color, $amount: 40%);
+			color: var(--color-accent-strong);
 		}
 	}
 }

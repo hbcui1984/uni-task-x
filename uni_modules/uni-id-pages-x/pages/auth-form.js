@@ -1,6 +1,7 @@
 import config from '../config.uts'
 import { loginSuccess } from '../common/common.uts'
 import { onMounted, onUnmounted } from 'vue'
+import { themeColors } from '@/common/theme.js'
 
 export const loginPage = '/uni_modules/uni-id-pages-x/pages/login/login'
 export const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -78,6 +79,6 @@ export function backToLogin() {
 export function passwordResetSuccess() {
 	uni.showModal({
 		title: '密码已重置', content: '请使用新密码登录', showCancel: false,
-		confirmText: '返回登录', confirmColor: '#23744e', success: backToLogin
+		confirmText: '返回登录', confirmColor: themeColors.value.primary, success: backToLogin
 	})
 }

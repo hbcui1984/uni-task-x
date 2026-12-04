@@ -68,7 +68,7 @@
 		text-align: center;
 		font-size: 15px;
 		font-weight: bold;
-		color: #23744e;
+		color: var(--color-accent-text);
 	}
 
 	.fab-login-title {

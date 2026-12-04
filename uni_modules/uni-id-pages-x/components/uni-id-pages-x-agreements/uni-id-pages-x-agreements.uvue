@@ -2,7 +2,7 @@
 	<view class="agreements-root" v-if="needAgreements">
 			<checkbox-group @change="setAgree">
 				<checkbox class="checkbox" style="transform: scale(0.7);margin-right: -6px;padding-right: 3px;margin-left: 1px;"
-					color="#42b983" :checked="accepted" value="agreement">
+					:color="themeColors.primary" :checked="accepted" value="agreement">
 					<text class="checkbox-text">同意</text>
 				</checkbox>
 			</checkbox-group>
@@ -16,7 +16,7 @@
 		<AuthPopup ref="popup" type="center" mask-background-color="rgba(0, 0, 0, 0.35)" @close="popupShow = false" @clickMask="cancel">
 			<view class="popup-content">
 				<view class="popup-header">
-					<uni-id-pages-x-icons :size="18" color="#23744e" type="advert" />
+					<uni-id-pages-x-icons :size="18" :color="themeColors.primary" type="advert" />
 					<text class="popup-title">请先阅读并同意</text>
 				</view>
 				<view class="content">
@@ -35,6 +35,7 @@
 </template>
 
 <script setup lang="ts">
+	import { themeColors } from '@/common/theme.js'
 	import config from '@/uni_modules/uni-id-pages-x/config.uts';
 	import { state } from '@/uni_modules/uni-id-pages-x/store.uts';
 	import AuthPopup from '@/uni_modules/uni-popup/components/uni-popup/uni-popup.uvue'
@@ -167,7 +168,7 @@
 	}
 
 	.agreement {
-		color: #23744e;
+		color: var(--color-accent-text);
 		/* #ifdef WEB */
 		cursor: pointer;
 		/* #endif */
@@ -219,7 +220,7 @@
 	}
 
 	.popup-btn-confirm {
-		color: #23744e;
+		color: var(--color-accent-text);
 		border-left: solid 1px #eee;
 	}
 </style>

@@ -12,7 +12,7 @@
  * 路由：/pages/opendb-projects/list
 -->
 <template>
-	<view class="projects-page">
+	<view class="projects-page" :style="themeStyle">
 		<TabPageHeader title="我的项目" subtitle="我参与和管理的项目" :content-gutter="contentGutter">
 			<button class="new-project" @click="addProject">新建项目</button>
 		</TabPageHeader>
@@ -29,7 +29,7 @@
 				field="_id,name,cover,description" page-data="replace" @load="finishPullRefresh" @error="finishPullRefresh">
 				<view v-if="error" class="error-message"><text>{{error.message}}</text></view>
 				<view v-else-if="loading" class="loading-state">
-					<uni-load-more status="loading" color="#42b983"></uni-load-more>
+					<uni-load-more status="loading" :color="themeColors.primary"></uni-load-more>
 				</view>
 				<view v-else-if="data && data.length > 0">
 					<ProjectRow v-for="item in data" :key="item._id" :project="item" :desktop="isDesktopLayout" :wide="isWideLayout" />
@@ -58,6 +58,7 @@
 	import TabPageHeader from '@/components/TabPageHeader/TabPageHeader.uvue'
 	import ProjectRow from '@/components/ProjectRow/ProjectRow.uvue'
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
+	import { syncThemeTabBar, themeColors, themeStyle } from '@/common/theme.js'
 	import { getLayoutMetrics } from '@/utils/layout.js'
 	import { BREAKPOINTS, getWorkspaceListGutter } from '@/utils/responsive.js'
 	// #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR
@@ -92,6 +93,7 @@
 		uni.$on('refresh-projects', reloadProjects)
 	})
 	onResize(updateLayout)
+	onPageShow(syncThemeTabBar)
 	onUnload(() => uni.$off('refresh-projects', reloadProjects))
 	function refreshProjects() {
 		if (pullRefreshing.value) return
@@ -138,14 +140,16 @@
 		line-height: 44px;
 		font-size: 14px;
 		font-weight: 600;
-		color: #216144;
+		color: var(--color-accent-strong);
 		background-color: #ffffff;
-		border: 1px solid #b7d8c4;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--color-accent-border);
 		border-radius: 8px;
 	}
 
 	/* #ifdef WEB */
-	.new-project:hover { background-color: #f0fdf7; }
+	.new-project:hover { background-color: var(--color-bg-hover); }
 	/* #endif */
 
 	/* 错误提示 */
