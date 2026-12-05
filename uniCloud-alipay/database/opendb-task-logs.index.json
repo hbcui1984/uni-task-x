@@ -1,0 +1,56 @@
+[
+	{
+		"IndexName": "project_time",
+		"MgoKeySchema": {
+			"MgoIndexKeys": [
+				{
+					"Name": "project_id",
+					"Direction": "1",
+					"Type": "varchar"
+				},
+				{
+					"Name": "create_time",
+					"Direction": "-1",
+					"Type": "long"
+				}
+			],
+			"MgoIsUnique": false
+		}
+	},
+	{
+		"IndexName": "user_time",
+		"MgoKeySchema": {
+			"MgoIndexKeys": [
+				{
+					"Name": "user_id",
+					"Direction": "1",
+					"Type": "varchar"
+				},
+				{
+					"Name": "create_time",
+					"Direction": "-1",
+					"Type": "long"
+				}
+			],
+			"MgoIsUnique": false
+		}
+	},
+	{
+		"IndexName": "task_time",
+		"MgoKeySchema": {
+			"MgoIndexKeys": [
+				{
+					"Name": "task_id",
+					"Direction": "1",
+					"Type": "varchar"
+				},
+				{
+					"Name": "create_time",
+					"Direction": "-1",
+					"Type": "long"
+				}
+			],
+			"MgoIsUnique": false
+		}
+	}
+]

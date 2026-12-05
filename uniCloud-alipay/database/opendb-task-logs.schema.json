@@ -8,43 +8,6 @@
 		"update": false,
 		"delete": false
 	},
-	"indexes": [{
-		"IndexName": "project_time",
-		"MgoKeySchema": {
-			"MgoIndexKeys": [{
-				"Name": "project_id",
-				"Direction": "1"
-			}, {
-				"Name": "create_time",
-				"Direction": "-1"
-			}],
-			"MgoIsUnique": false
-		}
-	}, {
-		"IndexName": "user_time",
-		"MgoKeySchema": {
-			"MgoIndexKeys": [{
-				"Name": "user_id",
-				"Direction": "1"
-			}, {
-				"Name": "create_time",
-				"Direction": "-1"
-			}],
-			"MgoIsUnique": false
-		}
-	}, {
-		"IndexName": "task_time",
-		"MgoKeySchema": {
-			"MgoIndexKeys": [{
-				"Name": "task_id",
-				"Direction": "1"
-			}, {
-				"Name": "create_time",
-				"Direction": "-1"
-			}],
-			"MgoIsUnique": false
-		}
-	}],
 	"properties": {
 		"_id": {
 			"description": "ID，系统自动生成"

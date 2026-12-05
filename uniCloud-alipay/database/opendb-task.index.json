@@ -1,0 +1,77 @@
+[
+	{
+		"IndexName": "project_status",
+		"MgoKeySchema": {
+			"MgoIndexKeys": [
+				{
+					"Name": "project_id",
+					"Direction": "1",
+					"Type": "varchar"
+				},
+				{
+					"Name": "status",
+					"Direction": "1",
+					"Type": "int"
+				}
+			],
+			"MgoIsUnique": false
+		}
+	},
+	{
+		"IndexName": "assignee_status",
+		"MgoKeySchema": {
+			"MgoIndexKeys": [
+				{
+					"Name": "assignee",
+					"Direction": "1",
+					"Type": "varchar"
+				},
+				{
+					"Name": "status",
+					"Direction": "1",
+					"Type": "int"
+				}
+			],
+			"MgoIsUnique": false
+		}
+	},
+	{
+		"IndexName": "deadline",
+		"MgoKeySchema": {
+			"MgoIndexKeys": [
+				{
+					"Name": "deadline",
+					"Direction": "1",
+					"Type": "long"
+				}
+			],
+			"MgoIsUnique": false
+		}
+	},
+	{
+		"IndexName": "parent_id",
+		"MgoKeySchema": {
+			"MgoIndexKeys": [
+				{
+					"Name": "parent_id",
+					"Direction": "1",
+					"Type": "varchar"
+				}
+			],
+			"MgoIsUnique": false
+		}
+	},
+	{
+		"IndexName": "create_date",
+		"MgoKeySchema": {
+			"MgoIndexKeys": [
+				{
+					"Name": "create_date",
+					"Direction": "-1",
+					"Type": "long"
+				}
+			],
+			"MgoIsUnique": false
+		}
+	}
+]

@@ -8,58 +8,6 @@
 		"update": "auth.uid != null",
 		"delete": "auth.uid != null"
 	},
-	"indexes": [{
-		"IndexName": "project_status",
-		"MgoKeySchema": {
-			"MgoIndexKeys": [{
-				"Name": "project_id",
-				"Direction": "1"
-			}, {
-				"Name": "status",
-				"Direction": "1"
-			}],
-			"MgoIsUnique": false
-		}
-	}, {
-		"IndexName": "assignee_status",
-		"MgoKeySchema": {
-			"MgoIndexKeys": [{
-				"Name": "assignee",
-				"Direction": "1"
-			}, {
-				"Name": "status",
-				"Direction": "1"
-			}],
-			"MgoIsUnique": false
-		}
-	}, {
-		"IndexName": "deadline",
-		"MgoKeySchema": {
-			"MgoIndexKeys": [{
-				"Name": "deadline",
-				"Direction": "1"
-			}],
-			"MgoIsUnique": false
-		}
-	}, {
-		"IndexName": "parent_id",
-		"MgoKeySchema": {
-			"MgoIndexKeys": [{
-				"Name": "parent_id",
-				"Direction": "1"
-			}],
-			"MgoIsUnique": false
-		}
-	}, {
-		"IndexName": "create_date",
-		"MgoKeySchema": {
-			"MgoIndexKeys": [{
-				"Name": "create_date",
-				"Direction": "-1"
-			}],
-			"MgoIsUnique": false
-		}
-	}],
 	"properties": {
 		"_id": {
 			"description": "ID，系统自动生成"
