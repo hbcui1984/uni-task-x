@@ -165,12 +165,20 @@ describe('task-co 本地权限和参数校验', () => {
   })
 
   test('拒绝无效附件批次、文件标识与元数据，不读取任务或写入日志', async () => {
-    const cases = [null, [], [null], [{ url: ATTACHMENT.url }], [{ ...ATTACHMENT, fileID: ' ' }],
-      [{ ...ATTACHMENT, url: 'invalid-url' }], [{ ...ATTACHMENT, size: -1 }],
-      [{ ...ATTACHMENT, name: '字'.repeat(513) }], [{ ...ATTACHMENT, path: {} }],
-      Array.from({ length: 10 }, () => ATTACHMENT)]
-    for (const input of cases) {
-      expect(await client.appendAttachments(TASK, input)).toMatchObject({ errCode: 'PARAM_ERROR' })
+    const cases = [
+      [null, '每次可追加 1 至 9 个附件'],
+      [[], '每次可追加 1 至 9 个附件'],
+      [Array.from({ length: 10 }, () => ATTACHMENT), '每次可追加 1 至 9 个附件'],
+      [[null], '参数必须为对象'],
+      [[{ url: ATTACHMENT.url }], '附件文件 ID 无效'],
+      [[{ ...ATTACHMENT, fileID: ' ' }], '附件文件 ID 无效'],
+      [[{ ...ATTACHMENT, url: 'invalid-url' }], '附件 URL 无效'],
+      [[{ ...ATTACHMENT, size: -1 }], '附件大小无效'],
+      [[{ ...ATTACHMENT, name: '字'.repeat(513) }], '附件 name 无效'],
+      [[{ ...ATTACHMENT, path: {} }], '附件 path 无效']
+    ]
+    for (const [input, errMsg] of cases) {
+      expect(await client.appendAttachments(TASK, input)).toMatchObject({ errCode: 'PARAM_ERROR', errMsg })
     }
     expect(collection('opendb-task').get).not.toHaveBeenCalled()
     expect(collection('opendb-task').update).not.toHaveBeenCalled()
@@ -185,7 +193,8 @@ describe('task-co 本地权限和参数校验', () => {
         errCode: 'UPDATE_TASK_FAILED', errMsg: '任务更新失败'
       })
     }
-    expect(await client.appendAttachments(TASK, [ATTACHMENT])).toMatchObject({
+    const attachments = Array.from({ length: 9 }, (_, i) => ({ fileID: `cloud://fixture-space/notes-${i}.txt`, url: '' }))
+    expect(await client.appendAttachments(TASK, attachments)).toMatchObject({
       errCode: 'APPEND_ATTACHMENTS_FAILED', errMsg: '附件保存失败'
     })
     expect(collection('opendb-task').update).not.toHaveBeenCalled()

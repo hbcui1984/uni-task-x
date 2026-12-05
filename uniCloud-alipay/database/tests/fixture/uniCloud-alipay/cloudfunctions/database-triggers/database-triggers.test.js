@@ -140,15 +140,69 @@ test.each([[], ['admin']].map(role => ({ role })))('本机 JQL 拒绝评论关�
 
 test('本机 JQL 允许成员带附件新建任务，保留 0 值并写入动态', async () => {
 	const name = 'opendb-task'
-	const fileID = 'cloud://fixture-space/notes.txt'
-	const attachments = [{ fileID, url: fileID, name: 'notes.txt', extname: 'txt', path: '/tmp/notes.txt', size: 0 }]
+	const attachments = [
+		{ fileID: 'cloud://fixture-space/notes.txt', url: 'https://storage.example/notes.txt?download=1', name: 'notes.txt', extname: 'txt', path: 'file:///tmp/notes.txt', size: 0 },
+		{ fileID: 'https://storage.example/report', url: 'https://storage.example/report', name: 'report', extname: '', path: 'blob:https://app.example/report', size: 10 },
+		{ fileID: 'cloud://fixture-space/image.png', url: 'cloud://fixture-space/image.png', name: 'image.png', extname: 'png', path: 'wxfile://tmp/image.png', size: 20 },
+		{ fileID: 'cloud://fixture-space/other.txt', url: 'cloud://fixture-space/other.txt' }
+	]
 	const data = { project_id: project._id, parent_id: task._id, group_id: group._id, title: '新的任务', status: 0, priority: 0, order: 0, attachments }
 	const add = collection(name).add
 	add.mockResolvedValue({ id: 'task-new' })
-	const res = await runJql(name, 'add', { data })
+	const input = { ...data, attachments: [attachments[0], { ...attachments[1], url: '', extra: true }, attachments[2], { fileID: attachments[3].fileID }] }
+	const res = await runJql(name, 'add', { data: input })
 	expect(res.ok, res.message).toBe(true)
 	expect(add).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining(data) }))
+	expect(add.mock.lastCall[0].data.attachments).toEqual(attachments)
 	expect(collection('opendb-task-logs').add).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ task_id: 'task-new', action_type: 'create', user_id: member.uid }) }))
+})
+
+test('本机 JQL 保留省略附件和显式空数组，允许 100 个初始附件', async () => {
+	const name = 'opendb-task'
+	const add = collection(name).add
+	add.mockResolvedValue({ id: 'task-new' })
+	const base = { project_id: project._id, title: '新的任务' }
+	// JQL 在触发器之前移除顶层 null，入库形态和省略字段相同。
+	for (const data of [base, { ...base, attachments: null }]) {
+		const omitted = await runJql(name, 'add', { data })
+		expect(omitted.ok, omitted.message).toBe(true)
+		expect(add.mock.lastCall[0].data).not.toHaveProperty('attachments')
+	}
+	for (const attachments of [[], Array.from({ length: 100 }, (_, i) => {
+		const fileID = `cloud://fixture-space/file-${i}.txt`
+		return { fileID, url: fileID }
+	})]) {
+		const res = await runJql(name, 'add', { data: { ...base, attachments } })
+		expect(res.ok, res.message).toBe(true)
+		expect(add.mock.lastCall[0].data.attachments).toEqual(attachments)
+	}
+})
+
+test('本机 JQL 拒绝无效初始附件且任务和动态均不写入', async () => {
+	const name = 'opendb-task'
+	const base = { project_id: project._id, title: '新的任务' }
+	const file = { fileID: 'cloud://fixture-space/notes.txt' }
+	const cases = [
+		[{}, /附件|attachments/],
+		[[[]], /参数必须为对象/],
+		[[null], /参数必须为对象/],
+		[[{ url: file.fileID }], /附件文件 ID 无效/],
+		[[{ fileID: 'wxfile://tmp/notes.txt' }], /附件文件 ID 无效/],
+		[[{ ...file, url: 'https://user:pass@storage.example/notes.txt' }], /附件 URL 无效/],
+		[[{ ...file, size: 1.5 }], /附件大小无效/],
+		[[{ ...file, name: '字'.repeat(513) }], /附件 name 无效/],
+		[[{ ...file, extname: 'x'.repeat(256) }], /附件 extname 无效/],
+		[[{ ...file, path: {} }], /附件 path 无效/],
+		[Array.from({ length: 101 }, () => file), /最多 100 个/]
+	]
+	for (const [attachments, message] of cases) {
+		const res = await runJql(name, 'add', { data: { ...base, attachments } })
+		expect(res, String(message)).toMatchObject({ ok: false, message: expect.stringMatching(message) })
+	}
+	const batch = await runJql(name, 'add', { data: [base, { ...base, attachments: [{}] }] })
+	expect(batch).toMatchObject({ ok: false, message: '附件文件 ID 无效' })
+	expect(collection(name).add).not.toHaveBeenCalled()
+	expect(collection('opendb-task-logs').add).not.toHaveBeenCalled()
 })
 
 test('本机 JQL 拒绝项目成员和 uni-id admin 更新已有任务的附件', async () => {

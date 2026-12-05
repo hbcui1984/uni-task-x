@@ -1,14 +1,14 @@
 const uniIdCommon = require('uni-id-common')
-const { PROJECTS, isProjectMember, isProjectManager, scopeProjectMembership, taskAudit } = require('project-access')
+const {
+	PROJECTS, isProjectMember, isProjectManager, scopeProjectMembership, taskAudit,
+	MAX_TASK_ATTACHMENTS, AttachmentValidationError, checkedAttachments
+} = require('project-access')
 const { textLengthError, effectiveChanges, buildUpdateAudit, taskName, taskLabel, writeLog } = taskAudit
 
 const TASKS = 'opendb-task'
 const LOGS = 'opendb-task-logs'
 const COMMENTS = 'task-comments'
 const MAX_BODY_BYTES = 64 * 1024
-const MAX_ATTACHMENT_BATCH = 9
-const MAX_TASK_ATTACHMENTS = 100
-const ATTACHMENT_TEXT_LIMITS = { name: 512, extname: 255, path: 4096 }
 const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key)
 
 class TaskError extends Error {
@@ -28,6 +28,7 @@ function success(errMsg, data) {
 
 function safeError(error, errCode, errMsg) {
 	if (error instanceof TaskError) return { errCode: error.code, errMsg: error.message }
+	if (error instanceof AttachmentValidationError) return { errCode: 'PARAM_ERROR', errMsg: error.message }
 	console.error('[task-co]', errCode, error)
 	return { errCode, errMsg }
 }
@@ -181,40 +182,6 @@ function checkProjectUpdate(params, task) {
 	if (has(params, 'project_id') && params.project_id !== task.project_id) {
 		fail('PROJECT_CHANGE_NOT_ALLOWED', '任务不能通过此接口转移项目')
 	}
-}
-
-function validAttachmentReference(value) {
-	if (typeof value !== 'string' || value.length > 4096 || /[\s\u0000-\u001f\u007f\\]/u.test(value) ||
-		!/^(?:cloud|https?):\/\//.test(value)) return false
-	try {
-		const url = new URL(value)
-		return Boolean(url.hostname && !url.username && !url.password)
-	} catch {
-		return false
-	}
-}
-
-function checkedAttachments(attachments) {
-	if (!Array.isArray(attachments) || attachments.length < 1 || attachments.length > MAX_ATTACHMENT_BATCH) {
-		fail('PARAM_ERROR', `每次可追加 1 至 ${MAX_ATTACHMENT_BATCH} 个附件`)
-	}
-	return Array.from(attachments, value => {
-		const item = checkedObject(value)
-		if (!validAttachmentReference(item.fileID)) fail('PARAM_ERROR', '附件文件 ID 无效')
-		const url = item.url === undefined || item.url === '' ? item.fileID : item.url
-		if (!validAttachmentReference(url)) fail('PARAM_ERROR', '附件 URL 无效')
-		const attachment = { fileID: item.fileID, url }
-		for (const [field, limit] of Object.entries(ATTACHMENT_TEXT_LIMITS)) {
-			if (item[field] === undefined) continue
-			if (typeof item[field] !== 'string' || item[field].length > limit) fail('PARAM_ERROR', `附件 ${field} 无效`)
-			attachment[field] = item[field]
-		}
-		if (item.size !== undefined) {
-			if (!Number.isSafeInteger(item.size) || item.size < 0) fail('PARAM_ERROR', '附件大小无效')
-			attachment.size = item.size
-		}
-		return attachment
-	})
 }
 
 function requireAttachment(task, index, fileId) {

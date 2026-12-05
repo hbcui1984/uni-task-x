@@ -1,4 +1,4 @@
-const { PROJECTS, isProjectMember, isProjectManager, taskAudit } = require('project-access')
+const { PROJECTS, isProjectMember, isProjectManager, taskAudit, checkedAttachments } = require('project-access')
 const { taskFields, textLengthError, effectiveChanges, buildUpdateAudit, taskLabel, writeLog } = taskAudit
 const completionFields = ['completion_uid', 'completion_date']
 // 初始附件仍可随任务创建，已有任务的附件由 task-co 事务维护。
@@ -89,6 +89,9 @@ module.exports = {
 			for (const task of addDataList) {
 				onlyFields(task, [...taskFields, 'project_id', 'parent_id', 'create_date'])
 				validateText(task)
+				if (Object.prototype.hasOwnProperty.call(task, 'attachments')) {
+					task.attachments = checkedAttachments(task.attachments, { initial: true })
+				}
 				const project = await requireProjectMember(task.project_id, uid)
 				await requireSameProject('opendb-task', task.parent_id, task.project_id)
 				await requireSameProject('task-group', task.group_id, task.project_id)
