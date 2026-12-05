@@ -61,8 +61,7 @@ uni-task-x/
 │   ├── theme.js            # 主题配置（颜色、间距、字体等）
 │   ├── theme.scss          # 主题样式变量
 │   ├── global.scss         # 全局样式
-│   ├── uni.css             # uni-app 公共样式
-│   └── appInit.js          # 应用初始化
+│   └── uni.css             # uni-app 公共样式
 ├── js_sdk/                  # JS SDK
 │   └── validator/          # 业务表单校验
 ├── uniCloud-alipay/        # 云开发
