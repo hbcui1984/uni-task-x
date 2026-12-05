@@ -55,7 +55,11 @@ async function readLogs(db, uid, filter, paging, taskId) {
 		return taskId ? scopeTaskLogs(query, cmd, taskId) : query
 	}
 	const projection = {
-		_id: 1, task_id: 1, project_id: 1, action_type: 1, action_detail: 1, create_time: 1,
+		_id: 1, task_id: 1, project_id: 1, action_type: 1, create_time: 1,
+		action_detail: $.cond({
+			if: $.and([$.eq(['$action_type', 'comment']), $.eq([$.arrayElemAt(['$log_user.status', 0]), 4])]),
+			then: '已注销用户发表了评论', else: '$action_detail'
+		}),
 		user_nickname: $.ifNull([$.arrayElemAt(['$log_user.nickname', 0]), '未知用户'])
 	}
 	if (!taskId) projection.project_name = $.ifNull(['$log_project.name', '未知项目'])

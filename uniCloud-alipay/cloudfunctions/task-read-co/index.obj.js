@@ -189,8 +189,8 @@ async function readComments(db, uid, taskId) {
 			.match(cmd.expr($.eq(['$task_id', '$read_task._id'])))
 		const query = scopeProjectMembership(scoped, cmd, uid, 'read_project', 'read_task.project_id')
 			.addFields({ create_date: $.ifNull(['$create_date', '$create_time']) })
-			.sort({ create_date: 1, _id: 1 }).skip(offset).limit(MAX_LIMIT)
-		const { data } = await joinUser(query, 'user_id').project({
+		const { data } = await joinUser(query, 'user_id').match({ 'user_id.status': cmd.neq(4) })
+			.sort({ create_date: 1, _id: 1 }).skip(offset).limit(MAX_LIMIT).project({
 			_id: 1, task_id: 1, content: 1, 'user_id._id': 1, 'user_id.nickname': 1, create_date: 1
 		}).end()
 		comments.push(...data)

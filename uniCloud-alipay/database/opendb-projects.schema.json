@@ -3,7 +3,7 @@
 	"required": ["name"],
 	"permission": {
 		"read": "auth.uid != null && (doc.managers == auth.uid || doc.members == auth.uid)",
-		"create": "auth.uid != null",
+		"create": false,
 		"update": "auth.uid != null && doc.managers == auth.uid",
 		"delete": false
 	},

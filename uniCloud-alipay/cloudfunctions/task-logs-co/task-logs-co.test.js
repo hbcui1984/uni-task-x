@@ -21,6 +21,7 @@ async function login() {
 		})
 	})
 	expect(result).toMatchObject({ errCode: 0, newToken: { token: expect.any(String) } })
+	users.get.mockImplementation(({ doc }) => ({ data: doc === UID ? [{ _id: UID, role: ['admin'], token: [result.newToken.token] }] : [] }))
 	return uniCloudTest.importObject(OBJECT, { token: result.newToken.token })
 }
 
@@ -75,6 +76,9 @@ describe('任务日志读取权限', () => {
 		expect(Object.keys(list.at(-1).project).sort()).toEqual([
 			'_id', 'action_detail', 'action_type', 'create_time', 'project_id', 'project_name', 'task_id', 'user_nickname'
 		])
+		expect(list.at(-1).project.action_detail.operands[0].operands[0]).toMatchObject({
+			then: '已注销用户发表了评论', else: '$action_detail'
+		})
 		expect(collection(PROJECTS).get).toHaveBeenCalledWith(expect.objectContaining({ limit: 1 }))
 	})
 

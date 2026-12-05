@@ -23,6 +23,7 @@ async function mockLogin() {
     params: { username: 'task_co_fixture', password: 'TaskCoFixture123!' }
   })))
   expect(result).toMatchObject({ errCode: 0, newToken: { token: expect.any(String) } })
+  users.get.mockImplementation(({ doc }) => ({ data: doc === UID ? [{ _id: UID, role: ['admin'], token: [result.newToken.token] }] : [] }))
   return { token: result.newToken.token }
 }
 

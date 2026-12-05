@@ -24,9 +24,9 @@ beforeEach(() => {
 	collection('opendb-task-logs').add.mockResolvedValue({ id: 'log-a' })
 })
 
-test('创建项目时由服务端设定成员和管理员', async () => {
+test('JQL 触发器要求在项目服务中创建项目', async () => {
 	const res = await run('projects', 'beforeCreate', { userInfo: member, addDataList: [{ name: '新项目' }] })
-	expect(res).toMatchObject({ ok: true, params: { addDataList: [{ managers: [member.uid], members: [], archived: false }] } })
+	expect(res).toMatchObject({ ok: false, message: expect.stringContaining('请通过项目服务') })
 })
 
 test('创建多个任务时逐条校验其项目和父任务', async () => {
@@ -356,30 +356,16 @@ test('本机 JQL 只允许仍在项目内的评论作者编辑正文', async () 
 	expect(update).toHaveBeenCalledTimes(1)
 })
 
-test('本机 JQL 创建项目时限制输入字段并设置创建者为管理员', async () => {
+test('本机 JQL 拒绝直接创建项目，旧 action 同样不可创建', async () => {
 	const name = 'opendb-projects'
 	const add = collection(name).add
-	add.mockResolvedValue({ id: 'project-new' })
-	const data = { name: '新项目', description: '项目说明', cover: { url: 'cloud://fixture', name: 'cover.png', size: 0 }, archived: true }
-	for (const [field, value] of Object.entries({ managers: ['outsider'], members: ['outsider'], invite_code: 'INJECTED', invite_code_expires: Date.now(), archived_date: Date.now() })) {
-		const denied = await runJql(name, 'add', { data: { ...data, [field]: value } })
-		expect(denied).toMatchObject({ ok: false, message: expect.stringContaining('包含不可设置的项目字段') })
+	for (const action of [undefined, 'add-project']) {
+		for (const role of [[], ['admin']]) {
+			expect(await runJql(name, 'add', { action, role, data: { name: '新项目' } }))
+				.toMatchObject({ ok: false, message: expect.stringMatching(/权限|permission|请通过项目服务/i) })
+		}
 	}
 	expect(add).not.toHaveBeenCalled()
-	const res = await runJql(name, 'add', { data })
-	expect(res.ok, res.message).toBe(true)
-	expect(add).toHaveBeenCalledWith(expect.objectContaining({ data: { ...data, managers: [member.uid], members: [], archived: false } }))
-})
-
-test('本机 JQL 保留旧 action 新建项目并生成初始邀请码', async () => {
-	const add = collection('opendb-projects').add
-	add.mockResolvedValue({ id: 'project-new' })
-	const res = await runJql('opendb-projects', 'add', { action: 'add-project', data: { name: '旧入口项目' } })
-	expect(res.ok, res.message).toBe(true)
-	expect(add).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
-		managers: [member.uid], members: [], archived: false, invite_code: expect.stringMatching(/^[A-Z0-9]{6}$/),
-		invite_code_expires: expect.any(Number)
-	}) }))
 })
 
 test('本机 JQL 保留成员页的项目管理员邀请码更新', async () => {

@@ -2,7 +2,7 @@
     "name": "uni-id-common",
     "version": "1.0.19",
     "description": "uni-id token生成、校验、刷新",
-    "main": "index.js",
+    "main": "check-active-session.js",
     "homepage": "https:\/\/uniapp.dcloud.io\/uniCloud\/uni-id-common.html",
     "repository": {
         "type": "git",

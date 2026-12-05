@@ -43,6 +43,7 @@
 										:class="user.role_in_project === '管理员' ? 'role-admin' : 'role-member'">{{ user.role_in_project }}</text>
 								</view>
 								<text class="member-id">ID: {{ user._id.slice(-8) }}</text>
+								<button v-if="user.role_in_project === '成员'" class="small-button" :disabled="saving" @click="promoteMember(user)">设为管理员</button>
 							</view>
 							<switch class="member-switch" :color="themeColors.primary" :checked="user.join_project"
 								:disabled="user.role_in_project === '管理员' || saving" @change="switchChange($event, user)" />
@@ -145,6 +146,28 @@
 		if (opener) opener.emit('refreshData')
 		else uni.$emit('refreshData', { projectId: projectId.value })
 		if (active) uni.showToast({ title: checked ? '已添加成员' : '已移除成员', icon: 'success', duration: 1500 })
+	}
+
+	async function promoteMember(user: ProjectUser) {
+		if (!canManage.value || saving.value || user.role_in_project !== '成员') return
+		saving.value = true
+		try {
+			const { confirm } = await uni.showModal({ title: '设为项目管理员', content: `确定授予「${user.nickname}」项目管理权限吗？` })
+			if (!confirm || !active) return
+			const res = await projectCo.toggleManager<TaskPageError>(projectId.value, user._id, true)
+			if (res.errCode) throw res
+			if (opener) opener.emit('refreshData')
+			else uni.$emit('refreshData', { projectId: projectId.value })
+			if (active) {
+				user.role_in_project = '管理员'
+				uni.showToast({ title: '已设为管理员', icon: 'success' })
+			}
+		} catch (e) {
+			const error = e as TaskPageError
+			if (active) uni.showToast({ title: error.errMsg || error.message || '设置管理员失败', icon: 'none' })
+		} finally {
+			saving.value = false
+		}
 	}
 
 	function managedProject() {

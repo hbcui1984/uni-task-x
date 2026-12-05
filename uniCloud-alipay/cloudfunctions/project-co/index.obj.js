@@ -28,6 +28,59 @@ const { isProjectManager, isProjectMember, getProjectRole } = require('project-a
 
 const db = uniCloud.database()
 const dbCmd = db.command
+const USERS = 'uni-id-users'
+const PROJECTS = 'opendb-projects'
+const activeStatus = dbCmd.or([{ status: 0 }, { status: dbCmd.exists(false) }])
+
+async function withRosterTransaction(work, errCode, errMsg) {
+	let transaction
+	try {
+		transaction = await db.startTransaction()
+		const result = await work(transaction)
+		if (result.errCode === 0) await transaction.commit()
+		else await transaction.rollback()
+		return result
+	} catch (error) {
+		if (transaction) {
+			try { await transaction.rollback() } catch (_) { /* 事务可能已结束 */ }
+		}
+		return { errCode, errMsg }
+	}
+}
+
+async function lockActiveUser(transaction, uid) {
+	const ref = transaction.collection(USERS).doc(uid)
+	const { data } = await ref.get()
+	const user = Array.isArray(data) ? data[0] : data
+	if (!user || (user.status !== undefined && user.status !== 0)) return false
+	// 与注销写同一文档，使并发创建或授予角色产生写冲突。
+	const result = await ref.update({ project_roster_revision: dbCmd.inc(1) })
+	if (result.updated !== 1) throw new Error('未确认用户文档写入')
+	return true
+}
+
+async function writeRoster(transaction, projectId, uid, userId, operation) {
+	if (!await lockActiveUser(transaction, userId)) return { errCode: 'USER_UNAVAILABLE', errMsg: '该账号不可用' }
+	const ref = transaction.collection(PROJECTS).doc(projectId)
+	const { data } = await ref.get()
+	const project = Array.isArray(data) ? data[0] : data
+	if (!isProjectManager(project, uid)) return { errCode: 'PERMISSION_DENIED', errMsg: '仅项目管理员可执行此操作' }
+	if (operation === 'add' && isProjectMember(project, userId)) {
+		return { errCode: 'ALREADY_MEMBER', errMsg: '该用户已经是项目成员' }
+	}
+	const managers = Array.isArray(project.managers) ? project.managers : []
+	const members = Array.isArray(project.members) ? project.members : []
+	const changes = {}
+	if (operation === 'promote') {
+		if (!managers.includes(userId)) changes.managers = dbCmd.addToSet(userId)
+		if (members.includes(userId)) changes.members = dbCmd.pull(userId)
+	} else {
+		if (!members.includes(userId)) changes.members = Array.isArray(project.members) ? dbCmd.addToSet(userId) : dbCmd.set([userId])
+		if (operation === 'demote' && managers.includes(userId)) changes.managers = dbCmd.pull(userId)
+	}
+	if (Object.keys(changes).length && (await ref.update(changes)).updated !== 1) throw new Error('未确认项目名册写入')
+	return { errCode: 0, errMsg: { add: '成员添加成功', promote: '已设为管理员', demote: '已取消管理员权限' }[operation] }
+}
 
 const INVITE_ATTEMPT_LIMIT = 8
 const INVITE_WINDOW_MS = 15 * 60 * 1000
@@ -108,19 +161,24 @@ async function joinInviteProject(project, code, uid) {
 	let current = project
 	while (true) {
 		const membersAreNull = current.members === null
-		const { updated } = await db.collection('opendb-projects').where(dbCmd.and([
-			{
-				...activeInvite(code),
-				_id: project._id,
-				invite_code_expires: project.invite_code_expires,
-				managers: dbCmd.nin([uid]),
-				members: membersAreNull ? dbCmd.eq(null) : dbCmd.nin([uid])
-			},
-			// 由数据库在执行更新时比较时间，避免请求在传输中才过期。
-			dbCmd.expr(agg.gt(['$invite_code_expires', now]))
-		])).update({ members: membersAreNull ? dbCmd.set([uid]) : dbCmd.addToSet(uid) })
-		if (updated === 1) return inviteResult(current, 'member')
-		if (updated !== 0) throw new Error('未确认项目成员写入')
+		const result = await withRosterTransaction(async transaction => {
+			if (!await lockActiveUser(transaction, uid)) return invalidInvite()
+			const { updated } = await transaction.collection(PROJECTS).where(dbCmd.and([
+				{
+					...activeInvite(code),
+					_id: project._id,
+					invite_code_expires: project.invite_code_expires,
+					managers: dbCmd.nin([uid]),
+					members: membersAreNull ? dbCmd.eq(null) : dbCmd.nin([uid])
+				},
+				// 由数据库在执行更新时比较时间，避免请求在传输中才过期。
+				dbCmd.expr(agg.gt(['$invite_code_expires', now]))
+			])).updateAndReturn({ members: membersAreNull ? dbCmd.set([uid]) : dbCmd.addToSet(uid) })
+			if (updated !== 0 && updated !== 1) throw new Error('未确认项目成员写入')
+			return { errCode: 0, updated }
+		}, 'INVITE_UNAVAILABLE', '邀请码服务暂不可用，请稍后再试')
+		if (result.errCode) return result
+		if (result.updated === 1) return inviteResult(current, 'member')
 
 		current = await findInviteProject(code)
 		if (!current || current._id !== project._id || current.invite_code_expires !== project.invite_code_expires) {
@@ -218,6 +276,18 @@ module.exports = {
 		return useInvite(this.userInfo?.uid, code, true)
 	},
 
+	async createProject(data) {
+		const name = typeof data?.name === 'string' ? data.name.trim() : ''
+		if (name.length < 2 || name.length > 50) return { errCode: 'PARAM_ERROR', errMsg: '项目名称须为2至50个字符' }
+		const uid = this.userInfo.uid
+		return withRosterTransaction(async transaction => {
+			if (!await lockActiveUser(transaction, uid)) return { errCode: 'USER_UNAVAILABLE', errMsg: '该账号不可用' }
+			const { id } = await transaction.collection(PROJECTS).add({ name, managers: [uid], members: [], archived: false })
+			if (typeof id !== 'string' || !id) throw new Error('未确认项目创建')
+			return { errCode: 0, id }
+		}, 'CREATE_FAILED', '新建项目失败，请稍后重试')
+	},
+
 	/**
 	 * 获取所有用户及其在项目中的成员状态
 	 *
@@ -246,7 +316,7 @@ module.exports = {
 		const members = Array.isArray(projectData.members) ? projectData.members : []
 
 		// 获取所有用户
-		const users = await db.collection('uni-id-users').field({
+		const users = await db.collection(USERS).where(activeStatus).field({
 			_id: true,
 			nickname: true
 		}).get()
@@ -266,7 +336,7 @@ module.exports = {
 		})
 
 		return {
-			members,
+			members: userList.filter(user => members.includes(user._id)).map(user => user._id),
 			userList
 		}
 	},
@@ -302,9 +372,9 @@ module.exports = {
 			return []
 		}
 
-		const users = await db.collection('uni-id-users').where({
+		const users = await db.collection(USERS).where(dbCmd.and([{
 			_id: dbCmd.in([...new Set([...members, ...managers])])
-		}).field({
+		}, activeStatus])).field({
 			_id: true,
 			nickname: true
 		}).orderBy('nickname', 'asc').get()
@@ -464,7 +534,7 @@ module.exports = {
 	 * @throws {Object} ALREADY_MEMBER - 用户已是项目成员
 	 */
 	async addMember(projectId, userId) {
-		if (!projectId || !userId) {
+		if (typeof projectId !== 'string' || !projectId || typeof userId !== 'string' || !userId) {
 			return { errCode: 'PARAM_ERROR', errMsg: '参数不完整' }
 		}
 
@@ -479,14 +549,8 @@ module.exports = {
 			return { errCode: 'ALREADY_MEMBER', errMsg: '该用户已经是项目成员' }
 		}
 
-		try {
-			await db.collection('opendb-projects').doc(projectId).update({
-				members: dbCmd.addToSet(userId)
-			})
-			return { errCode: 0, errMsg: '成员添加成功' }
-		} catch (e) {
-			return { errCode: 'ADD_FAILED', errMsg: e.message }
-		}
+		return withRosterTransaction(transaction => writeRoster(transaction, projectId, this.userInfo.uid, userId, 'add'),
+			'ADD_FAILED', '添加成员失败，请稍后重试')
 	},
 
 	/**
@@ -545,7 +609,7 @@ module.exports = {
 	 * @throws {Object} CANNOT_CHANGE_SELF - 不能更改自己的权限
 	 */
 	async toggleManager(projectId, userId, isManager) {
-		if (!projectId || !userId) {
+		if (typeof projectId !== 'string' || !projectId || typeof userId !== 'string' || !userId || typeof isManager !== 'boolean') {
 			return { errCode: 'PARAM_ERROR', errMsg: '参数不完整' }
 		}
 
@@ -560,23 +624,7 @@ module.exports = {
 			return { errCode: 'CANNOT_CHANGE_SELF', errMsg: '不能更改自己的管理员权限' }
 		}
 
-		try {
-			if (isManager) {
-				// 添加为管理员，同时从普通成员中移除
-				await db.collection('opendb-projects').doc(projectId).update({
-					managers: dbCmd.push(userId),
-					members: dbCmd.pull(userId)
-				})
-			} else {
-				// 从管理员移除，添加到普通成员
-				await db.collection('opendb-projects').doc(projectId).update({
-					managers: dbCmd.pull(userId),
-					members: dbCmd.addToSet(userId)
-				})
-			}
-			return { errCode: 0, errMsg: isManager ? '已设为管理员' : '已取消管理员' }
-		} catch (e) {
-			return { errCode: 'UPDATE_FAILED', errMsg: e.message }
-		}
+		return withRosterTransaction(transaction => writeRoster(transaction, projectId, this.userInfo.uid, userId, isManager ? 'promote' : 'demote'),
+			'UPDATE_FAILED', '更新项目角色失败，请稍后重试')
 	}
 }

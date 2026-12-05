@@ -40,19 +40,7 @@ async function updateInvite({ userInfo, where, updateData }) {
 
 module.exports = {
 	trigger: {
-		async beforeCreate({ userInfo, addDataList }) {
-			const uid = userInfo?.uid
-			if (typeof uid !== 'string' || !uid.trim()) throw new Error('请先登录')
-			for (const project of addDataList) {
-				const allowed = ['name', 'description', 'cover', 'archived']
-				if (Reflect.ownKeys(project).some(key => !allowed.includes(key))) {
-					throw new Error('包含不可设置的项目字段')
-				}
-				project.managers = [uid]
-				project.members = []
-				project.archived = false
-			}
-		},
+		beforeCreate: serverOnly,
 		beforeUpdate: updateInvite,
 		beforeDelete: serverOnly
 	}

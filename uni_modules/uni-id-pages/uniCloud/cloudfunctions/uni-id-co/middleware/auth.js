@@ -3,7 +3,9 @@ module.exports = async function () {
     return
   }
   const token = this.getUniversalUniIdToken()
-  const payload = await this.uniIdCommon.checkToken(token)
+  const payload = await this.uniIdCommon.checkToken(token, {
+    autoRefresh: this.getMethodName() !== 'closeAccount'
+  })
   if (payload.errCode) {
     throw payload
   }

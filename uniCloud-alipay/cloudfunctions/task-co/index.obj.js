@@ -280,7 +280,11 @@ async function readLogs(database, uid, params, projectId) {
 	// 在分页与汇总前联表鉴权，无需预取或截断项目清单。
 	const scoped = () => scopeProjectMembership(collection.aggregate().match(filter), cmd, uid, 'project')
 	const projection = {
-		_id: 1, action_type: 1, task_id: 1, task_name: 1, action_detail: 1, create_time: 1,
+		_id: 1, action_type: 1, task_id: 1, task_name: 1, create_time: 1,
+		action_detail: $.cond({
+			if: $.and([$.eq(['$action_type', 'comment']), $.eq(['$user.status', 4])]),
+			then: '已注销用户发表了评论', else: '$action_detail'
+		}),
 		'user._id': 1, 'user.username': 1, 'user.nickname': 1
 	}
 	if (!projectId) Object.assign(projection, { project_id: 1, 'project._id': 1, 'project.name': 1 })
@@ -499,8 +503,7 @@ module.exports = {
 				const data = { task_id: taskId, content, user_id: uid, create_time: Date.now() }
 				if (mentions?.length) data.mentioned_users = mentions
 				const result = await transaction.collection(COMMENTS).add(data)
-				const preview = content.length > 30 ? `${content.slice(0, 30)}...` : content
-				await writeLog(transaction, task, uid, 'comment', `评论了任务「${taskName(task)}」：${preview}`, false)
+				await writeLog(transaction, task, uid, 'comment', `评论了任务「${taskName(task)}」`, false)
 				return { projectId: task.project_id, result: result.id }
 			})
 			return success('评论成功', { comment_id: commentId })

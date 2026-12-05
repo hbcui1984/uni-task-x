@@ -35,7 +35,7 @@ export const loginSuccess = (result : any) => {
 
 }
 
-export const logout = async () => {
+export const logout = async (sessionClosed : boolean = false) => {
 	// 1. 已经过期就不需要调用服务端的注销接口 2. 即使调用注销接口失败，也不能阻塞客户端退出
 	const clearLocalLoginState = () => {
 		uni.removeStorageSync('uni_id_token')
@@ -52,7 +52,7 @@ export const logout = async () => {
 		})
 	}
 
-	if (uniCloud.getCurrentUserInfo().tokenExpired > Date.now()) {
+	if (!sessionClosed && uniCloud.getCurrentUserInfo().tokenExpired > Date.now()) {
 		const uniIdCo = uniCloud.importObject("uni-id-co", { customUI: false })
 		await uniIdCo.logout()
 			.catch<void>((err : any | null) => {

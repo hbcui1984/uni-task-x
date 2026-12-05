@@ -3,22 +3,32 @@ const PROJECT_ID = 'project-co-invite-test-project'
 const CODE = 'AB12CD'
 const projects = () => uniCloudTest.db.collection('opendb-projects')
 const limits = () => uniCloudTest.db.collection('project-invite-rate-limits')
+const clientInfo = { appId: '__UNI__7E10DA8', uniPlatform: 'web', platform: 'web', locale: 'zh-Hans' }
 
-async function authenticatedClient() {
+function authMethod(method, params, token) {
+	return uniCloudTest.triggerHttp('uni-id-co', {
+		path: `/${method}`, method: 'POST', headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ clientInfo, params, uniIdToken: token })
+	})
+}
+
+async function issueToken() {
 	const users = uniCloudTest.db.collection('uni-id-users')
 	users.get.mockImplementation(query => ({ data: query.doc === UID ? [{ _id: UID, role: ['admin'] }] : [] }))
 	users.add.mockResolvedValue({ id: UID })
 	users.update.mockResolvedValue({ updated: 1 })
 	uniCloudTest.db.collection('uni-id-log').add.mockResolvedValue({ id: 'invite-test-auth-log' })
-	const auth = await uniCloudTest.triggerHttp('uni-id-co', {
-		path: '/registerAdmin', method: 'POST', headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({
-			clientInfo: { appId: '__UNI__7E10DA8', uniPlatform: 'web', platform: 'web', locale: 'zh-Hans' },
-			params: { username: 'project_co_fixture', password: 'ProjectCoFixture123!' }
-		})
+	const auth = await authMethod('registerAdmin', {
+		username: 'project_co_fixture', password: 'ProjectCoFixture123!'
 	})
 	expect(auth).toMatchObject({ errCode: 0, newToken: { token: expect.any(String) } })
-	return uniCloudTest.importObject('project-co', { token: auth.newToken.token })
+	const token = auth.newToken.token
+	users.get.mockImplementation(({ doc }) => ({ data: doc === UID ? [{ _id: UID, role: ['admin'], token: [token] }] : [] }))
+	return token
+}
+
+async function authenticatedClient() {
+	return uniCloudTest.importObject('project-co', { token: await issueToken() })
 }
 
 function project(fields = {}) {
@@ -47,8 +57,79 @@ test('历史项目的非数组名单不授予成员或管理员权限', async ()
 
 	expect(await client.getMembersList(PROJECT_ID)).toMatchObject({ errCode: 'PERMISSION_DENIED' })
 	expect(await client.updateProject(PROJECT_ID, { name: '更新项目' })).toMatchObject({ errCode: 'PERMISSION_DENIED' })
-	expect(users).toHaveBeenCalledTimes(userReads)
+	expect(users).toHaveBeenCalledTimes(userReads + 2)
 	expect(projects().update).not.toHaveBeenCalled()
+})
+
+test('新建项目先校验名称，事务不可用时不得单独写入项目', async () => {
+	const client = await authenticatedClient()
+	expect(await client.createProject({ name: ' ' })).toMatchObject({ errCode: 'PARAM_ERROR' })
+	expect(await client.createProject({ name: '新建项目' })).toMatchObject({ errCode: 'CREATE_FAILED' })
+	expect(projects().add).not.toHaveBeenCalled()
+})
+
+describe('账号注销', () => {
+	let token
+	let users
+	beforeEach(async () => {
+		token = await issueToken()
+		users = uniCloudTest.db.collection('uni-id-users')
+		users.update.mockClear()
+	})
+
+	test('归档项目的重复管理员 UID 与普通成员都不能代替另一位管理员', async () => {
+		projects().get.mockResolvedValue({ data: [project({ managers: [UID, UID], archived: true })] })
+		expect(await authMethod('closeAccount', undefined, token)).toMatchObject({ errCode: 'ACCOUNT_CLOSE_SOLE_MANAGER' })
+		const { where } = projects().get.mock.calls[0][0]
+		expect(where.$or.flat()).toEqual([{ managers: { $in: [[UID]] } }, { members: { $in: [[UID]] } }])
+		expect(users.set).not.toHaveBeenCalled()
+		expect(users.update).not.toHaveBeenCalled()
+		expect(projects().update).not.toHaveBeenCalled()
+	})
+
+	test('无法找到另外一位有效管理员时拒绝注销', async () => {
+		projects().get.mockResolvedValue({ data: [project({ managers: [UID, 'closed-manager'] })] })
+		expect(await authMethod('closeAccount', undefined, token)).toMatchObject({ errCode: 'ACCOUNT_CLOSE_SOLE_MANAGER' })
+		expect(users.set).not.toHaveBeenCalled()
+	})
+
+	test('超出事务项目上限时返回可处理的错误，不清除资料', async () => {
+		users.get.mockClear()
+		projects().get.mockResolvedValue({ data: Array.from({ length: 21 }, (_, i) => project({ _id: `project-${i}`, managers: [UID, 'another-manager'] })) })
+		expect(await authMethod('closeAccount', undefined, token)).toMatchObject({ errCode: 'ACCOUNT_CLOSE_TOO_MANY_PROJECTS' })
+		expect(users.get.mock.calls.every(([query]) => query.doc === UID)).toBe(true)
+		expect(users.set).not.toHaveBeenCalled()
+	})
+
+	test('事务不可用时注销失败且不进行非事务写入', async () => {
+		projects().get.mockResolvedValue({ data: [] })
+		expect(await authMethod('closeAccount', undefined, token)).toMatchObject({ errCode: 'ACCOUNT_CLOSE_RETRY' })
+		expect(users.set).not.toHaveBeenCalled()
+		expect(projects().update).not.toHaveBeenCalled()
+		expect(uniCloudTest.db.collection('task-comments').remove).not.toHaveBeenCalled()
+	})
+
+	test('uni-id-co 拒绝缺失令牌的注销请求，且不读取名册或写入账号', async () => {
+		const result = await authMethod('closeAccount')
+		expect(result.errCode).toBe('uni-id-check-token-failed')
+		expect(projects().get).not.toHaveBeenCalled()
+		expect(users.update).not.toHaveBeenCalled()
+		expect(users.set).not.toHaveBeenCalled()
+	})
+
+	test('签名仍有效的令牌因账号关闭、清空令牌或撤销时间而在云对象鉴权处失效', async () => {
+		const projectApi = uniCloudTest.importObject('project-co', { token })
+		for (const user of [
+			{ status: 4, token: [token] },
+			{ status: 0, token: [] },
+			{ status: 0, token: [token], valid_token_date: Date.now() + 1000 }
+		]) {
+			users.get.mockResolvedValue({ data: [{ _id: UID, ...user }] })
+			expect(await projectApi.getInviteProject(CODE).catch(error => error)).toMatchObject({ errCode: 'uni-id-check-token-failed' })
+			expect(await authMethod('closeAccount', undefined, token)).toMatchObject({ errCode: 'uni-id-check-token-failed' })
+		}
+		expect(projects().get).not.toHaveBeenCalled()
+	})
 })
 
 describe('project-co 邀请码', () => {
@@ -102,52 +183,12 @@ describe('project-co 邀请码', () => {
 		expect(projects().update).not.toHaveBeenCalled()
 	})
 
-	test('单条更新绑定 token uid、项目、邀请码版本与数据库时间', async () => {
-		const snapshot = project()
-		projects().get.mockResolvedValue({ data: [snapshot] })
-		projects().update.mockResolvedValue({ updated: 1 })
-		expect(await client.joinByInviteCode(CODE, 'other-uid', 'other-project')).toEqual({
-			errCode: 0, data: { _id: PROJECT_ID, name: '测试项目', description: '测试描述', role: 'member' }
-		})
-		expect(projects().update).toHaveBeenCalledTimes(1)
-		const [query] = projects().update.mock.calls[0]
-		const where = JSON.stringify(query.where)
-		for (const part of [PROJECT_ID, CODE, String(snapshot.invite_code_expires), 'archived', 'managers', 'members', UID, '$$NOW', 'dateFromString']) {
-			expect(where).toContain(part)
+	test('邀请码命中后，事务不可用时普通或旧空名单均不得单独写入', async () => {
+		for (const members of [['another-member'], null]) {
+			projects().get.mockResolvedValueOnce({ data: [project({ members })] })
+			expect(await client.joinByInviteCode(CODE)).toMatchObject({ errCode: 'INVITE_UNAVAILABLE' })
 		}
-		expect(Object.keys(query.data)).toEqual(['members'])
-		const data = JSON.stringify(query.data)
-		expect(data).toContain('addToSet')
-		expect(data).toContain(UID)
-		expect(data).not.toContain('other-uid')
-		expect(data).not.toContain('another-member')
-	})
-
-	test('竞争写入未命中时只接受原项目、原有效期下已存在的角色', async () => {
-		const snapshot = project()
-		projects().update.mockResolvedValue({ updated: 0 })
-		projects().get.mockResolvedValueOnce({ data: [snapshot] })
-			.mockResolvedValueOnce({ data: [project({ ...snapshot, members: [UID] })] })
-			.mockResolvedValueOnce({ data: [snapshot] })
-			.mockResolvedValueOnce({ data: [project({ ...snapshot, members: [UID], invite_code_expires: snapshot.invite_code_expires + 1 })] })
-			.mockResolvedValueOnce({ data: [snapshot] })
-			.mockResolvedValueOnce({ data: [] })
-		expect(await client.joinByInviteCode(CODE)).toMatchObject({ errCode: 0, data: { role: 'member' } })
-		expect(await client.joinByInviteCode(CODE)).toMatchObject({ errCode: 'INVITE_INVALID' })
-		expect(await client.joinByInviteCode(CODE)).toMatchObject({ errCode: 'INVITE_INVALID' })
-		expect(projects().update).toHaveBeenCalledTimes(3)
-	})
-
-	test('旧名单为 null 时仅初始化空名单，竞争失败后追加到新名单', async () => {
-		const snapshot = project({ members: null })
-		projects().get.mockResolvedValueOnce({ data: [snapshot] })
-			.mockResolvedValueOnce({ data: [{ ...snapshot, members: ['other-uid'] }] })
-		projects().update.mockResolvedValueOnce({ updated: 0 }).mockResolvedValueOnce({ updated: 1 })
-		expect(await client.joinByInviteCode(CODE)).toMatchObject({ errCode: 0, data: { role: 'member' } })
-		const [[initial], [retry]] = projects().update.mock.calls
-		expect(JSON.stringify(initial.data)).toContain('set')
-		expect(JSON.stringify(retry.data)).toContain('addToSet')
-		expect(JSON.stringify(retry.data)).not.toContain('other-uid')
+		expect(projects().update).not.toHaveBeenCalled()
 	})
 
 	test('首次写入与后续扣减在两个接口之间共享 8 次额度', async () => {

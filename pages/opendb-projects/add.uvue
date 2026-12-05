@@ -18,6 +18,8 @@
 	import { BREAKPOINTS } from '@/utils/responsive.js'
 	import type { TaskPageError } from '@/common/task-types'
 
+	type CreateProjectResponse = { errCode: number | string; errMsg?: string; id?: string }
+	const projectCo = uniCloud.importObject('project-co', { customUI: true })
 	const name = ref('')
 	const wide = ref(uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET)
 	const submitting = ref(false)
@@ -34,8 +36,9 @@
 		submitting.value = true
 		uni.showLoading({ title: '提交中...', mask: true })
 		try {
-			const db = uniCloud.databaseForJQL()
-			const res = await db.collection('opendb-projects').add({ name: value })
+			const res = await projectCo.createProject<CreateProjectResponse>({ name: value })
+			if (res.errCode !== 0) throw res
+			if (!res.id) throw new Error('服务未返回项目 ID')
 			uni.$emit('refresh-projects', { id: res.id, change: 'add' })
 			if (active) {
 				uni.hideLoading()

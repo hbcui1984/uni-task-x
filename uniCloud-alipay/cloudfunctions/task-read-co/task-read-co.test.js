@@ -48,6 +48,7 @@ async function login() {
 		})
 	})
 	expect(response).toMatchObject({ errCode: 0, newToken: { token: expect.any(String) } })
+	users.get.mockImplementation(({ doc }) => ({ data: doc === UID ? [{ _id: UID, role: ['admin'], token: [response.newToken.token] }] : [] }))
 	return uniCloudTest.importObject(OBJECT, { token: response.newToken.token })
 }
 
@@ -221,8 +222,9 @@ describe('任务只读接口', () => {
 			{ match: { $expr: { $eq: ['$read_task.project_id', '$read_project._id'] } } },
 			{ match: { $or: [{ 'read_project.managers': { $all: [UID] } }, { 'read_project.members': { $all: [UID] } }] } },
 			{ addFields: { create_date: { $ifNull: ['$create_date', '$create_time'] } } },
-			{ sort: { create_date: 1, _id: 1 } }, { skip: 0 }, { limit: 1000 },
 			{ lookup: { from: USERS, localField: 'user_id', foreignField: '_id', as: 'user_id' } },
+			{ match: { 'user_id.status': { $ne: 4 } } },
+			{ sort: { create_date: 1, _id: 1 } }, { skip: 0 }, { limit: 1000 },
 			{ project: { _id: 1, task_id: 1, content: 1, 'user_id._id': 1, 'user_id.nickname': 1, create_date: 1 } }
 		])
 	})
