@@ -1,0 +1,877 @@
+<template>
+	<view v-if="surface === 'list' && canWrite" class="card" :class="{ 'card-mobile': isMobileLayout }">
+		<view class="card-header" :class="{ 'card-section-mobile': isMobileLayout }">
+			<uni-icons type="chatbubble" size="18" :color="themeColors.primary"></uni-icons>
+			<text class="card-title">评论</text>
+			<text v-if="comments.length > 0" class="card-badge">{{ comments.length }}</text>
+		</view>
+		<view class="card-body" :class="{ 'card-section-mobile': isMobileLayout }">
+			<view v-if="comments.length === 0" class="empty-placeholder">
+				<text class="empty-text">暂无评论，快来发表第一条评论吧</text>
+			</view>
+			<view class="comment-list">
+				<view v-for="(item, index) in comments" :key="item._id" class="comment-item" :class="{ 'comment-item-spaced': index > 0 }">
+					<view class="comment-avatar">
+						<text class="avatar-letter">{{ (item.user_id?.[0]?.nickname || '未知用户').slice(0, 1) }}</text>
+					</view>
+					<view class="comment-content">
+						<view class="comment-header">
+							<text class="comment-author">{{ item.user_id?.[0]?.nickname || '未知用户' }}</text>
+							<view v-if="isCommentAuthor(item)" class="comment-actions">
+								<uni-icons type="compose" size="14" :color="uiColors.textSecondary" @click="requestEdit(item)"></uni-icons>
+								<uni-icons class="icon-spaced" type="trash" size="14" :color="uiColors.danger" @click="deleteComment(item)"></uni-icons>
+							</view>
+						</view>
+						<text class="comment-text">
+							<text
+								v-for="(part, partIndex) in parseCommentContent(item.content)"
+								:key="partIndex"
+								class="comment-part"
+								:class="{ 'comment-mention': part.type === 'mention' }"
+							>{{ part.content }}</text>
+						</text>
+					</view>
+				</view>
+			</view>
+
+			<!-- #ifndef MP-WEIXIN -->
+			<view class="comment-form">
+				<textarea
+					placeholder="写下你的评论，输入@提及成员..."
+					class="comment-textarea"
+					:class="{ 'input-mobile': isMobileLayout }"
+					v-model="comment"
+					:maxlength="commentMaxLength"
+					@input="handleCommentInput"
+				></textarea>
+				<view v-if="showMentionList" class="mention-list">
+					<view class="mention-list-header">
+						<text class="mention-list-title">选择成员</text>
+						<uni-icons type="closeempty" size="18" :color="uiColors.textSecondary" @click="closeMentionList"></uni-icons>
+					</view>
+					<view v-if="filteredMembers.length === 0" class="mention-empty">
+						<text class="mention-empty-text">未找到匹配的成员</text>
+					</view>
+					<scroll-view v-else direction="vertical" class="mention-scroll">
+						<view v-for="member in filteredMembers" :key="member.value" class="mention-item" @click="selectMention(member)">
+							<view class="mention-avatar">
+								<text class="avatar-letter">{{ member.text.slice(0, 1) }}</text>
+							</view>
+							<text class="mention-name">{{ member.text }}</text>
+						</view>
+					</scroll-view>
+				</view>
+				<button class="comment-submit-btn" @click="addComment">发表评论</button>
+			</view>
+			<!-- #endif -->
+		</view>
+	</view>
+
+	<uni-popup v-if="surface === 'editor' && canWrite" ref="commentPopup" type="center" :background-color="uiColors.white" @close="resetEditor">
+		<view class="popup-container">
+			<view class="popup-header">
+				<text class="popup-title">修改评论</text>
+			</view>
+			<view class="popup-body">
+				<textarea class="popup-textarea" :class="{ 'input-mobile': isMobileLayout }" v-model="editCommentContent" :maxlength="commentMaxLength" placeholder="输入评论内容"></textarea>
+			</view>
+			<view class="popup-footer">
+				<button class="popup-btn popup-btn--primary" @click="editComment">确定</button>
+				<button class="popup-btn popup-btn--default" @click="closeEditor">取消</button>
+			</view>
+		</view>
+	</uni-popup>
+
+	<!-- #ifdef MP-WEIXIN -->
+	<template v-if="surface === 'composer' && canWrite">
+		<view v-if="showMentionList" class="mp-mention-list">
+			<view class="mp-mention-header">
+				<text class="mp-mention-title">选择成员</text>
+				<uni-icons type="closeempty" size="18" :color="uiColors.textSecondary" @click="closeMentionList"></uni-icons>
+			</view>
+			<view v-if="filteredMembers.length === 0" class="mp-mention-empty">
+				<text class="mp-mention-empty-text">未找到匹配的成员</text>
+			</view>
+			<scroll-view v-else direction="vertical" class="mp-mention-scroll">
+				<view v-for="member in filteredMembers" :key="member.value" class="mp-mention-item" @click="selectMention(member)">
+					<view class="mp-mention-avatar">
+						<text class="mp-avatar-text">{{ member.text.slice(0, 1) }}</text>
+					</view>
+					<text class="mp-mention-name">{{ member.text }}</text>
+				</view>
+			</scroll-view>
+		</view>
+		<view class="mp-bar-inner">
+			<textarea
+				class="mp-comment-textarea"
+				:class="{ 'input-mobile': isMobileLayout }"
+				placeholder="写下评论，@提及成员..."
+				v-model="comment"
+				:maxlength="commentMaxLength"
+				@input="handleCommentInput"
+				:adjust-position="true"
+				auto-height
+				:max-height="80"
+			/>
+			<view class="mp-bar-actions">
+				<view v-if="comment.trim()" class="mp-send-btn" @click="addComment">
+					<text class="mp-send-text">发送</text>
+				</view>
+				<view class="mp-more-btn" @click="emit('more')">
+					<uni-icons type="more-filled" size="22" :color="uiColors.textSecondary"></uni-icons>
+				</view>
+			</view>
+		</view>
+	</template>
+	<!-- #endif -->
+</template>
+
+<script setup lang="ts">
+import { uiColors } from '@/common/color-tokens.js'
+import { themeColors } from '@/common/theme.js'
+import type { PopupHandle, TaskPageError, TaskUser } from '@/common/task-types'
+import { getCurrentUserId } from '@/utils/auth.js'
+
+type MemberOption = { value: string; text: string }
+type TaskComment = { _id: string; content: string; user_id: TaskUser[] }
+type CommentsResponse = { errCode: number | string; errMsg?: string; data: TaskComment[] }
+
+// 每个平台只挂载一个输入入口。列表、编辑器和微信输入栏通过事件协调更新。
+const props = withDefaults(defineProps<{
+	surface?: 'list' | 'editor' | 'composer'
+	taskId: string
+	canWrite: boolean
+	isMobileLayout: boolean
+	members?: MemberOption[]
+}>(), {
+	surface: 'list',
+	members: () => []
+})
+const emit = defineEmits<{
+	(e: 'edit', id: string, content: string): void
+	(e: 'saved', action: 'add' | 'edit' | 'delete'): void
+	(e: 'more'): void
+}>()
+
+const currentUserId = computed(() => props.canWrite ? getCurrentUserId() : '')
+const comments = ref<TaskComment[]>([])
+const commentPopup = ref<PopupHandle | null>(null)
+const editCommentId = ref('')
+const editCommentContent = ref('')
+const commentMaxLength = 2000
+const comment = ref('')
+const showMentionList = ref(false)
+const mentionKeyword = ref('')
+const mentionPosition = ref(0)
+const mentionedUsers = ref<string[]>([])
+let taskScope = 0
+let readRequest = 0
+let editVersion = 0
+let adding = false
+let savingEdit = false
+
+const filteredMembers = computed(() => {
+	const keyword = mentionKeyword.value.toLowerCase()
+	return keyword ? props.members.filter(member => member.text.toLowerCase().includes(keyword)) : props.members
+})
+
+function isCurrent(scope: number) {
+	return scope === taskScope && props.canWrite
+}
+
+async function reload() {
+	if (props.surface !== 'list' || !props.canWrite || !props.taskId) return
+	const scope = taskScope
+	const request = ++readRequest
+	try {
+		const taskReadObj = uniCloud.importObject('task-read-co', { customUI: true })
+		const res = await taskReadObj.getComments<CommentsResponse>(props.taskId)
+		if (!isCurrent(scope) || request !== readRequest) return
+		if (res.errCode !== 0) throw new Error(res.errMsg || '加载评论失败')
+		comments.value = res.data
+	} catch (err) {
+		if (!isCurrent(scope) || request !== readRequest) return
+		comments.value = []
+		console.error('加载评论失败', err)
+	}
+}
+
+function isCommentAuthor(item: TaskComment) {
+	return !!currentUserId.value && item.user_id?.[0]?._id === currentUserId.value
+}
+
+function requestEdit(item: TaskComment) {
+	if (props.canWrite && isCommentAuthor(item)) emit('edit', item._id, item.content)
+}
+
+function openEditor(id: string, content: string) {
+	if (props.surface !== 'editor' || !props.canWrite || !id) return
+	editVersion++
+	editCommentId.value = id
+	editCommentContent.value = content
+	commentPopup.value?.open()
+}
+
+function closeEditor() {
+	commentPopup.value?.close()
+}
+
+function resetEditor() {
+	editVersion++
+	editCommentId.value = ''
+	editCommentContent.value = ''
+}
+
+function validateComment(content: string) {
+	if (!content.trim()) {
+		uni.showToast({ title: '请输入评论内容', icon: 'none' })
+		return false
+	}
+	if (content.length > commentMaxLength) {
+		uni.showToast({ title: `评论不能超过${commentMaxLength}字`, icon: 'none' })
+		return false
+	}
+	return true
+}
+
+async function addComment() {
+	if (!props.canWrite || !props.taskId || adding || !validateComment(comment.value)) return
+	const scope = taskScope
+	const commentData: { task_id: string; content: string; mentioned_users?: string[] } = {
+		task_id: props.taskId,
+		content: comment.value
+	}
+	if (mentionedUsers.value.length > 0) commentData.mentioned_users = [...mentionedUsers.value]
+	adding = true
+	uni.showLoading({})
+	try {
+		const taskObj = uniCloud.importObject('task-co')
+		const result = await taskObj.addComment<TaskPageError>(commentData)
+		if (result.errCode && result.errCode !== 0) throw new Error(result.errMsg || '评论失败')
+	} catch (err) {
+		uni.hideLoading()
+		if (!isCurrent(scope)) return
+		console.error('评论失败:', err)
+		uni.showToast({ title: '评论失败', icon: 'none' })
+		return
+	} finally {
+		adding = false
+	}
+	uni.hideLoading()
+	if (!isCurrent(scope)) return
+	comment.value = ''
+	mentionedUsers.value = []
+	closeMentionList()
+	uni.showToast({ title: '评论发表成功', icon: 'success' })
+	emit('saved', 'add')
+}
+
+async function editComment() {
+	if (!props.canWrite || !editCommentId.value || savingEdit || !validateComment(editCommentContent.value)) return
+	const scope = taskScope
+	const version = editVersion
+	savingEdit = true
+	try {
+		const db = uniCloud.databaseForJQL()
+		await db.collection('task-comments').doc(editCommentId.value).update({ content: editCommentContent.value })
+		if (!isCurrent(scope)) return
+		uni.showToast({ title: '评论修改成功', icon: 'success' })
+		if (version === editVersion) closeEditor()
+		emit('saved', 'edit')
+	} catch (err) {
+		if (!isCurrent(scope) || version !== editVersion) return
+		console.error('评论修改失败:', err)
+		uni.showToast({ title: (err as TaskPageError)?.message || '评论修改失败', icon: 'none' })
+	} finally {
+		savingEdit = false
+	}
+}
+
+function deleteComment(item: TaskComment) {
+	if (!props.canWrite || !isCommentAuthor(item)) return
+	const scope = taskScope
+	uni.showModal({
+		title: '删除确认',
+		content: '确认删除此评论吗？',
+		confirmColor: uiColors.danger,
+		success: async (res) => {
+			if (!res.confirm || !isCurrent(scope)) return
+			try {
+				const taskObj = uniCloud.importObject('task-co')
+				const result = await taskObj.deleteComment<TaskPageError>({ comment_id: item._id })
+				if (!isCurrent(scope)) return
+				if (result.errCode && result.errCode !== 0) throw new Error(result.errMsg || '删除失败')
+				uni.showToast({ title: '评论已删除', icon: 'success' })
+				emit('saved', 'delete')
+			} catch (err) {
+				if (!isCurrent(scope)) return
+				console.error('删除评论失败:', err)
+				uni.showToast({ title: '删除失败', icon: 'none' })
+			}
+		}
+	})
+}
+
+function handleCommentInput(e: { detail: { value: string } }) {
+	if (!props.canWrite) return
+	// 保留 v-model 和原生 input 事件并用，兼容各端 textarea 的输入与提及回填。
+	const value = e.detail.value
+	comment.value = value
+	const lastAtIndex = value.lastIndexOf('@')
+	const afterAt = value.substring(lastAtIndex + 1)
+	if (lastAtIndex !== -1 && !afterAt.includes(' ')) {
+		mentionKeyword.value = afterAt
+		mentionPosition.value = lastAtIndex
+		showMentionList.value = true
+	} else {
+		closeMentionList()
+	}
+}
+
+function selectMention(member: MemberOption) {
+	if (!props.canWrite || !showMentionList.value) return
+	const before = comment.value.substring(0, mentionPosition.value)
+	const after = comment.value.substring(mentionPosition.value + 1 + mentionKeyword.value.length)
+	comment.value = `${before}@${member.text} ${after}`
+	if (!mentionedUsers.value.includes(member.value)) mentionedUsers.value.push(member.value)
+	closeMentionList()
+}
+
+function closeMentionList() {
+	showMentionList.value = false
+	mentionKeyword.value = ''
+}
+
+function parseCommentContent(content: string) {
+	if (!content) return [{ type: 'text', content: '' }]
+	const mentionRegex = /@([^\s]+)/g
+	const parts: { type: 'text' | 'mention'; content: string }[] = []
+	let lastIndex = 0
+	let match: RegExpExecArray | null
+	while ((match = mentionRegex.exec(content)) !== null) {
+		if (match.index > lastIndex) {
+			parts.push({ type: 'text', content: content.substring(lastIndex, match.index) })
+		}
+		parts.push({ type: 'mention', content: match[0] })
+		lastIndex = match.index + match[0].length
+	}
+	if (lastIndex < content.length) parts.push({ type: 'text', content: content.substring(lastIndex) })
+	return parts
+}
+
+watch(() => [props.taskId, props.canWrite] as const, ([id, canWrite], previous) => {
+	// 刷新详情、切换任务或卸载后，旧请求不能覆盖当前列表或弹窗。
+	taskScope++
+	const changedTask = previous && id !== previous[0]
+	if (props.surface === 'editor' && (!canWrite || changedTask)) {
+		closeEditor()
+		resetEditor()
+	}
+	if (changedTask || !canWrite) comments.value = []
+	if (changedTask) {
+		comment.value = ''
+		mentionedUsers.value = []
+		closeMentionList()
+	}
+	if (canWrite) reload()
+}, { immediate: true })
+
+onBeforeUnmount(() => { taskScope++ })
+
+defineExpose({ reload, openEditor })
+</script>
+
+<style lang="scss" scoped>
+.card {
+	background-color: var(--color-bg-card);
+	border-radius: 12px;
+	margin-bottom: 16px;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+	overflow: visible;
+	transition: all 0.25s ease;
+}
+
+.card-header {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 16px 20px;
+	border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.card-title {
+	margin-left: 8px;
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--color-text-primary);
+}
+
+.card-badge {
+	margin-left: 8px;
+	background-color: var(--color-bg-active);
+	color: var(--color-primary);
+	font-size: 12px;
+	padding: 2px 8px;
+	border-radius: 10px;
+	font-weight: 500;
+}
+
+.card-body {
+	padding: 16px 20px;
+	overflow: visible;
+}
+
+.empty-placeholder {
+	padding: 24px;
+	align-items: center;
+}
+
+.empty-text {
+	text-align: center;
+	color: var(--color-text-muted);
+	font-size: 14px;
+}
+
+.comment-list {
+	display: flex;
+	flex-direction: column;
+	margin-bottom: 20px;
+}
+
+.comment-item {
+	display: flex;
+	flex-direction: row;
+}
+
+.comment-item-spaced {
+	margin-top: 16px;
+}
+
+.comment-avatar {
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	background-image: var(--theme-gradient-primary);
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	color: var(--color-white);
+	font-size: 14px;
+	font-weight: 600;
+	flex-shrink: 0;
+}
+
+.avatar-letter {
+	color: var(--color-white);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.comment-content {
+	flex: 1;
+	margin-left: 12px;
+	background-color: var(--color-gray-1);
+	border-radius: 8px;
+	padding: 12px 16px;
+}
+
+.comment-header {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 6px;
+}
+
+.comment-author {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--color-text-primary);
+}
+
+.comment-actions {
+	display: flex;
+	flex-direction: row;
+	transition: opacity 0.2s ease;
+}
+
+.icon-spaced {
+	margin-left: 8px;
+}
+
+.comment-text,
+.comment-part {
+	font-size: 14px;
+	color: #4a5568;
+	line-height: 1.6;
+}
+
+.comment-mention {
+	color: var(--color-primary);
+	font-weight: 600;
+	background-color: rgba(66, 185, 131, 0.1);
+	padding: 2px 4px;
+	border-radius: 3px;
+}
+
+/* #ifndef MP-WEIXIN */
+.comment-form {
+	position: relative;
+	border-top: 1px solid var(--color-border-subtle);
+	padding-top: 16px;
+}
+
+.comment-textarea {
+	width: 100%;
+	min-height: 80px;
+	padding: 12px;
+	border: 1px solid #e0e0e0;
+	border-radius: 8px;
+	font-size: 14px;
+	transition: all 0.2s ease;
+	box-sizing: border-box;
+}
+
+.comment-submit-btn {
+	margin-top: 12px;
+	padding: 10px 24px;
+	background-image: var(--theme-gradient-primary);
+	color: var(--color-white);
+	border: none;
+	border-radius: 8px;
+	font-size: 14px;
+	font-weight: 500;
+	transition: all 0.2s ease;
+}
+
+.mention-list {
+	position: absolute;
+	bottom: 100%;
+	left: 0;
+	right: 0;
+	margin-bottom: 8px;
+	background-color: var(--color-bg-card);
+	border: 1px solid var(--color-border);
+	border-radius: 8px;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+	max-height: 300px;
+	overflow: hidden;
+	z-index: 100;
+}
+
+.mention-list-header {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	padding: 12px 16px;
+	border-bottom: 1px solid var(--color-border);
+	background-color: #f8f9fa;
+}
+
+.mention-list-title {
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--color-text-primary);
+}
+
+.mention-empty {
+	padding: 32px;
+	align-items: center;
+}
+
+.mention-empty-text {
+	text-align: center;
+	color: var(--color-text-secondary);
+	font-size: 14px;
+}
+
+.mention-scroll {
+	max-height: 240px;
+}
+
+.mention-item {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 12px 16px;
+	transition: all 0.2s ease;
+}
+
+.mention-avatar {
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	background-image: var(--theme-gradient-secondary);
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	margin-right: 12px;
+	flex-shrink: 0;
+}
+
+.mention-name {
+	font-size: 14px;
+	color: var(--color-text-primary);
+	flex: 1;
+}
+/* #endif */
+
+.popup-container {
+	width: 320px;
+	border-radius: 12px;
+	overflow: hidden;
+}
+
+.popup-header {
+	flex-shrink: 0;
+	padding: 20px;
+	align-items: center;
+	border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.popup-title {
+	text-align: center;
+	font-size: 16px;
+	font-weight: 600;
+	color: var(--color-text-primary);
+}
+
+.popup-body {
+	padding: 20px;
+}
+
+.popup-textarea {
+	width: 100%;
+	min-height: 100px;
+	padding: 12px;
+	border: 1px solid #e0e0e0;
+	border-radius: 8px;
+	font-size: 14px;
+	box-sizing: border-box;
+}
+
+.popup-footer {
+	display: flex;
+	flex-direction: row;
+	flex-shrink: 0;
+	justify-content: center;
+	padding: 16px 20px;
+	border-top: 1px solid var(--color-border-subtle);
+}
+
+.popup-btn {
+	margin: 0;
+	padding: 10px 24px;
+	border-radius: 8px;
+	font-size: 14px;
+	font-weight: 500;
+	transition: all 0.2s ease;
+}
+
+.popup-btn--primary {
+	margin-right: 12px;
+	background-image: var(--theme-gradient-primary);
+	color: var(--color-white);
+	border: none;
+}
+
+.popup-btn--default {
+	background-color: var(--color-gray-1);
+	color: var(--color-text-secondary);
+	border: 1px solid #e0e0e0;
+}
+
+.card-mobile {
+	margin-bottom: 12px;
+	border-radius: 10px;
+}
+
+.card-section-mobile {
+	padding: 14px 16px;
+}
+
+/* #ifdef MP-WEIXIN */
+.mp-bar-inner {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	background-color: var(--color-gray-1);
+	border-radius: 20px;
+	padding: 6px 8px 6px 12px;
+}
+
+.mp-comment-textarea {
+	flex: 1;
+	font-size: 14px;
+	color: #333;
+	line-height: 1.5;
+}
+
+.mp-bar-actions {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	margin-left: 8px;
+	flex-shrink: 0;
+}
+
+.mp-send-btn {
+	margin-right: 6px;
+	background-color: var(--color-primary);
+	padding: 4px 14px;
+	border-radius: 14px;
+}
+
+.mp-send-text {
+	color: var(--color-white);
+	font-size: 13px;
+	font-weight: 500;
+}
+
+.mp-more-btn {
+	width: 32px;
+	height: 32px;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+}
+
+.mp-more-btn:active {
+	background-color: var(--color-surface-muted);
+}
+
+.mp-mention-list {
+	background-color: var(--color-bg-card);
+	border-top: 1px solid var(--color-border-subtle);
+	margin-bottom: 8px;
+	border-radius: 8px;
+	overflow: hidden;
+	box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.mp-mention-header {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.mp-mention-title {
+	font-size: 13px;
+	color: #666;
+}
+
+.mp-mention-scroll {
+	max-height: 180px;
+}
+
+.mp-mention-empty {
+	padding: 12px;
+	align-items: center;
+}
+
+.mp-mention-empty-text {
+	text-align: center;
+	color: #999;
+	font-size: 13px;
+}
+
+.mp-mention-item {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 10px 12px;
+}
+
+.mp-mention-item:active {
+	background-color: var(--color-gray-1);
+}
+
+.mp-mention-avatar {
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	background-color: var(--color-primary);
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.mp-avatar-text {
+	color: var(--color-white);
+	font-size: 13px;
+}
+
+.mp-mention-name {
+	margin-left: 8px;
+	font-size: 14px;
+	color: #333;
+}
+/* #endif */
+
+/* 防止 iOS 浏览器聚焦输入框时缩放。 */
+.input-mobile {
+	font-size: 16px;
+}
+
+/* #ifdef WEB */
+.comment-submit-btn,
+.mention-item,
+.popup-btn {
+	cursor: pointer;
+}
+
+.comment-textarea,
+.popup-textarea {
+	outline: none;
+	resize: vertical;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	@media (min-width: 601px) {
+		.comment-actions {
+			opacity: 0;
+		}
+	}
+
+	.card:hover {
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+	}
+
+	.comment-item:hover .comment-actions {
+		opacity: 1;
+	}
+
+	.comment-submit-btn:hover,
+	.popup-btn--primary:hover {
+		transform: translateY(-1px);
+		box-shadow: 0 4px 12px rgba(66, 185, 131, 0.3);
+	}
+
+	.mention-item:hover {
+		background-color: var(--color-bg-hover);
+	}
+
+	.popup-btn--default:hover {
+		background-color: var(--color-gray-2);
+	}
+}
+/* #endif */
+
+/* #ifndef APP */
+.comment-textarea:focus,
+.popup-textarea:focus {
+	border-color: var(--color-primary);
+	box-shadow: 0 0 0 3px rgba(66, 185, 131, 0.1);
+}
+/* #endif */
+</style>
