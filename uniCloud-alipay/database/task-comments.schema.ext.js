@@ -1,3 +1,5 @@
+const { PROJECTS, isProjectMember } = require('project-access')
+
 function isId(value) {
 	return typeof value === 'string' && value.trim().length > 0
 }
@@ -25,8 +27,8 @@ module.exports = {
 			if (comment?.user_id !== uid || !isId(comment.task_id)) throw new Error('评论不存在或无权编辑')
 			const { data: [task] } = await db.collection('opendb-task').doc(comment.task_id).get()
 			if (!isId(task?.project_id)) throw new Error('评论不存在或无权编辑')
-			const { data: [project] } = await db.collection('opendb-projects').doc(task.project_id).get()
-			if (![project?.managers, project?.members].some(list => Array.isArray(list) && list.includes(uid))) {
+			const { data: [project] } = await db.collection(PROJECTS).doc(task.project_id).get()
+			if (!isProjectMember(project, uid)) {
 				throw new Error('无权编辑该项目的评论')
 			}
 		},

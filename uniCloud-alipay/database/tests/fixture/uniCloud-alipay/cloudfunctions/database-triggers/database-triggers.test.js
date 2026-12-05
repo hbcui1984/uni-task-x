@@ -138,15 +138,90 @@ test.each([[], ['admin']].map(role => ({ role })))('本机 JQL 拒绝评论关�
 	}
 })
 
-test('本机 JQL 允许成员新建任务，保留 0 值并写入动态', async () => {
+test('本机 JQL 允许成员带附件新建任务，保留 0 值并写入动态', async () => {
 	const name = 'opendb-task'
-	const data = { project_id: project._id, parent_id: task._id, group_id: group._id, title: '新的任务', status: 0, priority: 0, order: 0 }
+	const fileID = 'cloud://fixture-space/notes.txt'
+	const attachments = [{ fileID, url: fileID, name: 'notes.txt', extname: 'txt', path: '/tmp/notes.txt', size: 0 }]
+	const data = { project_id: project._id, parent_id: task._id, group_id: group._id, title: '新的任务', status: 0, priority: 0, order: 0, attachments }
 	const add = collection(name).add
 	add.mockResolvedValue({ id: 'task-new' })
 	const res = await runJql(name, 'add', { data })
 	expect(res.ok, res.message).toBe(true)
 	expect(add).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining(data) }))
 	expect(collection('opendb-task-logs').add).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ task_id: 'task-new', action_type: 'create', user_id: member.uid }) }))
+})
+
+test('本机 JQL 拒绝项目成员和 uni-id admin 更新已有任务的附件', async () => {
+	const name = 'opendb-task'
+	for (const role of [[], ['admin']]) {
+		const res = await runJql(name, 'update', { where: task._id, role, data: { attachments: [] } })
+		expect(res).toMatchObject({ ok: false, message: '包含不可修改的字段' })
+	}
+	expect(collection(name).update).not.toHaveBeenCalled()
+	expect(collection('opendb-task-logs').add).not.toHaveBeenCalled()
+})
+
+test('本机 JQL 按 UTF-16 码元校验标题和正文上限，保留边界值', async () => {
+	const name = 'opendb-task'
+	const title = '😀'.repeat(100)
+	const content = '😀'.repeat(10000)
+	const add = collection(name).add
+	add.mockResolvedValue({ id: 'task-new' })
+	const data = { project_id: project._id, title, content }
+	const accepted = await runJql(name, 'add', { data })
+	expect(accepted.ok, accepted.message).toBe(true)
+	expect(add).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining(data) }))
+	for (const field of ['title', 'content']) {
+		const rejected = await runJql(name, 'update', { where: task._id, data: { [field]: `${data[field]}文` } })
+		expect(rejected.ok).toBe(false)
+	}
+	expect(collection(name).update).not.toHaveBeenCalled()
+})
+
+test('本机 JQL 合并任务状态与同次编辑的动态，旧标题过长仍可编辑其他字段', async () => {
+	const name = 'opendb-task'
+	const title = `原${'😀'.repeat(300)}`
+	collection(name).get.mockResolvedValue({ data: [{ ...task, title, parent_id: 'parent-a', priority: 1, order: 1 }] })
+	collection(name).update.mockResolvedValue({ updated: 1 })
+	const data = { status: 2, content: '新的描述', deadline: 0, priority: 0, order: 0 }
+	const res = await runJql(name, 'update', { where: task._id, data })
+	expect(res.ok, res.message).toBe(true)
+	expect(collection(name).update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining(data) }))
+	const log = collection('opendb-task-logs').add
+	expect(log).toHaveBeenCalledTimes(1)
+	const audit = log.mock.lastCall[0].data
+	expect(audit).toMatchObject({ action_type: 'complete', parent_task_id: 'parent-a' })
+	expect(audit.task_name.length).toBeLessThanOrEqual(200)
+	expect(audit.task_name).toMatch(/^原(?:😀)+…$/u)
+	expect(audit.action_detail).toContain(`完成了子任务「${audit.task_name}」`)
+	for (const detail of ['描述：无 → 新的描述', '截止日期：无 → ', '优先级：普通 → 较低', '排序已变更']) {
+		expect(audit.action_detail).toContain(detail)
+	}
+	expect(audit.action_detail).not.toContain('截止日期：无 → 无')
+})
+
+test('本机 JQL 同状态不产生日志，同状态可同时编辑其他字段', async () => {
+	const name = 'opendb-task'
+	collection(name).get.mockResolvedValue({ data: [{ ...task, status: 2, completion_uid: manager.uid,
+		attachments: [{ fileID: 'fixture-file', name: '附件' }] }] })
+	const { update } = collection(name)
+	update.mockResolvedValue({ updated: 1 })
+	const where = task._id
+	const data = { status: 2, completion_uid: member.uid }
+	const unchanged = await runJql(name, 'update', { where, data })
+	expect(unchanged.ok, unchanged.message).toBe(true)
+	expect(update.mock.lastCall[0].data).not.toHaveProperty('completion_uid')
+	const log = collection('opendb-task-logs').add
+	expect(log).not.toHaveBeenCalled()
+	const changed = await runJql(name, 'update', { where, data: { ...data, order: 0 } })
+	expect(changed.ok, changed.message).toBe(true)
+	expect(update.mock.lastCall[0].data).toEqual({ order: 0 })
+	expect(log).toHaveBeenCalledTimes(1)
+	expect(log.mock.lastCall[0].data).toMatchObject({ action_type: 'update', action_detail: '更新了任务「原任务」：排序已变更' })
+	update.mockResolvedValue({ updated: 0 })
+	const unwritten = await runJql(name, 'update', { where, data: { status: 0 } })
+	expect(unwritten.ok, unwritten.message).toBe(true)
+	expect(log).toHaveBeenCalledTimes(1)
 })
 
 test('本机 JQL 允许完成和重新打开任务，触发器维护完成信息', async () => {

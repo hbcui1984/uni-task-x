@@ -4,6 +4,7 @@
   "description": "任务、分组与评论的项目内读取",
   "main": "index.obj.js",
   "dependencies": {
+    "project-access": "file:../common/project-access",
     "uni-id-common": "file:../../../uni_modules/uni-id-common/uniCloud/cloudfunctions/common/uni-id-common"
   },
   "extensions": {}

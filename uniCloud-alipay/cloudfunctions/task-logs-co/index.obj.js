@@ -1,6 +1,6 @@
 const uniIdCommon = require('uni-id-common')
+const { hasProjectMembership, scopeProjectMembership } = require('project-access')
 
-const PROJECTS = 'opendb-projects'
 const TASKS = 'opendb-task'
 const LOGS = 'opendb-task-logs'
 const TOKEN_ERRORS = new Set([
@@ -28,21 +28,6 @@ function pagination(params) {
 	return skip <= 2147483647 ? { skip, limit } : null
 }
 
-function projectMembership(cmd, uid, path = '') {
-	return cmd.or(
-		{ [`${path}managers`]: cmd.all([uid]) },
-		{ [`${path}members`]: cmd.all([uid]) }
-	)
-}
-
-async function hasProject(db, uid, projectId) {
-	const cmd = db.command
-	const membership = projectMembership(cmd, uid)
-	const where = projectId ? cmd.and({ _id: projectId }, membership) : membership
-	const { data } = await db.collection(PROJECTS).where(where).field({ _id: true }).limit(1).get()
-	return data.length > 0
-}
-
 function scopeTaskLogs(query, cmd, taskId) {
 	const $ = cmd.aggregate
 	const target = $.literal(taskId)
@@ -66,11 +51,7 @@ async function readLogs(db, uid, filter, paging, taskId) {
 	const $ = cmd.aggregate
 	const scoped = () => {
 		// 直接关联每条日志的项目，列表和总数不受项目查询默认条数影响。
-		const query = db.collection(LOGS).aggregate().match(filter)
-			.lookup({ from: PROJECTS, localField: 'project_id', foreignField: '_id', as: 'log_project' })
-			.unwind('$log_project')
-			.match(cmd.expr($.eq(['$project_id', '$log_project._id'])))
-			.match(projectMembership(cmd, uid, 'log_project.'))
+		const query = scopeProjectMembership(db.collection(LOGS).aggregate().match(filter), cmd, uid, 'log_project')
 		return taskId ? scopeTaskLogs(query, cmd, taskId) : query
 	}
 	const projection = {
@@ -126,12 +107,12 @@ module.exports = {
 		const paging = pagination(params)
 		if (!paging) return { code: -1, message: '分页参数无效或超出范围' }
 		try {
-			if (!await hasProject(this.db, this.uid, filter.project_id)) {
+			if (!await hasProjectMembership(this.db, this.uid, filter.project_id)) {
 				if (filter.project_id) return { code: 403, message: '无权访问该项目' }
 				return { code: 0, data: { list: [], total: 0, has_projects: false } }
 			}
 			const data = await readLogs(this.db, this.uid, filter, paging)
-			if (filter.project_id && !await hasProject(this.db, this.uid, filter.project_id)) {
+			if (filter.project_id && !await hasProjectMembership(this.db, this.uid, filter.project_id)) {
 				return { code: 403, message: '无权访问该项目' }
 			}
 			return { code: 0, data: { ...data, has_projects: true } }
@@ -150,11 +131,11 @@ module.exports = {
 		try {
 			const { data } = await this.db.collection(TASKS).doc(taskId).field({ project_id: true }).get()
 			const projectId = data[0]?.project_id
-			if (!isId(projectId) || !await hasProject(this.db, this.uid, projectId)) {
+			if (!isId(projectId) || !await hasProjectMembership(this.db, this.uid, projectId)) {
 				return { code: 403, message: '无权访问该任务' }
 			}
 			const logs = await readLogs(this.db, this.uid, { project_id: projectId }, paging, taskId)
-			if (!await hasProject(this.db, this.uid, projectId)) return { code: 403, message: '无权访问该任务' }
+			if (!await hasProjectMembership(this.db, this.uid, projectId)) return { code: 403, message: '无权访问该任务' }
 			return { code: 0, data: logs }
 		} catch (error) {
 			return queryError(error, '获取任务日志失败')

@@ -1,15 +1,16 @@
 // 仅供独立的 uniCloudTest 工作区调用，使用 mock 数据库，不注册业务云函数。
-const tasks = require('../../../../../opendb-task.schema.ext.js').trigger
-const comments = require('../../../../../task-comments.schema.ext.js').trigger
-const groups = require('../../../../../task-group.schema.ext.js').trigger
-const projects = require('../../../../../opendb-projects.schema.ext.js').trigger
-const logs = require('../../../../../opendb-task-logs.schema.ext.js').trigger
+const path = require('node:path')
+const workspace = path.resolve(__dirname, '../../../../../../..')
 
-const collections = { tasks, comments, groups, projects, logs }
+const loadTrigger = {
+	tasks: () => require('../../../../../opendb-task.schema.ext.js').trigger,
+	comments: () => require('../../../../../task-comments.schema.ext.js').trigger,
+	groups: () => require('../../../../../task-group.schema.ext.js').trigger,
+	projects: () => require('../../../../../opendb-projects.schema.ext.js').trigger,
+	logs: () => require('../../../../../opendb-task-logs.schema.ext.js').trigger
+}
 
 async function runWithLocalJql({ name, operation, where, action, data, field }, uid, role) {
-	const path = require('node:path')
-	const workspace = path.resolve(__dirname, '../../../../../../..')
 	const originalWorkspace = process.env.WORKSPACE_FOLDER
 	const originalSpaces = process.env.UNICLOUD_SPACE_LIST
 	const originalUseCloudSchema = process.env.USE_CLOUD_SCHEMA
@@ -49,9 +50,13 @@ async function runWithLocalJql({ name, operation, where, action, data, field }, 
 
 exports.main = async ({ collection, hook, params, interleave, jql, uid, role = [] }) => {
 	if (process.env.UNICLOUD_TEST_MODE !== 'unittest') throw new Error('仅支持离线 uniCloudTest 单元测试')
+	// 触发器由原项目提供，按其 database/package.json 解析公共模块。
+	const debug = global.uniCloudDebug
+	const originalRealWorkspace = debug.realWorkspace
+	debug.realWorkspace = workspace
 	try {
 		if (jql) return { ok: true, result: await runWithLocalJql(jql, uid, role) }
-		const trigger = collections[collection]
+		const trigger = loadTrigger[collection]()
 		if (interleave) {
 			// 单次 mock 调用内交错两个请求的钩子，避免全局模拟器并行。
 			const first = { ...params, triggerContext: {} }
@@ -63,7 +68,6 @@ exports.main = async ({ collection, hook, params, interleave, jql, uid, role = [
 		} else {
 			const args = { triggerContext: {}, ...params }
 			if (collection === 'projects' && hook === 'beforeUpdate' && params.nativeWhere) {
-				const path = require('node:path')
 				const sdk = path.join(process.env.UNICLOUD_TEST_RUNTIME, 'alipay/@dcloudio/serverless/lib/alipay/uni-cloud.js')
 				const AlipayCloud = require(sdk)
 				const cmd = new AlipayCloud({ envId: 'offline-fixture', context: {} }).database().command
@@ -75,5 +79,7 @@ exports.main = async ({ collection, hook, params, interleave, jql, uid, role = [
 		return { ok: true, params }
 	} catch (error) {
 		return { ok: false, message: error.errMsg || error.message }
+	} finally {
+		debug.realWorkspace = originalRealWorkspace
 	}
 }

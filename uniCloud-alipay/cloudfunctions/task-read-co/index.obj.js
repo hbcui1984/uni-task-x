@@ -1,6 +1,6 @@
 const uniIdCommon = require('uni-id-common')
+const { hasProjectMembership, scopeProjectMembership } = require('project-access')
 
-const PROJECTS = 'opendb-projects'
 const TASKS = 'opendb-task'
 const GROUPS = 'task-group'
 const COMMENTS = 'task-comments'
@@ -90,35 +90,13 @@ function success(data, total) {
 	return total === undefined ? { errCode: 0, data } : { errCode: 0, data, total }
 }
 
-function membership(cmd, uid, prefix = '') {
-	return cmd.or(
-		{ [`${prefix}managers`]: cmd.all([uid]) },
-		{ [`${prefix}members`]: cmd.all([uid]) }
-	)
-}
-
-async function hasProject(db, uid, projectId) {
-	const cmd = db.command
-	const { data } = await db.collection(PROJECTS)
-		.where(cmd.and({ _id: projectId }, membership(cmd, uid)))
-		.field({ _id: true }).limit(1).get()
-	return data.length > 0
-}
-
-function scopeProject(query, cmd, uid, projectField = 'project_id') {
-	return query.lookup({ from: PROJECTS, localField: projectField, foreignField: '_id', as: 'read_project' })
-		.unwind('$read_project')
-		.match(cmd.expr(cmd.aggregate.eq([`$${projectField}`, '$read_project._id'])))
-		.match(membership(cmd, uid, 'read_project.'))
-}
-
 function scopedQuery(db, uid, collection, filter, projectId) {
 	const cmd = db.command
 	let query = db.collection(collection).aggregate()
 	if (filter) query = query.match(filter)
 	if (projectId !== undefined) query = query.match({ project_id: projectId })
 	// 单项目与跨项目查询都在分页或汇总前校验实际项目的标量 ID 和当前成员关系。
-	return scopeProject(query, cmd, uid)
+	return scopeProjectMembership(query, cmd, uid, 'read_project')
 }
 
 function taskFilter(cmd, params, uid) {
@@ -209,7 +187,7 @@ async function readComments(db, uid, taskId) {
 			.lookup({ from: TASKS, localField: 'task_id', foreignField: '_id', as: 'read_task' })
 			.unwind('$read_task')
 			.match(cmd.expr($.eq(['$task_id', '$read_task._id'])))
-		const query = scopeProject(scoped, cmd, uid, 'read_task.project_id')
+		const query = scopeProjectMembership(scoped, cmd, uid, 'read_project', 'read_task.project_id')
 			.addFields({ create_date: $.ifNull(['$create_date', '$create_time']) })
 			.sort({ create_date: 1, _id: 1 }).skip(offset).limit(MAX_LIMIT)
 		const { data } = await joinUser(query, 'user_id').project({
@@ -266,7 +244,7 @@ module.exports = {
 				taskRows(scoped().sort(SORTS.get(sort)).skip(offset).limit(limit), joinUsers),
 				includeTotal ? scoped().group({ _id: null, total: $.sum(1) }).limit(1).end() : null
 			])
-			if (includeTotal && projectId !== undefined && !await hasProject(db, uid, projectId)) return success([], 0)
+			if (includeTotal && projectId !== undefined && !await hasProjectMembership(db, uid, projectId)) return success([], 0)
 			const data = rows.data.map(task => ({ ...task, group_id: typeof task.group_id === 'string' ? task.group_id : '' }))
 			return success(data, includeTotal ? count.data[0]?.total ?? 0 : undefined)
 		})
@@ -301,7 +279,7 @@ module.exports = {
 			const { db, uid } = this
 			if (!parentIds.length) return success([])
 			const counts = await childCounts(db, uid, projectId, parentIds)
-			if (parentIds.length > CHILD_BATCH_SIZE && !await hasProject(db, uid, projectId)) return success([])
+			if (parentIds.length > CHILD_BATCH_SIZE && !await hasProjectMembership(db, uid, projectId)) return success([])
 			return success(counts)
 		})
 	},

@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "project-access": "file:../cloudfunctions/common/project-access"
+  },
+  "extensions": {}
+}

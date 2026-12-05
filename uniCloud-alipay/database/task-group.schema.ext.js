@@ -1,3 +1,5 @@
+const { PROJECTS, isProjectMember } = require('project-access')
+
 function isId(value) {
 	return typeof value === 'string' && value.trim().length > 0
 }
@@ -9,8 +11,8 @@ function requireUid(userInfo) {
 
 async function requireProjectMember(projectId, uid) {
 	if (!isId(projectId)) throw new Error('分组未关联项目')
-	const { data: [project] } = await uniCloud.database().collection('opendb-projects').doc(projectId).get()
-	if (![project?.managers, project?.members].some(list => Array.isArray(list) && list.includes(uid))) {
+	const { data: [project] } = await uniCloud.database().collection(PROJECTS).doc(projectId).get()
+	if (!isProjectMember(project, uid)) {
 		throw new Error('无权操作该项目的数据')
 	}
 }

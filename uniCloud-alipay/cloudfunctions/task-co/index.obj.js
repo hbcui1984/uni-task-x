@@ -1,11 +1,14 @@
 const uniIdCommon = require('uni-id-common')
+const { PROJECTS, isProjectMember, isProjectManager, scopeProjectMembership, taskAudit } = require('project-access')
+const { textLengthError, effectiveChanges, buildUpdateAudit, taskName, taskLabel, writeLog } = taskAudit
 
-const PROJECTS = 'opendb-projects'
 const TASKS = 'opendb-task'
 const LOGS = 'opendb-task-logs'
 const COMMENTS = 'task-comments'
-const STATUS_NAMES = ['未开始', '进行中', '已完成']
 const MAX_BODY_BYTES = 64 * 1024
+const MAX_ATTACHMENT_BATCH = 9
+const MAX_TASK_ATTACHMENTS = 100
+const ATTACHMENT_TEXT_LIMITS = { name: 512, extname: 255, path: 4096 }
 const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key)
 
 class TaskError extends Error {
@@ -121,15 +124,9 @@ function taskFields(params, allowStatus = false) {
 		if ((field === 'content' || field === 'assignee') && value === null) fields[field] = ''
 		if ((field === 'group_id' || field === 'deadline') && value === '') fields[field] = null
 	}
+	const lengthError = textLengthError(fields)
+	if (lengthError) fail('PARAM_ERROR', lengthError)
 	return fields
-}
-
-function inList(list, uid) {
-	return Array.isArray(list) && list.includes(uid)
-}
-
-function isMember(project, uid) {
-	return inList(project?.managers, uid) || inList(project?.members, uid)
 }
 
 async function findDoc(database, collection, id) {
@@ -141,7 +138,7 @@ async function findDoc(database, collection, id) {
 async function requireProject(database, projectId, uid) {
 	if (!isId(projectId)) fail('PERMISSION_DENIED', '您没有该项目的访问权限')
 	const project = await findDoc(database, PROJECTS, projectId)
-	if (!isMember(project, uid)) fail('PERMISSION_DENIED', '您没有该项目的访问权限')
+	if (!isProjectMember(project, uid)) fail('PERMISSION_DENIED', '您没有该项目的访问权限')
 	return project
 }
 
@@ -153,7 +150,7 @@ async function requireTask(database, taskId, uid) {
 }
 
 function requireTaskDeleteRole(task, project, uid) {
-	if (task.assignee !== uid && !inList(project.managers, uid)) {
+	if (task.assignee !== uid && !isProjectManager(project, uid)) {
 		fail('PERMISSION_DENIED', '只有项目管理员或任务负责人可以删除任务')
 	}
 }
@@ -167,7 +164,7 @@ async function requireOwnedComment(database, commentId, uid) {
 }
 
 function checkAssignee(project, fields, oldTask = {}) {
-	if (fields.assignee && fields.assignee !== oldTask.assignee && !isMember(project, fields.assignee)) {
+	if (fields.assignee && fields.assignee !== oldTask.assignee && !isProjectMember(project, fields.assignee)) {
 		fail('PARAM_ERROR', '负责人必须是项目成员')
 	}
 }
@@ -184,6 +181,40 @@ function checkProjectUpdate(params, task) {
 	if (has(params, 'project_id') && params.project_id !== task.project_id) {
 		fail('PROJECT_CHANGE_NOT_ALLOWED', '任务不能通过此接口转移项目')
 	}
+}
+
+function validAttachmentReference(value) {
+	if (typeof value !== 'string' || value.length > 4096 || /[\s\u0000-\u001f\u007f\\]/u.test(value) ||
+		!/^(?:cloud|https?):\/\//.test(value)) return false
+	try {
+		const url = new URL(value)
+		return Boolean(url.hostname && !url.username && !url.password)
+	} catch {
+		return false
+	}
+}
+
+function checkedAttachments(attachments) {
+	if (!Array.isArray(attachments) || attachments.length < 1 || attachments.length > MAX_ATTACHMENT_BATCH) {
+		fail('PARAM_ERROR', `每次可追加 1 至 ${MAX_ATTACHMENT_BATCH} 个附件`)
+	}
+	return Array.from(attachments, value => {
+		const item = checkedObject(value)
+		if (!validAttachmentReference(item.fileID)) fail('PARAM_ERROR', '附件文件 ID 无效')
+		const url = item.url === undefined || item.url === '' ? item.fileID : item.url
+		if (!validAttachmentReference(url)) fail('PARAM_ERROR', '附件 URL 无效')
+		const attachment = { fileID: item.fileID, url }
+		for (const [field, limit] of Object.entries(ATTACHMENT_TEXT_LIMITS)) {
+			if (item[field] === undefined) continue
+			if (typeof item[field] !== 'string' || item[field].length > limit) fail('PARAM_ERROR', `附件 ${field} 无效`)
+			attachment[field] = item[field]
+		}
+		if (item.size !== undefined) {
+			if (!Number.isSafeInteger(item.size) || item.size < 0) fail('PARAM_ERROR', '附件大小无效')
+			attachment.size = item.size
+		}
+		return attachment
+	})
 }
 
 function requireAttachment(task, index, fileId) {
@@ -224,28 +255,14 @@ function stateFields(database, status, uid, time) {
 		: { status, completion_uid: database.command.remove(), completion_date: database.command.remove() }
 }
 
-async function addLog(database, task, taskId, uid, action, detail, linkParent = true) {
-	const data = {
-		action_type: action,
-		task_id: taskId,
-		project_id: task.project_id,
-		task_name: task.title,
-		user_id: uid,
-		action_detail: detail,
-		create_time: Date.now()
-	}
-	if (linkParent && task.parent_id) data.parent_task_id = task.parent_id
-	await database.collection(LOGS).add(data)
-}
-
-function logStateChange(database, task, taskId, uid, status) {
-	const kind = task.parent_id ? '子任务' : '任务'
-	if (status === 2) return addLog(database, task, taskId, uid, 'complete', `完成了${kind}「${task.title}」`)
-	if (task.status === 2 && status === 0) {
-		return addLog(database, task, taskId, uid, 'update', `重新打开了${kind}「${task.title}」`)
-	}
-	return addLog(database, task, taskId, uid, 'update',
-		`更新了任务「${task.title}」：状态：${STATUS_NAMES[task.status] || '未知'} → ${STATUS_NAMES[status]}`)
+async function writeTaskUpdate(database, transaction, task, changes, uid) {
+	const audit = auditFields(uid)
+	const data = { ...changes, ...audit }
+	if (has(changes, 'status')) Object.assign(data, stateFields(database, changes.status, uid, audit.update_time))
+	const { action, detail } = await buildUpdateAudit(database, task, changes)
+	const result = await transaction.collection(TASKS).doc(task._id).update(data)
+	assertAffected(result, 'updated')
+	await writeLog(transaction, task, uid, action, detail)
 }
 
 function assertAffected(result, field) {
@@ -294,12 +311,7 @@ async function readLogs(database, uid, params, projectId) {
 	const $ = cmd.aggregate
 	const collection = database.collection(LOGS)
 	// 在分页与汇总前联表鉴权，无需预取或截断项目清单。
-	const scoped = () => collection.aggregate()
-		.match(filter)
-		.lookup({ from: PROJECTS, localField: 'project_id', foreignField: '_id', as: 'project' })
-		.unwind('$project')
-		.match(cmd.expr($.eq(['$project_id', '$project._id'])))
-		.match(cmd.or([{ 'project.managers': cmd.all([uid]) }, { 'project.members': cmd.all([uid]) }]))
+	const scoped = () => scopeProjectMembership(collection.aggregate().match(filter), cmd, uid, 'project')
 	const projection = {
 		_id: 1, action_type: 1, task_id: 1, task_name: 1, action_detail: 1, create_time: 1,
 		'user._id': 1, 'user.username': 1, 'user.nickname': 1
@@ -383,7 +395,8 @@ module.exports = {
 			const uid = this.userInfo.uid
 			const project = await requireProject(this.db, projectId, uid)
 			await checkTaskReferences(this.db, projectId, project, fields)
-			checkAssignee(await requireProject(this.db, projectId, uid), fields)
+			// 分组查询跨越一次数据库请求，写入前再确认成员关系。
+			if (fields.group_id) checkAssignee(await requireProject(this.db, projectId, uid), fields)
 			const result = await this.db.collection(TASKS).add({
 				content: '', group_id: null, assignee: '', deadline: null, priority: 1, order: 0,
 				...fields, project_id: projectId, status: 0, create_date: Date.now(), attachments: []
@@ -400,26 +413,20 @@ module.exports = {
 			const uid = this.userInfo.uid
 			const { task, project } = await requireTask(this.db, taskId, uid)
 			checkProjectUpdate(input, task)
-			await checkTaskReferences(this.db, task.project_id, project, fields, task)
-			if (has(fields, 'status')) {
-				await inTransaction(this.db, uid, async transaction => {
-					const current = await requireTask(transaction, taskId, uid)
-					checkProjectUpdate(input, current.task)
-					await checkTaskReferences(transaction, current.task.project_id, current.project, fields, current.task)
-					const changes = { ...fields, ...auditFields(uid) }
-					const changedStatus = fields.status !== current.task.status
-					if (changedStatus) Object.assign(changes, stateFields(this.db, fields.status, uid, changes.update_time))
-					const result = await transaction.collection(TASKS).doc(taskId).update(changes)
-					assertAffected(result, 'updated')
-					if (changedStatus) await logStateChange(transaction, current.task, taskId, uid, fields.status)
-					return { projectId: current.task.project_id, checkProject: project => checkAssignee(project, fields, current.task) }
-				})
-			} else if (Object.keys(fields).length) {
-				checkAssignee(await requireProject(this.db, task.project_id, uid), fields, task)
-				const result = await this.db.collection(TASKS).where({ _id: taskId, project_id: task.project_id })
-					.update({ ...fields, ...auditFields(uid) })
-				assertAffected(result, 'updated')
-			}
+			const pending = effectiveChanges(task, fields)
+			if (!Object.keys(pending).length) return success('任务更新成功', { task_id: taskId })
+			// 先给出参数及权限错误，开启事务后以事务内的任务与项目快照为准。
+			await checkTaskReferences(this.db, task.project_id, project, pending, task)
+			await inTransaction(this.db, uid, async transaction => {
+				const current = await requireTask(transaction, taskId, uid)
+				checkProjectUpdate(input, current.task)
+				const changes = effectiveChanges(current.task, fields)
+				const projectId = current.task.project_id
+				if (!Object.keys(changes).length) return { projectId }
+				await checkTaskReferences(transaction, projectId, current.project, changes, current.task)
+				await writeTaskUpdate(this.db, transaction, current.task, changes, uid)
+				return { projectId, checkProject: project => checkAssignee(project, changes) }
+			})
 			return success('任务更新成功', { task_id: taskId })
 		})
 	},
@@ -434,11 +441,7 @@ module.exports = {
 			await inTransaction(this.db, uid, async transaction => {
 				const { task } = await requireTask(transaction, taskId, uid)
 				if (task.status === newStatus) fail('STATUS_UNCHANGED', '任务状态未变化')
-				const audit = auditFields(uid)
-				const result = await transaction.collection(TASKS).doc(taskId)
-					.update({ ...audit, ...stateFields(this.db, newStatus, uid, audit.update_time) })
-				assertAffected(result, 'updated')
-				await logStateChange(transaction, task, taskId, uid, newStatus)
+				await writeTaskUpdate(this.db, transaction, task, { status: newStatus }, uid)
 				return { projectId: task.project_id }
 			})
 			return success('状态更新成功')
@@ -456,12 +459,39 @@ module.exports = {
 				requireTaskDeleteRole(task, project, uid)
 				const result = await transaction.collection(TASKS).doc(taskId).remove()
 				assertAffected(result, 'deleted')
-				const kind = task.parent_id ? '子任务' : '任务'
-				await addLog(transaction, task, taskId, uid, 'delete', `删除了${kind}「${task.title}」`)
+				await writeLog(transaction, task, uid, 'delete', `删除了${taskLabel(task)}`)
 				return { projectId: task.project_id, checkProject: project => requireTaskDeleteRole(task, project, uid) }
 			})
 			// 附件引用由客户端提供，无法据此确认文件归属或是否仍被引用。
 			return success('删除成功')
+		})
+	},
+
+	async appendAttachments(taskId, attachments) {
+		return execute('APPEND_ATTACHMENTS_FAILED', '附件保存失败', async () => {
+			checkedId(taskId, '任务ID')
+			const incoming = checkedAttachments(attachments)
+			const uid = this.userInfo.uid
+			await requireTask(this.db, taskId, uid)
+			return inTransaction(this.db, uid, async transaction => {
+				const { task } = await requireTask(transaction, taskId, uid)
+				const current = Array.isArray(task.attachments) ? task.attachments : []
+				const fileIds = new Set(current.map(item => item?.fileID))
+				const additions = incoming.filter(item => {
+					if (fileIds.has(item.fileID)) return false
+					fileIds.add(item.fileID)
+					return true
+				})
+				let next = current
+				if (additions.length) {
+					if (current.length + additions.length > MAX_TASK_ATTACHMENTS) {
+						fail('ATTACHMENT_LIMIT', `单个任务最多保留 ${MAX_TASK_ATTACHMENTS} 个附件`)
+					}
+					next = [...current, ...additions]
+					await writeTaskUpdate(this.db, transaction, task, { attachments: next }, uid)
+				}
+				return { projectId: task.project_id, result: success('附件保存成功', { attachments: next }) }
+			})
 		})
 	},
 
@@ -478,9 +508,7 @@ module.exports = {
 				const { task } = await requireTask(transaction, taskId, uid)
 				const attachments = requireAttachment(task, index, fileId)
 				const remaining = attachments.filter((_, position) => position !== index)
-				const result = await transaction.collection(TASKS).doc(taskId)
-					.update({ attachments: remaining, ...auditFields(uid) })
-				assertAffected(result, 'updated')
+				await writeTaskUpdate(this.db, transaction, task, { attachments: remaining }, uid)
 				return { projectId: task.project_id }
 			})
 			// 当前附件由客户端写入，引用本身无法证明文件归属或排他性，保留存储对象。
@@ -505,7 +533,7 @@ module.exports = {
 				if (mentions?.length) data.mentioned_users = mentions
 				const result = await transaction.collection(COMMENTS).add(data)
 				const preview = content.length > 30 ? `${content.slice(0, 30)}...` : content
-				await addLog(transaction, task, taskId, uid, 'comment', `评论了任务「${task.title}」：${preview}`, false)
+				await writeLog(transaction, task, uid, 'comment', `评论了任务「${taskName(task)}」：${preview}`, false)
 				return { projectId: task.project_id, result: result.id }
 			})
 			return success('评论成功', { comment_id: commentId })
@@ -521,7 +549,7 @@ module.exports = {
 				const { comment, task } = await requireOwnedComment(transaction, commentId, uid)
 				const result = await transaction.collection(COMMENTS).doc(commentId).remove()
 				assertAffected(result, 'deleted')
-				await addLog(transaction, task, comment.task_id, uid, 'delete_comment', `删除了任务「${task.title}」的评论`, false)
+				await writeLog(transaction, task, uid, 'delete_comment', `删除了任务「${taskName(task)}」的评论`, false)
 				return { projectId: task.project_id }
 			})
 			return success('删除成功')

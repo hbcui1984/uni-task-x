@@ -18,7 +18,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const STUB_UNI_ID_COMMON = path.resolve(__dirname, './stubs/uni-id-common.js')
 
 const REDIRECTS = {
-  'uni-id-common': STUB_UNI_ID_COMMON
+  'uni-id-common': STUB_UNI_ID_COMMON,
+  'project-access': path.resolve(__dirname, '../uniCloud-alipay/cloudfunctions/common/project-access/index.js')
 }
 
 const originalResolve = Module._resolveFilename

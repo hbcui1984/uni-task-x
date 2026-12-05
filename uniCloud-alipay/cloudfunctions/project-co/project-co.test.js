@@ -39,6 +39,18 @@ test('缺少 token 时拒绝预览和加入', async () => {
 	expect(projects().get).not.toHaveBeenCalled()
 })
 
+test('历史项目的非数组名单不授予成员或管理员权限', async () => {
+	const client = await authenticatedClient()
+	projects().get.mockResolvedValue({ data: [project({ managers: UID, members: UID })] })
+	const users = uniCloudTest.db.collection('uni-id-users').get
+	const userReads = users.mock.calls.length
+
+	expect(await client.getMembersList(PROJECT_ID)).toMatchObject({ errCode: 'PERMISSION_DENIED' })
+	expect(await client.updateProject(PROJECT_ID, { name: '更新项目' })).toMatchObject({ errCode: 'PERMISSION_DENIED' })
+	expect(users).toHaveBeenCalledTimes(userReads)
+	expect(projects().update).not.toHaveBeenCalled()
+})
+
 describe('project-co 邀请码', () => {
 	let client
 

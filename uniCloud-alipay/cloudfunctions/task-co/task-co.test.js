@@ -2,6 +2,8 @@ const UID = 'task-co-test-member'
 const PROJECT = 'task-co-test-project'
 const TASK = 'task-co-test-task'
 const COMMENT = 'task-co-test-comment'
+const ATTACHMENT = { fileID: 'cloud://fixture-space/notes.txt', url: 'cloud://fixture-space/notes.txt',
+  name: 'notes.txt', path: '/tmp/notes.txt', extname: 'txt', size: 0 }
 
 const collection = name => uniCloudTest.db.collection(name)
 
@@ -38,6 +40,9 @@ test('缺少登录凭据时在数据库查询之前拒绝调用', async () => {
   const client = uniCloudTest.importObject('task-co')
   const result = await client.getTaskList({ project_id: PROJECT }).catch(error => error)
   expect(result).toMatchObject({ errCode: 'TOKEN_INVALID' })
+  const append = await client.appendAttachments(TASK, [ATTACHMENT]).catch(error => error)
+  expect(append).toMatchObject({ errCode: 'TOKEN_INVALID' })
+  expect(collection('opendb-task').get).not.toHaveBeenCalled()
   expect(collection('opendb-projects').get).not.toHaveBeenCalled()
 })
 
@@ -73,28 +78,42 @@ describe('task-co 本地权限和参数校验', () => {
     expect(collection('opendb-task').update).not.toHaveBeenCalled()
   })
 
-  test('部分更新允许 0 和显式清空并保留省略字段', async () => {
-    const update = collection('opendb-task').update
-    update.mockResolvedValue({ updated: 1 })
-    expect(await client.updateTask({ id: TASK, project_id: PROJECT, priority: 0, order: 0, deadline: null })).toMatchObject({
-      errCode: 0, data: { task_id: TASK }
-    })
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({
-      where: { _id: TASK, project_id: PROJECT },
-      data: { priority: 0, order: 0, deadline: null, update_uid: UID, update_time: expect.any(Number) }
-    }))
+  test('创建任务在 Unicode 长度边界完整保存标题和正文，超长写入被拒绝', async () => {
+    const tasks = collection('opendb-task')
+    tasks.add.mockResolvedValue({ id: TASK })
+    const title = '😀'.repeat(100)
+    const content = '😀'.repeat(10000)
+    expect(await client.addTask({ project_id: PROJECT, title, content, deadline: 0 })).toMatchObject({ errCode: 0 })
+    expect(tasks.add).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ title, content, deadline: 0 }) }))
+    for (const fields of [{ title: `${title}字` }, { content: `${content}字` }]) {
+      expect(await client.addTask({ project_id: PROJECT, title, ...fields })).toMatchObject({ errCode: 'PARAM_ERROR' })
+      expect(await client.updateTask({ id: TASK, ...fields })).toMatchObject({ errCode: 'PARAM_ERROR' })
+      expect(await uniCloudTest.triggerHttp('task-co', http('/updateTask', JSON.stringify({ id: TASK, ...fields })), auth))
+        .toMatchObject({ errCode: 'PARAM_ERROR' })
+    }
+    expect(tasks.add).toHaveBeenCalledTimes(1)
+    expect(tasks.update).not.toHaveBeenCalled()
   })
 
   test('URL 化更新只使用允许的业务字段', async () => {
-    const update = collection('opendb-task').update
-    update.mockResolvedValue({ updated: 1 })
+    mockTask({ content: '' })
     const body = JSON.stringify({
       id: TASK, content: '', parent_id: 'another-task', attachments: [], completion_uid: 'another-user', update_uid: 'another-user'
     })
     expect(await uniCloudTest.triggerHttp('task-co', http('/updateTask', body), auth)).toMatchObject({ errCode: 0 })
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({
-      data: { content: '', update_uid: UID, update_time: expect.any(Number) }
-    }))
+    expect(collection('opendb-task').update).not.toHaveBeenCalled()
+    expect(collection('opendb-task-logs').add).not.toHaveBeenCalled()
+  })
+
+  test('空更新和相同值不写任务或日志，也不重新校验存量关联', async () => {
+    mockTask({ title: '旧'.repeat(210), content: '旧'.repeat(20100), priority: 0, order: 0,
+      deadline: 0, group_id: 'former-group', assignee: 'former-user', completion_uid: UID })
+    for (const fields of [{}, { status: 2, priority: 0, order: 0, deadline: 0, group_id: 'former-group', assignee: 'former-user' }]) {
+      expect(await client.updateTask({ id: TASK, ...fields })).toMatchObject({ errCode: 0, data: { task_id: TASK } })
+    }
+    expect(collection('task-group').get).not.toHaveBeenCalled()
+    expect(collection('opendb-task').update).not.toHaveBeenCalled()
+    expect(collection('opendb-task-logs').add).not.toHaveBeenCalled()
   })
 
   test('拒绝项目转移、跨项目分组及外部负责人', async () => {
@@ -116,13 +135,16 @@ describe('task-co 本地权限和参数校验', () => {
       () => client.updateTask({ id: TASK, priority: 0 }),
       () => client.changeState(TASK, 0),
       () => client.deleteTask({ taskId: TASK }),
+      () => client.appendAttachments(TASK, [ATTACHMENT]),
       () => client.deleteAttachment(TASK, 0, { fileID: 'test-file' }),
       () => client.addComment({ task_id: TASK, content: '测试评论' }),
       () => client.deleteComment({ comment_id: COMMENT })
     ]
     for (const call of cases) expect(await call()).toMatchObject({ errCode: 'PERMISSION_DENIED' })
+    expect(collection('opendb-task').update).not.toHaveBeenCalled()
     expect(collection('opendb-task').remove).not.toHaveBeenCalled()
     expect(collection('task-comments').remove).not.toHaveBeenCalled()
+    expect(collection('opendb-task-logs').add).not.toHaveBeenCalled()
     expect(collection('opendb-task-logs').aggregate).not.toHaveBeenCalled()
   })
 
@@ -142,10 +164,29 @@ describe('task-co 本地权限和参数校验', () => {
     expect(collection('opendb-task-logs').add).not.toHaveBeenCalled()
   })
 
+  test('拒绝无效附件批次、文件标识与元数据，不读取任务或写入日志', async () => {
+    const cases = [null, [], [null], [{ url: ATTACHMENT.url }], [{ ...ATTACHMENT, fileID: ' ' }],
+      [{ ...ATTACHMENT, url: 'invalid-url' }], [{ ...ATTACHMENT, size: -1 }],
+      [{ ...ATTACHMENT, name: '字'.repeat(513) }], [{ ...ATTACHMENT, path: {} }],
+      Array.from({ length: 10 }, () => ATTACHMENT)]
+    for (const input of cases) {
+      expect(await client.appendAttachments(TASK, input)).toMatchObject({ errCode: 'PARAM_ERROR' })
+    }
+    expect(collection('opendb-task').get).not.toHaveBeenCalled()
+    expect(collection('opendb-task').update).not.toHaveBeenCalled()
+    expect(collection('opendb-task-logs').add).not.toHaveBeenCalled()
+  })
+
   test('事务不可用时保持状态与日志都未写入', async () => {
-    // 官方 unittest 运行时不支持启动事务，验证写入失败时不会降级为分开写。
-    expect(await client.updateTask({ id: TASK, status: 0 })).toMatchObject({
-      errCode: 'UPDATE_TASK_FAILED', errMsg: '任务更新失败'
+    // 官方 unittest 运行时不支持事务。全部有效更新均失败，任务与日志均不写入。
+    mockTask({ title: '旧'.repeat(210), content: '旧'.repeat(20100), priority: 1, order: 1, deadline: 100 })
+    for (const fields of [{ status: 0 }, { status: 2, priority: 0, order: 0, deadline: null }, { status: 0, content: '' }]) {
+      expect(await client.updateTask({ id: TASK, ...fields })).toMatchObject({
+        errCode: 'UPDATE_TASK_FAILED', errMsg: '任务更新失败'
+      })
+    }
+    expect(await client.appendAttachments(TASK, [ATTACHMENT])).toMatchObject({
+      errCode: 'APPEND_ATTACHMENTS_FAILED', errMsg: '附件保存失败'
     })
     expect(collection('opendb-task').update).not.toHaveBeenCalled()
     expect(collection('opendb-task-logs').add).not.toHaveBeenCalled()

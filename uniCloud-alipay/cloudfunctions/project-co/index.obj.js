@@ -24,6 +24,7 @@
  * @see https://uniapp.dcloud.net.cn/uniCloud/cloud-obj
  */
 const uniIdCommon = require('uni-id-common')
+const { isProjectManager, isProjectMember, getProjectRole } = require('project-access')
 
 const db = uniCloud.database()
 const dbCmd = db.command
@@ -37,12 +38,6 @@ const inviteProjectFields = {
 
 function invalidInvite() {
 	return { errCode: 'INVITE_INVALID', errMsg: '邀请码无效或已过期' }
-}
-
-function inviteRole(project, uid) {
-	if (Array.isArray(project.managers) && project.managers.includes(uid)) return 'manager'
-	if (Array.isArray(project.members) && project.members.includes(uid)) return 'member'
-	return ''
 }
 
 function inviteResult(project, role) {
@@ -131,7 +126,7 @@ async function joinInviteProject(project, code, uid) {
 		if (!current || current._id !== project._id || current.invite_code_expires !== project.invite_code_expires) {
 			return invalidInvite()
 		}
-		const role = inviteRole(current, uid)
+		const role = getProjectRole(current, uid)
 		if (role) return inviteResult(current, role)
 		// 仅在其他账号先初始化了旧的 null 名单时再尝试追加一次。
 		if (!membersAreNull || !Array.isArray(current.members)) return invalidInvite()
@@ -150,7 +145,7 @@ async function useInvite(uid, rawCode, join) {
 		}
 		const project = await findInviteProject(inviteCode)
 		if (!project) return invalidInvite()
-		const role = inviteRole(project, uid)
+		const role = getProjectRole(project, uid)
 		return join && !role ? await joinInviteProject(project, inviteCode, uid) : inviteResult(project, role)
 	} catch (e) {
 		return { errCode: 'INVITE_UNAVAILABLE', errMsg: '邀请码服务暂不可用，请稍后再试' }
@@ -168,8 +163,7 @@ async function checkIsMember(projectId, uid) {
 		return { success: false, error: '项目不存在' }
 	}
 	const projectData = project.data[0]
-	const isMember = (projectData.members || []).includes(uid) ||
-	                 (projectData.managers || []).includes(uid)
+	const isMember = isProjectMember(projectData, uid)
 	return { success: isMember, project: projectData, error: isMember ? null : '您不是该项目成员' }
 }
 
@@ -184,7 +178,7 @@ async function checkIsManager(projectId, uid) {
 		return { success: false, error: '项目不存在' }
 	}
 	const projectData = project.data[0]
-	const isManager = (projectData.managers || []).includes(uid)
+	const isManager = isProjectManager(projectData, uid)
 	return { success: isManager, project: projectData, error: isManager ? null : '仅项目管理员可执行此操作' }
 }
 
@@ -249,8 +243,7 @@ module.exports = {
 		}
 
 		const projectData = check.project
-		const members = projectData.members || []
-		const managers = projectData.managers || []
+		const members = Array.isArray(projectData.members) ? projectData.members : []
 
 		// 获取所有用户
 		const users = await db.collection('uni-id-users').field({
@@ -264,12 +257,11 @@ module.exports = {
 
 		// 为每个用户标记是否加入项目及角色
 		const userList = users.data.map(user => {
-			const isManager = managers.includes(user._id)
-			const isMember = members.includes(user._id)
+			const role = getProjectRole(projectData, user._id)
 			return {
 				...user,
-				join_project: isManager || isMember,
-				role_in_project: isManager ? '管理员' : (isMember ? '成员' : null)
+				join_project: role !== '',
+				role_in_project: role === 'manager' ? '管理员' : (role === 'member' ? '成员' : null)
 			}
 		})
 
@@ -303,8 +295,8 @@ module.exports = {
 		}
 
 		const projectData = check.project
-		const members = projectData.members || []
-		const managers = projectData.managers || []
+		const members = Array.isArray(projectData.members) ? projectData.members : []
+		const managers = Array.isArray(projectData.managers) ? projectData.managers : []
 
 		if (members.length === 0 && managers.length === 0) {
 			return []
@@ -482,11 +474,8 @@ module.exports = {
 			return { errCode: 'PERMISSION_DENIED', errMsg: check.error }
 		}
 
-		const members = check.project.members || []
-		const managers = check.project.managers || []
-
 		// 检查用户是否已经是成员
-		if (members.includes(userId) || managers.includes(userId)) {
+		if (isProjectMember(check.project, userId)) {
 			return { errCode: 'ALREADY_MEMBER', errMsg: '该用户已经是项目成员' }
 		}
 
@@ -525,7 +514,7 @@ module.exports = {
 		}
 
 		// 不能移除管理员
-		if ((check.project.managers || []).includes(userId)) {
+		if (isProjectManager(check.project, userId)) {
 			return { errCode: 'CANNOT_REMOVE_MANAGER', errMsg: '不能移除项目管理员' }
 		}
 

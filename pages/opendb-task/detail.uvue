@@ -212,7 +212,7 @@
 									<!-- #ifdef APP || WEB -->
 									<view class="file-actions">
 										<text class="file-action" @click="downloadFile(item)">下载</text>
-										<text class="file-action file-action--danger" @click="delFile(item)">删除</text>
+										<text class="file-action file-action--danger" @click="delFile(item)">移除</text>
 									</view>
 									<!-- #endif -->
 								</view>
@@ -617,6 +617,7 @@ type DetailTaskResponse = { errCode: number | string; errMsg?: string; data: Det
 type SubTasksResponse = { errCode: number | string; errMsg?: string; data: SubTask[] }
 type CommentsResponse = { errCode: number | string; errMsg?: string; data: TaskComment[] }
 type TaskGroupsResponse = { errCode: number | string; errMsg?: string; data: TaskGroup[] }
+type AppendAttachmentsResponse = { errCode: number | string; errMsg?: string; data?: { attachments: TaskAttachment[] } }
 type TaskLogsResult = { code: number; message?: string; data?: { list: TaskLog[]; total: number } }
 type MemberOption = { value: string; text: string; avatar?: string }
 
@@ -1153,7 +1154,7 @@ function previewImage(url: string, index: number) {
 	})
 }
 
-// 上传保存整个数组，删除按下标操作，同页的写入须按顺序执行。
+// 删除使用当前索引，同页的追加与移除依次提交。
 function queueAttachmentWrite(write: (request: number) => Promise<void>) {
 	if (!canWrite.value) return Promise.resolve()
 	const request = detailRequest
@@ -1168,6 +1169,10 @@ function delFile(item: TaskAttachment) {
 	return queueAttachmentWrite(async (request) => {
 		const index = attachments.value.indexOf(item)
 		if (index < 0) return
+		const { confirm } = await uni.showModal({
+			title: '移除附件', content: '将附件从任务中移除，云存储中的文件仍会保留。', confirmText: '移除'
+		})
+		if (!confirm || request !== detailRequest) return
 		const res = await taskObj.deleteAttachment<TaskPageError>(taskId.value, index, item)
 		if (request !== detailRequest) return
 		if (res?.errCode) throw new Error(res.errMsg || '删除附件失败')
@@ -1180,9 +1185,11 @@ function delFile(item: TaskAttachment) {
 
 function appendAttachments(added: TaskAttachment[]) {
 	return queueAttachmentWrite(async (request) => {
-		const next = [...attachments.value, ...added]
-		await db.collection('opendb-task').doc(taskId.value).update({ attachments: next })
-		if (request === detailRequest) attachments.value = next
+		const res = await taskObj.appendAttachments<AppendAttachmentsResponse>(taskId.value, added)
+		if (res.errCode || !res.data) throw new Error(res.errMsg || '保存附件失败')
+		if (request !== detailRequest) return
+		attachments.value = res.data.attachments
+		resolveAttachmentUrls(attachments.value.filter(item => item.fileID))
 	})
 }
 
@@ -1231,7 +1238,6 @@ async function chooseAttachments() {
 		if (added.length) {
 			await appendAttachments(added)
 			if (request !== detailRequest) return
-			resolveAttachmentUrls(attachments.value.filter(item => item.url?.startsWith('cloud://')))
 		}
 		if (failed) uni.showToast({ title: `${added.length} 个成功，${failed} 个上传失败`, icon: 'none' })
 	} catch (e) {
