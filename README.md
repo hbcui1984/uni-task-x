@@ -125,9 +125,9 @@ npm install
 
 在 HBuilderX 的「运行」菜单选择浏览器、微信开发者工具、模拟器或真机。桌面 Web 优先使用 Chrome。
 
-`npm run test:unit` 先运行项目的 Vitest 用例，再通过 HBuilderX 官方 uniCloud 测试运行器执行支付宝云对象和 JQL 规则用例。完整检查需要带 uniCloud 测试功能的 HBuilderX 5.34 或更高版本。如 CLI 未被自动找到，用 `HBUILDERX_CLI_PATH` 指定其路径。两组检查都通过才算成功。
+`npm run test:unit` 运行项目的 Node/Vitest 用例。
 
-无 HBuilderX 的环境可以执行 `npm run test:unit:node`，结果只代表 Node 用例。云端离线检查可单独执行 `npm run test:unit:cloud`。
+支付宝云对象和 JQL 规则用例由 HBuilderX 官方 uniCloud 测试运行器执行。可直接使用 HBuilderX，也可用 `npm run test:unit:cloud` 批量运行这两组离线用例。批量脚本使用 HBuilderX 5.34 或更高版本的 CLI，可用 `HBUILDERX_CLI_PATH` 指定路径。
 
 ## 数据库设计
 
