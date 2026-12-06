@@ -1,7 +1,13 @@
 .auth-submit, .auth-back {
 	width: 100%;
 	height: 44px;
-	/* #ifndef APP-HARMONY */
+	/* #ifdef APP */
+	/* App 蒸汽按钮用等高行盒和零上下内边距对齐文字。 */
+	line-height: 44px;
+	padding-top: 0;
+	padding-bottom: 0;
+	/* #endif */
+	/* #ifndef APP */
 	line-height: 42px;
 	/* #endif */
 	margin: 18px 0 0;
