@@ -1,5 +1,2 @@
-/** uni-task 缓存键名 */
-export const uniAdminCacheKey = {
-	theme: "uni-task-theme", // 主题
-
-}
+/** 保存 uni-task 主题偏好的本地存储键。 */
+export const themeStorageKey = 'uni-task-theme'

@@ -1,6 +1,6 @@
 <script setup>
 	import store from './store/index.js'
-	import { uniAdminCacheKey } from './store/constants.js'
+	import { themeStorageKey } from './store/constants.js'
 	import initAuth from '@/uni_modules/uni-id-pages-x/init.uts'
 	import { state as account, restoreSession } from '@/uni_modules/uni-id-pages-x/store.uts'
 	import uploadFileForExtStorage from '@/js_sdk/ext-storage/uploadFileForExtStorage.js'
@@ -18,7 +18,7 @@
 		initAuth()
 		// 仅在已有有效会话时加载应用的用户数据。
 		if (account.isLogin) store.dispatch('app/init')
-		store.commit('app/SET_THEME', uni.getStorageSync(uniAdminCacheKey.theme) || 'default')
+		store.commit('app/SET_THEME', uni.getStorageSync(themeStorageKey) || 'default')
 		uploadFileForExtStorage.init({
 			provider: 'unicloud',
 			domain: 'cdn.example.com',

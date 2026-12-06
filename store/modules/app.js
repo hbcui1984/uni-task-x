@@ -1,6 +1,4 @@
-import {
-	uniAdminCacheKey
-} from '../constants.js'
+import { themeStorageKey } from '../constants.js'
 import { applyTheme } from '@/common/theme.js'
 
 // #ifndef VUE3
@@ -13,7 +11,7 @@ export default {
 		inited: false,
 		navMenu: [],
 		routes: [],
-		theme: uni.getStorageSync(uniAdminCacheKey.theme) || 'default',
+		theme: uni.getStorageSync(themeStorageKey) || 'default',
 		// #ifndef VUE3
 		appName: process.env.VUE_APP_NAME || '',
 		appid: statConfig && statConfig.appid || '',
@@ -40,7 +38,7 @@ export default {
 		/** 应用请求的主题键 theme，将实际生效的值写入应用状态 state 和本地缓存。 */
 		SET_THEME: (state, theme) => {
 			state.theme = applyTheme(theme)
-			uni.setStorageSync(uniAdminCacheKey.theme, state.theme)
+			uni.setStorageSync(themeStorageKey, state.theme)
 		}
 	},
 	actions: {
