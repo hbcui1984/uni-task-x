@@ -16,7 +16,7 @@
 
 ## 旧登录页定制
 
-对照项目中的 `uni-id-pages`、官方同版本 `1.1.27` 和项目提交 `0972a9c`，再检查 `App.uvue`、`common/global.scss` 和 `uni.scss` 的全局主题覆盖。
+旧前端定制可在项目提交 `0972a9c` 中查阅，对照官方 `uni-id-pages@1.1.27` 和项目全局样式 `App.uvue`、`common/global.scss`、`uni.scss`。
 
 | 原来的行为 | x 版位置 |
 | --- | --- |
@@ -25,7 +25,7 @@
 | 普通、邮箱和管理员注册页的移动端顶部外边距为 0，渐变可见。提交按钮、禁用态、链接和协议勾选延续 Vue 绿色系 | `uni_modules/uni-id-pages-x/components/uni-id-pages-x-register-form/`、`components/uni-id-pages-x-agreements/`、`common/common.scss` |
 | 邮箱注册、邮箱找回、管理员注册、输入回车、协议确认和按原密码修改密码 | `uni_modules/uni-id-pages-x/pages/register/`、`pages/retrieve/`、`pages/auth-form.js` 和项目的 `pages/ucenter/change-password.uvue` |
 
-项目里还有两个早期登录辅助脚本和一个微信头像资料弹窗，与官方 `1.1.27` 的目录不同。当前注册页面使用 x 版登录回调、头像和昵称组件。旧插件目录是现有云对象、用户 schema 和部门表的来源。后续升级插件时，在临时工程下载指定版本，比较前端目录，再合入上述定制。直接以官方整包覆盖会同时影响前端定制和云端资源归属。
+当前注册页面使用 x 版登录回调、头像和昵称组件。旧插件的页面、组件、前端脚本和静态资源已清理。`uni_modules/uni-id-pages` 提供现用的 `uni-id-co`、数据库 schema 和索引。升级 `uni-id-pages-x` 时比对前端定制，升级 `uni-id-co` 时保留项目的会话校验和账号注销定制。
 
 ## 验收记录
 

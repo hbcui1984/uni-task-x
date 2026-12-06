@@ -2,7 +2,7 @@
   "id": "uni-id-pages",
   "displayName": "uni-id-pages",
   "version": "1.1.27",
-  "description": "云端一体简单、统一、可扩展的用户中心页面模版",
+  "description": "本项目的 uni-id 认证云对象和数据库定义",
   "keywords": [
     "用户管理",
     "用户中心",
@@ -43,19 +43,9 @@
     "dependencies": [
       "uni-captcha",
       "uni-config-center",
-      "uni-data-checkbox",
-      "uni-easyinput",
-      "uni-forms",
-      "uni-icons",
       "uni-id-common",
-      "uni-list",
-      "uni-load-more",
-      "uni-popup",
-      "uni-scss",
-      "uni-transition",
       "uni-open-bridge-common",
-      "uni-cloud-s2s",
-      "uni-get-phone-number"
+      "uni-cloud-s2s"
     ],
     "encrypt": [],
     "platforms": {

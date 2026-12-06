@@ -1,4 +1,10 @@
-# 文档已移至uni-id-pages文档[https://uniapp.dcloud.net.cn/uniCloud/uni-id-pages.html](https://uniapp.dcloud.net.cn/uniCloud/uni-id-pages.html)
+# uni-id 认证后端
+
+本项目使用 `uni-id-pages-x` 提供认证页面。此目录保留 `uni-id-co`、数据库定义和插件清单，作为认证后端的来源。
+
+## 上游说明
+
+参见 [uni-id-pages 文档](https://uniapp.dcloud.net.cn/uniCloud/uni-id-pages.html)。
 
 
 
