@@ -5,8 +5,6 @@
 	import { state as account, restoreSession } from '@/uni_modules/uni-id-pages-x/store.uts'
 	import uploadFileForExtStorage from '@/js_sdk/ext-storage/uploadFileForExtStorage.js'
 
-	let platformCleanupTimer
-
 	// #ifdef MP-WEIXIN
 	// 将小程序的无效页面路径统一导向应用内的 404 页面。
 	onPageNotFound(() => {
@@ -28,21 +26,6 @@
 			// 将当前上传请求 event 转给云对象，获取上传所需的参数。
 			uploadFileOptions: (event) => uniCloud.importObject('ext-storage-co').getUploadFileOptions(event)
 		})
-	})
-
-	// 每次回到前台都替换旧定时器，避免重复安排缓存清理。
-	onAppShow(() => {
-		clearInterval(platformCleanupTimer)
-		// 只定期清理键名含 platform 的本地缓存，保留其他应用数据。
-		platformCleanupTimer = setInterval(() => {
-			const keys = uni.getStorageInfoSync().keys.filter(key => key.includes('platform'))
-			keys.forEach(key => uni.removeStorageSync(key))
-		}, 15 * 60 * 1000)
-	})
-
-	// 切入后台时停止定期清理，待下次回到前台再开启。
-	onAppHide(() => {
-		clearInterval(platformCleanupTimer)
 	})
 </script>
 
