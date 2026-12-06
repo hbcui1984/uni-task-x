@@ -17,8 +17,9 @@
 			</view>
 		</view>
 
-		<unicloud-db ref="udb" v-slot:default="{data, loading, error}"
-			<!-- #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR -->
+		<!-- 归档项目同样依赖当前用户 ID，登录后才发起查询。 -->
+		<unicloud-db v-if="account.isLogin" ref="udb" v-slot:default="{data, loading, error}"
+			<!-- #ifdef APP && VUE3-VAPOR -->
 			v-bind="unicloudDbDefaults"
 			<!-- #endif -->
 			collection="opendb-projects"
@@ -46,7 +47,8 @@
 	import TaskGlyph from '@/components/TaskList/TaskGlyph.uvue'
 	import { themeStyle } from '@/common/theme.js'
 	import { uiColors } from '@/common/color-tokens.js'
-	// #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR
+	import { state as account } from '@/uni_modules/uni-id-pages-x/store.uts'
+	// #ifdef APP && VUE3-VAPOR
 	import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
 	// #endif
 

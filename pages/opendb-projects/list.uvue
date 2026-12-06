@@ -20,8 +20,9 @@
 		<scroll-view class="projects-scroll" direction="vertical" :refresher-enabled="true" :refresher-triggered="pullRefreshing" @refresherrefresh="refreshProjects">
 		<!-- #endif -->
 		<view class="workspace-list-shell project-content" :style="{ paddingLeft: `${contentGutter}px`, paddingRight: `${contentGutter}px` }">
-			<unicloud-db ref="udb" v-slot:default="{data, loading, error}"
-				<!-- #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR -->
+			<!-- 登录状态就绪后才挂载查询组件，避免启动时以匿名身份请求项目。 -->
+			<unicloud-db v-if="account.isLogin" ref="udb" v-slot:default="{data, loading, error}"
+				<!-- #ifdef APP && VUE3-VAPOR -->
 				v-bind="unicloudDbDefaults"
 				<!-- #endif -->
 				collection="opendb-projects"
@@ -62,7 +63,8 @@
 	import { uiColors } from '@/common/color-tokens.js'
 	import { getLayoutMetrics } from '@/utils/layout.js'
 	import { BREAKPOINTS, getWorkspaceListGutter } from '@/utils/responsive.js'
-	// #ifdef (APP-IOS || APP-HARMONY) && VUE3-VAPOR
+	import { state as account } from '@/uni_modules/uni-id-pages-x/store.uts'
+	// #ifdef APP && VUE3-VAPOR
 	import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
 	// #endif
 
@@ -79,9 +81,14 @@
 		windowWidth.value = getLayoutMetrics().windowWidth
 	}
 
-	// 收到项目变更通知时重新请求列表，不依赖事件携带的单个项目数据。
+	// 项目变更或下拉刷新时重新请求列表，从服务端读取最新项目。
 	function reloadProjects() {
-		udb.value?.loadData()
+		// 未登录或组件尚未挂载时，只收起下拉刷新指示。
+		if (!account.isLogin || !udb.value) {
+			finishPullRefresh()
+			return
+		}
+		udb.value.loadData()
 	}
 
 	// 数据加载结束时复位下拉刷新状态，并收起非 App 端的系统刷新指示。
@@ -108,8 +115,7 @@
 		// 一次下拉尚未完成时忽略后续手势。
 		if (pullRefreshing.value) return
 		pullRefreshing.value = true
-		if (udb.value) reloadProjects()
-		else finishPullRefresh()
+		reloadProjects()
 	}
 	// #ifndef APP
 	onPullDownRefresh(refreshProjects)

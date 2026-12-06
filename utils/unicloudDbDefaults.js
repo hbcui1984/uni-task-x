@@ -1,4 +1,4 @@
-// HBuilderX 5.38 在 iOS 和鸿蒙 Vapor 中会把 unicloud-db 的默认属性也生成为必填。
+// HBuilderX 5.38 的 App 蒸汽模式会把 unicloud-db 带默认值的属性标为必填。
 // 在页面显式属性之前绑定，键名与模板一致，便于覆盖分页和加载方式。
 export const unicloudDbDefaults = {
 	orderby: '',
