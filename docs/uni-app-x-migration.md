@@ -25,7 +25,7 @@
 | 普通、邮箱和管理员注册页的移动端顶部外边距为 0，渐变可见。提交按钮、禁用态、链接和协议勾选延续 Vue 绿色系 | `uni_modules/uni-id-pages-x/components/uni-id-pages-x-register-form/`、`components/uni-id-pages-x-agreements/`、`common/common.scss` |
 | 邮箱注册、邮箱找回、管理员注册、输入回车、协议确认和按原密码修改密码 | `uni_modules/uni-id-pages-x/pages/register/`、`pages/retrieve/`、`pages/auth-form.js` 和项目的 `pages/ucenter/change-password.uvue` |
 
-当前注册页面使用 x 版登录回调、头像和昵称组件。旧插件的页面、组件、前端脚本和静态资源已清理。`uni_modules/uni-id-pages` 提供现用的 `uni-id-co`、数据库 schema 和索引。升级 `uni-id-pages-x` 时比对前端定制，升级 `uni-id-co` 时保留项目的会话校验和账号注销定制。
+认证页面、`uni-id-co` 和认证数据库定义统一由 `uni_modules/uni-id-pages-x` 管理，云资源位于其 `uniCloud/` 目录。升级插件时同时比对前端定制、会话校验、账号注销和数据库定义。
 
 ## 验收记录
 

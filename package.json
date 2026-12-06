@@ -36,7 +36,6 @@
   },
   "uni_modules": {
     "dependencies": [
-      "uni-id-pages",
       "uni-id-pages-x",
       "uni-forms-item",
       "uni-transition",

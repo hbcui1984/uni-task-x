@@ -157,7 +157,7 @@ colors: {
 
 ### Q: 如何修改登录方式？
 
-本项目使用 uni-id-pages 处理登录，支持账号密码、短信验证码、微信登录等多种方式。配置文件位于：
+本项目使用 `uni-id-pages-x` 处理登录，支持账号密码、短信验证码、微信登录等方式。前端登录方式在 `uni_modules/uni-id-pages-x/config.uts` 配置，认证后端配置位于以下路径。
 
 ```
 uni_modules/uni-config-center/uniCloud/cloudfunctions/common/uni-config-center/uni-id/config.json
