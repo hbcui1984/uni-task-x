@@ -53,6 +53,7 @@
 	const isDesktopLayout = ref(false)
 	const isWideLayout = ref(false)
 
+	// 根据设备布局与窗口宽度更新归档列表使用的响应式断点。
 	function updateLayout() {
 		const metrics = getLayoutMetrics()
 		isDesktopLayout.value = !metrics.isMobile

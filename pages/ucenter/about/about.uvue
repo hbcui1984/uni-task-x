@@ -48,6 +48,7 @@
 	].filter(item => item.url)
 	// #ifdef APP
 	const aboutMinHeight = ref(uni.getWindowInfo().windowHeight + 'px')
+	// size 为调整后的窗口尺寸，使用其中的高度更新页面最小高度。
 	onResize(({ size }) => { aboutMinHeight.value = size.windowHeight + 'px' })
 	const version = uni.getAppBaseInfo().appVersion || about.version
 	const shareLabel = '分享下载链接'
@@ -59,10 +60,13 @@
 	// #endif
 	const qrFailed = ref(false)
 
+	// 将配置的下载地址绘制成二维码，绘制失败时记录状态供页面降级展示。
 	function drawQrCode() {
+		// 没有下载地址时无需创建画布上下文。
 		if (!about.download) return
 		uni.createCanvasContextAsync({
 			id: 'downloadQr',
+			// context 是异步取得的画布上下文，用来获取二维绘图接口。
 			success: context => {
 				try {
 					const qr = new UQRCode()
@@ -78,6 +82,8 @@
 					ctx.fillStyle = '#ffffff'
 					ctx.fillRect(0, 0, size, size)
 					ctx.fillStyle = '#000000'
+					// row 为二维码矩阵的一行，y 为行号。module 为单个网格，x 为列号。
+					// 只绘制黑色网格，白色网格及边缘静区保留背景色。
 					qr.modules.forEach((row, y) => row.forEach((module, x) => {
 						if (module.isBlack) ctx.fillRect((x + 4) * cell, (y + 4) * cell, cell, cell)
 					}))
@@ -85,12 +91,18 @@
 					qrFailed.value = true
 				}
 			},
+			// 无法取得画布时同样进入二维码降级状态。
 			fail: () => { qrFailed.value = true }
 		})
 	}
+	// 使用应用名和标语作为摘要，调用通用下载链接分享入口。
 	function shareDownload() {
 		shareLink(about.download, `${about.appName} ${about.slogan}`)
 	}
+	/**
+	 * 在应用内网页中打开所选协议。
+	 * @param agreement 协议选项，url 为页面地址，title 为导航栏标题。
+	 */
 	function openAgreement(agreement) {
 		uni.navigateTo({
 			url: `/uni_modules/uni-id-pages-x/pages/common/webview/webview?url=${encodeURIComponent(agreement.url)}&title=${encodeURIComponent(agreement.title)}`

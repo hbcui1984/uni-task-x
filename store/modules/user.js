@@ -4,6 +4,7 @@ export default {
     state: {},
     mutations: {},
     actions: {
+		/** 从认证模块刷新当前用户资料，并返回刷新结果。 */
 		getUserInfo() {
 			return mutations.updateUserInfo(null)
 		}

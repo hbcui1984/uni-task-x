@@ -108,6 +108,7 @@ const memberOptions = ref([{ value: '', text: '选择负责人（选填）' }])
 const groupIndex = computed(() => Math.max(0, groupOptions.value.findIndex(item => item.value === formData.group_id)))
 const memberIndex = computed(() => Math.max(0, memberOptions.value.findIndex(item => item.value === formData.assignee)))
 const attachments = ref<Required<TaskAttachment>[]>([])
+// 判断附件是否放入图片预览列表，item 为上传完成的附件记录。
 const isImage = (item: Required<TaskAttachment>) => isImageExtension(item.extname)
 const imageAttachments = computed(() => attachments.value.filter(isImage))
 const nonImageAttachments = computed(() => attachments.value.filter(item => !isImage(item)))
@@ -123,6 +124,7 @@ let unloaded = false
 let returnTimer: ReturnType<typeof setTimeout> | null = null
 let opener: TaskEventChannel | null | undefined = null
 
+// 加载新增表单的分组与负责人选项，projectId 为新任务所属项目的 ID。
 async function loadGroupsAndMembers(projectId: string) {
 	if (!projectId) return
 	try {
@@ -132,6 +134,7 @@ async function loadGroupsAndMembers(projectId: string) {
 		])
 		groupOptions.value.push(...groups.data.map(group => ({ value: group._id, text: group.name })))
 		const project = projects.data[0] as ProjectMemberIds | undefined
+		// 项目管理员和成员都能成为负责人，按用户 ID 合并去重，空名单无需查用户表。
 		const ids = [...new Set([...(project?.members || []), ...(project?.managers || [])])]
 		if (ids.length) {
 			const { data } = await db.collection('uni-id-users').where({ _id: db.command.in(ids) }).field('_id,nickname').get()
@@ -143,15 +146,19 @@ async function loadGroupsAndMembers(projectId: string) {
 	}
 }
 
+// 预览当前新增任务的图片附件，item 指定首先打开的图片记录。
 function previewImage(item: Required<TaskAttachment>) {
 	uni.previewImage({ current: item.url, urls: imageAttachments.value.map(file => file.url) })
 }
 
+// 将截止日期改为统一的连字符格式，event.detail.value 为日期选择器返回的值。
 function changeDate(event: PickerValueEvent<string>) {
 	date.value = event.detail.value.replace(/\//g, '-')
 }
 
+// 确认后从新增表单移除附件，item 为待移除的附件记录，按云文件 ID 匹配。
 async function deleteAttachment(item: Required<TaskAttachment>) {
+	// 确认框只允许同时打开一个，任务提交期间也不再修改附件列表。
 	if (confirmingRemoval || submitting.value) return
 	confirmingRemoval = true
 	try {
@@ -167,7 +174,9 @@ async function deleteAttachment(item: Required<TaskAttachment>) {
 	}
 }
 
+// 选择并上传一个附件，解析预览地址后加入新增表单的附件列表。
 async function uploadAttachment() {
+	// 避免重复唤起文件选择器，或在任务提交期间追加文件。
 	if (uploading.value || submitting.value) return
 	uploading.value = true
 	progress.value = 0
@@ -190,9 +199,11 @@ async function uploadAttachment() {
 		const { fileID } = await uniCloud.uploadFile({
 			filePath: path,
 			cloudPath: `${stem}_${Date.now()}_0${dot < 0 ? '' : name.slice(dot)}`,
+			// loaded 为已上传字节数，total 为总字节数，只有总量有效时才计算百分比。
 			onUploadProgress: ({ loaded, total }) => { if (total > 0) progress.value = Math.round(100 * loaded / total) }
 		})
 		let url = fileID
+		// 云存储标识不能直接用于预览，先换成临时访问地址。
 		if (fileID.startsWith('cloud://')) {
 			const { fileList } = await uniCloud.getTempFileURL({ fileList: [fileID] })
 			url = fileList[0].tempFileURL
@@ -201,24 +212,30 @@ async function uploadAttachment() {
 	} catch (e) {
 		const error = e as TaskPageError
 		const message = error.errMsg || error.message || '附件上传失败'
+		// 主动取消文件选择是正常退出，页面已离开时也不再提示。
 		if (!unloaded && error.errCode !== 1101001 && !/cancel|取消/i.test(message)) uni.showToast({ title: message, icon: 'none' })
 	} finally {
 		uploading.value = false
 	}
 }
 
+// 取消新增并返回上一页，提交未结束时保留页面等待结果。
 function cancel() {
 	if (!submitting.value) uni.navigateBack()
 }
 
+// 校验并创建任务，写入成功后通知任务列表刷新再返回。
 async function submit() {
+	// 等待附件上传或移除确认完成，保证提交的附件列表已经确定。
 	if (submitting.value || uploading.value || confirmingRemoval) return
 	const title = formData.title.trim()
+	// 项目归属和足够长度的标题是新增任务的必填条件。
 	if (!formData.project_id || title.length < 3) {
 		uni.showToast({ title: !formData.project_id ? '缺少项目 ID' : '任务标题至少需要 3 个字符', icon: 'none' })
 		return
 	}
 	const value: CreateTaskPayload = { project_id: formData.project_id, group_id: formData.group_id, title, content: formData.content.trimEnd(), priority: formData.priority }
+	// 可选字段仅在已填写时带入请求，截止日期转换为数据库使用的时间戳。
 	if (formData.assignee) value.assignee = formData.assignee
 	if (date.value) value.deadline = new Date(date.value).getTime()
 	if (attachments.value.length) value.attachments = attachments.value.map(file => ({ ...file }))
@@ -231,15 +248,19 @@ async function submit() {
 		if (!unloaded) uni.showModal({ content: error.errMsg || error.message || '请求服务失败', showCancel: false })
 		return
 	}
+	// 优先通知打开本页的页面，没有打开方通道时用全局事件通知对应项目。
 	if (opener) opener.emit('refreshData')
 	else uni.$emit('refreshData', { projectId: formData.project_id })
 	if (unloaded) return
 	uni.showToast({ title: '新增成功', icon: 'success' })
+	// 保留成功提示的展示时间，无法返回时用当前项目列表承接导航。
 	returnTimer = setTimeout(() => uni.navigateBack({
+		// 当前无可返回的页面时，直接重定向到新任务所属项目。
 		fail: () => uni.redirectTo({ url: `/pages/opendb-task/list?id=${encodeURIComponent(formData.project_id)}` })
 	}), 500)
 }
 
+// 初始化表单和选项，options 中的 project_id 或 pid 指定项目，group_id 指定预选分组。
 onLoad((options: Record<string, unknown> & { project_id?: string; pid?: string; group_id?: string }) => {
 	// #ifdef WEB || MP || APP-HARMONY
 	opener = proxy?.getOpenerEventChannel?.()
@@ -248,6 +269,7 @@ onLoad((options: Record<string, unknown> & { project_id?: string; pid?: string; 
 	formData.group_id = options.group_id || ''
 	loadGroupsAndMembers(formData.project_id)
 })
+// 页面离开后取消待执行的返回，避免跳走用户随后打开的页面。
 onUnload(() => {
 	unloaded = true
 	if (returnTimer !== null) clearTimeout(returnTimer)

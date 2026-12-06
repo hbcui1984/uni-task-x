@@ -67,14 +67,17 @@
 	const windowWidth = ref(uni.getWindowInfo().windowWidth)
 	const small = computed(() => windowWidth.value <= BREAKPOINTS.SMALL_MOBILE)
 	const wide = computed(() => windowWidth.value >= BREAKPOINTS.TABLET)
+	// 窗口尺寸变化时用事件中的 size 刷新当前宽度，以便重新判断布局断点。
 	onResize(({ size }) => { windowWidth.value = size.windowWidth })
 
+	// 挂载时读取状态栏高度，微信端还需为右上角的菜单胶囊留出空间。
 	onMounted(() => {
 		const windowInfo = uni.getWindowInfo()
 		statusBarHeight.value = windowInfo.statusBarHeight || 0
 		// #ifdef MP-WEIXIN
 		try {
 			const capsule = uni.getMenuButtonBoundingClientRect()
+			// 胶囊尺寸和位置有效时才覆盖默认右侧间距。
 			if (capsule && capsule.width > 0 && capsule.left > 0 && capsule.left < windowInfo.windowWidth) {
 				capsuleRightPadding.value = windowInfo.windowWidth - capsule.left + 4
 			}
@@ -84,12 +87,16 @@
 		// #endif
 	})
 
+	// 按自定义地址、页面历史、项目列表的顺序处理返回，并通知父组件。
 	function handleBack() {
+		// 调用方指定返回地址时，替换当前页面。
 		if (props.backUrl) {
 			uni.redirectTo({ url: props.backUrl })
 		} else if (getCurrentPages().length > 1) {
+			// 页面栈里有上一页时使用系统返回。
 			uni.navigateBack({ delta: 1 })
 		} else {
+			// 页面栈没有上一页时，以项目列表作为返回目的地。
 			uni.reLaunch({ url: '/pages/opendb-projects/list' })
 		}
 		emit('back')

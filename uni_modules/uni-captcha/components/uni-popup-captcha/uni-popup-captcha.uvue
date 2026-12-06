@@ -32,6 +32,7 @@
 
   watch(() => props.modelValue ?? props.value ?? '', value => { val.value = value }, { immediate: true })
 
+  // 将验证码文本 value 同步给新旧绑定接口，跳过不变的输入。
   function updateValue(value) {
     if (val.value === value) return
     val.value = value
@@ -39,25 +40,30 @@
     emit('input', value)
   }
 
+  // 创建新的验证码输入会话并打开弹窗，callback 是可选的确认回调。
   function open(callback) {
     session.value = { id: ++nextId, callback }
     updateValue('')
     popup.value.open()
   }
 
+  // 主动关闭弹窗，先结束输入会话以免把关闭事件视为取消。
   function close() {
     session.value = null
     popup.value.close()
   }
 
+  // 底层弹窗关闭后，仍有会话时才向外通知用户取消。
   function onPopupClose() {
     if (!session.value) return
     session.value = null
     emit('cancel')
   }
 
+  // 校验当前会话的验证码长度，成功则关闭弹窗并走对应的确认通知。
   function confirm() {
     if (!session.value) return
+    // 验证码未填满时保留会话，等待用户补齐输入。
     if (val.value.length !== 4) {
       uni.showToast({ title: '请填写验证码', icon: 'none' })
       return
@@ -69,6 +75,7 @@
     else emit('confirm')
   }
 
+  // 接收图形码输入 value，当前会话有效且输入满四位时自动确认。
   function onCaptchaInput(value) {
     if (!session.value) return
     updateValue(value)

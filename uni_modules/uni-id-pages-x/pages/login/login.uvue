@@ -52,6 +52,7 @@
     return getOAuthLoginButtonText(data.loginType)
   })
 
+  // 响应主登录按钮，第三方登录从此进入，密码和短信提交由各自组件处理。
   function login() {
     if (isOAuthLoginType(data.loginType)) {
       loginByCurrentOAuth()
@@ -59,11 +60,13 @@
     }
   }
 
+  // 记录当前授权方式，待用户同意协议后再用该方式登录。
   function loginByCurrentOAuth() {
     const loginType = data.loginType
     agreementsRef.value?.showPopupAgreements(() => loginByOAuth(loginType))
   }
 
+  // 切换至 type 指定的登录方式，第三方入口在界面更新后立即尝试授权。
   function changeLoginType(type : string) {
     data.loginType = type
     if (isOAuthLoginType(type)) {
@@ -73,11 +76,13 @@
     }
   }
 
+  // query 提供路由请求的登录方式，先从当前可用入口选定表单，再处理可能的微信授权回跳。
   onLoad(async (query : OnLoadOptions) => {
     const types = loginTypes.filter((type : string) => type == 'username' || type == 'smsCode' || isOAuthLoginType(type))
     const type = query?.type
     data.loginType = type && types.includes(type) ? type : (types[0] ?? 'username')
     // #ifdef WEB
+    // 微信页面普通加载不带授权码，只有实际回跳才换取应用会话。
     if (data.loginType === 'weixin') {
       try {
         const code = takeWebWeixinCode()

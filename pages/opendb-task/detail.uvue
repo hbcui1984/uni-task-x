@@ -516,7 +516,9 @@ const taskReadObj = uniCloud.importObject('task-read-co', { customUI: true })
 const taskLogsObj = uniCloud.importObject('task-logs-co', { customUI: true })
 const taskEditPopup = ref<PopupHandle | null>(null)
 const assigneePopup = ref<PopupHandle | null>(null)
+// 评论列表向详情页提供重载方法，供评论保存后同步列表。
 const commentList = ref<{ reload: () => Promise<void> } | null>(null)
+// 评论编辑器接收待编辑评论的 ID（id）和现有正文（content）。
 const commentEditor = ref<{ openEditor: (id: string, content: string) => void } | null>(null)
 const windowWidth = ref(uni.getWindowInfo().windowWidth)
 const isWideScreen = computed(() => windowWidth.value >= BREAKPOINTS.TABLET)
@@ -538,6 +540,7 @@ const data = ref<DetailTask | null>(null)
 const loading = ref(true)
 const error = ref('')
 const projectId = computed(() => data.value?.project_id || '')
+// 详情仍在加载或加载失败时统一阻止需要当前任务数据的操作。
 const canWrite = computed(() => !loading.value && !!data.value)
 const priorityArray = PRIORITY_OPTIONS.map(p => p.text)
 const loadMore = {
@@ -583,12 +586,15 @@ const metaPickerVisible = ref(false)
 const pickerSubtask = ref<SubTask | null>(null)
 const memberSearch = ref('')
 
+// 统计状态值大于零的子任务，用于显示完成进度。
 const completedSubTasksCount = computed(() => {
 	return subTasks.value.filter(task => task.status > 0).length
 })
 
+// 选项随打开的字段变化，只有负责人选项需要按搜索词过滤。
 const metaOptions = computed<{ value: string | number; text: string; avatar?: string }[]>(() => {
 	if (metaField.value === 'priority') return PRIORITY_OPTIONS
+	// 分组允许清除现有关联，因此在真实分组前提供“未分组”。
 	if (metaField.value === 'group') {
 		return [{ value: '', text: '未分组' }, ...groups.value.map(group => ({ value: group._id, text: group.name }))]
 	}
@@ -597,6 +603,7 @@ const metaOptions = computed<{ value: string | number; text: string; avatar?: st
 	return [{ value: '', text: '未分配' }, ...members.value.filter(member => member.text.toLowerCase().includes(keyword))]
 })
 
+// 将当前字段的已选值回显到选择面板，子任务负责人取自关联的用户记录。
 const selectedMetaValue = computed(() => {
 	if (metaField.value === 'priority') return priority.value
 	if (metaField.value === 'group') return groupId.value || ''
@@ -604,20 +611,24 @@ const selectedMetaValue = computed(() => {
 	return assignee.value || ''
 })
 
+// 解析当前分组的展示名，未分组或未找到该分组时统一显示占位文案。
 const currentGroupName = computed(() => {
 	if (!groupId.value) return '无分组'
 	const group = groups.value.find(g => g._id === groupId.value)
 	return group ? group.name : '无分组'
 })
 
+// 取得附件扩展名，item 为附件记录，缺少扩展名字段时从文件名提取。
 function attachmentExtension(item: TaskAttachment) {
 	return item.extname || item.name?.split('.').pop() || ''
 }
 
+// 判断附件能否进入图片预览列表，item 为待分类的附件记录。
 const isImage = (item: TaskAttachment) => isImageExtension(attachmentExtension(item))
 const imageAttachments = computed(() => attachments.value.filter(isImage))
 const nonImageAttachments = computed(() => attachments.value.filter(item => !isImage(item)))
 
+// 生成子任务输入提示，action 指定按回车执行的是保存还是创建。
 function subTaskPlaceholder(action: '保存' | '创建') {
 	let hint = `输入标题，回车${action}`
 	// #ifdef WEB
@@ -626,9 +637,11 @@ function subTaskPlaceholder(action: '保存' | '创建') {
 	return hint
 }
 
+// 登记详情页的延迟任务，callback 为仍处于本轮详情加载时执行的操作，delay 为等待毫秒数。
 function schedule(callback: () => void, delay: number) {
 	if (unloaded) return
 	const request = detailRequest
+	// 执行前移除计时器记录，详情一旦刷新或卸载就跳过旧操作。
 	const timer = setTimeout(() => {
 		timers.delete(timer)
 		if (request === detailRequest) callback()
@@ -636,6 +649,7 @@ function schedule(callback: () => void, delay: number) {
 	timers.add(timer)
 }
 
+// 独立加载一个详情区域。target 为数据容器，read 返回查询结果，empty 为失败时的回退值，message 用于记录错误。
 async function loadDetailSection<T>(target: { value: T }, read: () => Promise<T>, empty: T, message: string) {
 	if (unloaded || !canWrite.value) return
 	// 页面刷新与同一区域的重复读取各自淘汰旧响应。
@@ -644,15 +658,19 @@ async function loadDetailSection<T>(target: { value: T }, read: () => Promise<T>
 	sectionRequests.set(target, request)
 	try {
 		const result = await read()
+		// 只有当前详情的最新区域请求可以写入，旧失败也不能清空新数据。
 		if (detail === detailRequest && request === sectionRequests.get(target)) target.value = result
 	} catch (e) {
+		// 旧区域的失败不应清空新请求加载的内容。
 		if (detail !== detailRequest || request !== sectionRequests.get(target)) return
 		target.value = empty
 		console.error(message, e)
 	}
 }
 
+// 读取同项目的父任务供顶部入口使用，parentId 为当前任务关联的父任务 ID。
 function loadParentTask(parentId: string) {
+	// 只返回实际匹配的父任务，云对象错误交由区域加载逻辑处理。
 	return loadDetailSection(parentTask, async () => {
 		const res = await taskReadObj.queryTasks<ParentTaskResponse>({ projectId: projectId.value, ids: [parentId], limit: 1 })
 		if (res.errCode !== 0) throw new Error(res.errMsg || '加载父任务失败')
@@ -660,7 +678,9 @@ function loadParentTask(parentId: string) {
 	}, null, '加载父任务失败')
 }
 
+// 读取当前任务的直接子任务，并带上负责人和完成人的用户资料。
 function loadSubTask() {
+	// 按创建顺序读取，保留联表结果供子任务行展示。
 	return loadDetailSection(subTasks, async () => {
 		const res = await taskReadObj.queryTasks<SubTasksResponse>({
 			projectId: projectId.value, parentIds: [taskId.value], sort: 'created', limit: 100, joinUsers: true
@@ -670,7 +690,9 @@ function loadSubTask() {
 	}, [], '加载子任务失败')
 }
 
+// 读取当前任务的最新一页动态，供详情页的动态列表展示。
 function loadTaskLogs() {
+	// 动态接口使用自己的状态码和分页结构，成功时只取记录列表。
 	return loadDetailSection(taskLogs, async () => {
 		const res = await taskLogsObj.getTaskLogs<TaskLogsResult>({ task_id: taskId.value, page: 1, page_size: 100 })
 		if (res.code !== 0 || !res.data) throw new Error(res.message || '加载任务动态失败')
@@ -678,7 +700,9 @@ function loadTaskLogs() {
 	}, [], '加载任务动态失败')
 }
 
+// 加载当前项目成员，生成负责人选择面板的选项。
 function getMembersList() {
+	// 区分成员数组与云对象错误，并为缺少昵称的成员保留可选项。
 	return loadDetailSection(members, async () => {
 		const res = await projectObj.getMembersList<TaskUser[] | TaskPageError>(projectId.value)
 		if (!Array.isArray(res)) throw new Error(res.errMsg || '加载成员失败')
@@ -689,17 +713,22 @@ function getMembersList() {
 	}, [], '加载成员失败')
 }
 
+// 打开评论编辑器，id 为待编辑评论的 ID，content 为原有正文。
 function openCommentEditor(id: string, content: string) {
 	if (canWrite.value) commentEditor.value?.openEditor(id, content)
 }
 
+// 评论操作完成后刷新评论列表，action 表示新增、编辑或删除。
 function onCommentSaved(action: 'add' | 'edit' | 'delete') {
 	if (unloaded || !canWrite.value) return
 	commentList.value?.reload()
+	// 新增和删除会影响任务动态，编辑只需刷新评论。
 	if (action !== 'edit') loadTaskLogs()
 }
 
+// 加载当前项目可选的未归档分组，供分组选择面板使用。
 function loadGroups() {
+	// 将云对象返回的失败交给区域加载逻辑，避免保留失效选项。
 	return loadDetailSection(groups, async () => {
 		const res = await taskReadObj.queryGroups<TaskGroupsResponse>({ projectId: projectId.value, archived: false, limit: 100 })
 		if (res.errCode !== 0) throw new Error(res.errMsg || '加载分组失败')
@@ -707,23 +736,28 @@ function loadGroups() {
 	}, [], '加载分组失败')
 }
 
+// 重新读取主任务并重建可编辑字段，成功后分别刷新各详情区域。
 async function reloadDetail() {
 	if (unloaded) return
 	const request = ++detailRequest
 	const id = taskId.value
 	loading.value = true
 	error.value = ''
+	// 刷新期间关闭仍指向旧任务数据的选择面板。
 	if (metaPickerVisible.value) closeMetaPicker()
 	pickerOpen.value = false
 	try {
 		if (!id) throw new Error('缺少任务 ID')
 		const res = await taskReadObj.queryTasks<DetailTaskResponse>({ ids: [id], limit: 1 })
+		// 详情可能在查询期间重新加载或卸载，旧响应不能写入页面。
 		if (request !== detailRequest) return
 		if (res.errCode !== 0) throw new Error(res.errMsg || '加载任务失败')
 		const task = res.data.find(row => row._id === id)
+		// 后续分区查询需要有效项目 ID，缺少任务或项目归属时终止加载。
 		if (!task || typeof task.project_id !== 'string' || !task.project_id.trim()) {
 			throw new Error('任务不存在或无权访问')
 		}
+		// 项目变化时清除旧项目的关联数据，避免新分区加载前短暂混用。
 		if (projectId.value !== task.project_id) {
 			subTasks.value = []
 			taskLogs.value = []
@@ -739,6 +773,7 @@ async function reloadDetail() {
 		priority.value = task.priority || 0
 		data.value = task
 	} catch (e) {
+		// 只让当前查询进入错误态并结束加载，避免干扰后续刷新。
 		if (request !== detailRequest) return
 		const err = e as TaskPageError
 		data.value = null
@@ -746,9 +781,11 @@ async function reloadDetail() {
 	} finally {
 		if (request === detailRequest) loading.value = false
 	}
+	// 主任务加载成功后才能用它的项目与关联 ID 加载其余区域。
 	if (request !== detailRequest || !data.value) return
 
 	resolveAttachmentUrls(attachments.value.filter(item => item.fileID))
+	// 根任务没有父任务，跳过父任务查询并保留空的导航状态。
 	if (data.value.parent_id) loadParentTask(data.value.parent_id)
 	loadSubTask()
 	loadTaskLogs()
@@ -756,7 +793,7 @@ async function reloadDetail() {
 	loadGroups()
 }
 
-// 跳转到父任务
+// 用父任务详情替换当前页面，避免向上浏览时反复堆叠详情页。
 function goToParentTask() {
 	if (!canWrite.value || !parentTask.value) return
 	uni.redirectTo({
@@ -764,10 +801,10 @@ function goToParentTask() {
 	})
 }
 
-// 跳转到子任务详情（支持多级子任务）
+// 打开子任务详情并保留返回路径，item 为待查看的子任务，支持多级子任务。
 function goToSubTask(item: SubTask) {
 	if (!canWrite.value || !item?._id) return
-	// 检查是否是临时ID（正在创建中）
+	// 临时 ID 尚不能用于详情查询，等创建完成后再导航。
 	if (item._id.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
 		return
@@ -777,7 +814,7 @@ function goToSubTask(item: SubTask) {
 	})
 }
 
-// 获取动作图标
+// 将任务动态映射为图标，actionType 为动态的动作类型，未知类型使用通用图标。
 function getActionIcon(actionType: string) {
 	const iconMap: Record<string, string> = {
 		create: 'plusempty',
@@ -790,7 +827,7 @@ function getActionIcon(actionType: string) {
 	return iconMap[actionType] || 'info'
 }
 
-// 格式化日志时间
+// 格式化动态时间，timestamp 为毫秒时间戳，缺失时返回空文案。
 function formatLogTime(timestamp: number) {
 	if (!timestamp) return ''
 	const date = new Date(timestamp)
@@ -821,13 +858,15 @@ function formatLogTime(timestamp: number) {
 	return `${month}-${day} ${hours}:${minutes}`
 }
 
-// 获取负责人信息
+// 从项目成员选项查找负责人，assigneeId 为用户 ID，未分配时可传 null。
 function getAssigneeInfo(assigneeId: string | null) {
 	return members.value.find(m => m.value === assigneeId)
 }
 
+// 打开元信息选择面板，field 为待编辑字段，subtask 指定子任务，默认编辑主任务。
 function openMetaPicker(field: keyof typeof metaTitles, subtask: SubTask | null = null) {
 	if (!canWrite.value) return
+	// 乐观创建的子任务还没有服务端 ID，不能提交负责人修改。
 	if (subtask?._id?.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
 		return
@@ -838,6 +877,7 @@ function openMetaPicker(field: keyof typeof metaTitles, subtask: SubTask | null 
 	metaPickerVisible.value = true
 }
 
+// 隐藏元信息选择面板，App 上同时收起负责人搜索时弹出的键盘。
 function closeMetaPicker() {
 	// iOS 蒸汽模式中，隐藏面板与销毁选项列表分开，避免触摸回调中卸载正在更新的节点。
 	metaPickerVisible.value = false
@@ -846,21 +886,26 @@ function closeMetaPicker() {
 	// #endif
 }
 
+// 提交选择面板中的选项，value 为字段值，空字符串表示清除分组或负责人。
 function selectMetaOption(value: string | number) {
 	if (!canWrite.value) return
 	const field = metaField.value
 	const subtask = pickerSubtask.value
 	const unchanged = selectedMetaValue.value === value
 	closeMetaPicker()
+	// 重选当前值时只收起面板，避免无效写入和重复动态。
 	if (unchanged) return
+	// 优先级和分组应用于主任务，空分组选项按清除处理。
 	if (field === 'priority') selectPriority(value as number)
 	if (field === 'group') selectGroup((value as string) || null)
 	if (field === 'assignee') {
+		// 根据面板打开时的目标选择主任务或子任务的更新方式。
 		if (subtask) selectSubTaskAssignee(subtask._id, (value as string) || null)
 		else selectMainAssignee((value as string) || null)
 	}
 }
 
+// 乐观更新主任务负责人，memberId 为新负责人的用户 ID，null 表示取消分配。
 function selectMainAssignee(memberId: string | null) {
 	const request = detailRequest
 	// 保存旧值用于回滚
@@ -877,6 +922,7 @@ function selectMainAssignee(memberId: string | null) {
 			loadTaskLogs()
 		}, 500)
 	}).catch(e => {
+		// e 为写入失败原因，仅当本次选择仍显示在当前详情时回滚。
 		if (request !== detailRequest || assignee.value !== memberId) return
 		// 更新失败，回滚
 		assignee.value = oldAssignee
@@ -884,6 +930,7 @@ function selectMainAssignee(memberId: string | null) {
 	})
 }
 
+// 乐观更新主任务优先级，priorityValue 为选中的数字档位。
 function selectPriority(priorityValue: number) {
 	const request = detailRequest
 	// 保存旧值用于回滚
@@ -895,11 +942,12 @@ function selectPriority(priorityValue: number) {
 	db.collection('opendb-task').doc(taskId.value).update({
 		priority: priorityValue
 	}).then(() => {
-		// 刷新动态列表
+		// 给数据库触发器留出写入动态的时间，再刷新列表。
 		schedule(() => {
 			loadTaskLogs()
 		}, 500)
 	}).catch(e => {
+		// e 为写入失败原因，旧请求不能覆盖用户随后选定的优先级。
 		if (request !== detailRequest || priority.value !== priorityValue) return
 		// 更新失败，回滚
 		priority.value = oldPriority
@@ -907,6 +955,7 @@ function selectPriority(priorityValue: number) {
 	})
 }
 
+// 乐观更新主任务分组，groupIdValue 为目标分组 ID，null 表示移出分组。
 function selectGroup(groupIdValue: string | null) {
 	const request = detailRequest
 	// 保存旧值用于回滚
@@ -918,11 +967,12 @@ function selectGroup(groupIdValue: string | null) {
 	db.collection('opendb-task').doc(taskId.value).update({
 		group_id: groupIdValue
 	}).then(() => {
-		// 刷新动态列表
+		// 给数据库触发器留出写入动态的时间，再刷新列表。
 		schedule(() => {
 			loadTaskLogs()
 		}, 500)
 	}).catch(e => {
+		// e 为写入失败原因，只有当前详情仍展示本次分组时才回滚。
 		if (request !== detailRequest || groupId.value !== groupIdValue) return
 		// 更新失败，回滚
 		groupId.value = oldGroupId
@@ -930,9 +980,10 @@ function selectGroup(groupIdValue: string | null) {
 	})
 }
 
-// 选择子任务负责人（乐观更新）
+// 乐观更新子任务负责人。taskId 为子任务 ID，memberId 为用户 ID 或取消分配时的 null。
 function selectSubTaskAssignee(taskId: string, memberId: string | null) {
 	const subTask = subTasks.value.find(t => t._id === taskId)
+	// 列表已没有目标记录时跳过修改，避免更新已离开页面的任务。
 	if (!subTask) return
 
 	// 保存旧值用于回滚
@@ -945,6 +996,7 @@ function selectSubTaskAssignee(taskId: string, memberId: string | null) {
 	db.collection('opendb-task').doc(taskId).update({
 		assignee: memberId
 	}).catch(e => {
+		// e 为写入失败原因，回滚前确认该行及本次选中的负责人仍有效。
 		if (request !== detailRequest || !subTasks.value.includes(subTask) || (subTask.assignee?.[0]?._id || null) !== memberId) return
 		// 更新失败，回滚
 		subTask.assignee = oldAssignee
@@ -952,17 +1004,21 @@ function selectSubTaskAssignee(taskId: string, memberId: string | null) {
 	})
 }
 
+// 批量取得附件的临时访问地址，items 为需要回填地址的附件记录。
 function resolveAttachmentUrls(items: TaskAttachment[]) {
 	if (!items.length) return
 	const request = detailRequest
 	uniCloud.getTempFileURL({ fileList: items.map(item => item.fileID || item.url) }).then(({ fileList }) => {
+		// fileList 是云端按提交顺序返回的结果，详情刷新后不回填旧附件。
 		if (request !== detailRequest) return
 		fileList.forEach((file, index) => {
+			// file 为单个解析结果，index 对应原附件位置，未取得地址时保留原值。
 			if (file.tempFileURL) items[index].url = file.tempFileURL
 		})
 	}).catch(error => console.error('getTempFileURL error', error))
 }
 
+// 打开附件，item 提供访问地址和文件类型，Web 直接打开，App 下载后交给文档查看器。
 async function downloadFile(item: TaskAttachment) {
 	// #ifdef WEB
 	window.open(item.url)
@@ -970,6 +1026,7 @@ async function downloadFile(item: TaskAttachment) {
 	// #ifdef APP
 	try {
 		const { statusCode, tempFilePath } = await uni.downloadFile({ url: item.url })
+		// 下载失败时停止，避免把无效路径传给文档查看器。
 		if (statusCode !== 200) throw new Error('附件下载失败')
 		await uni.openDocument({ filePath: tempFilePath, fileType: item.extname || item.name?.split('.').pop() })
 	} catch (e) {
@@ -979,7 +1036,7 @@ async function downloadFile(item: TaskAttachment) {
 	// #endif
 }
 
-// 获取文件类型
+// 根据扩展名返回文件展示类别，item 为待分类的附件，无法识别时使用通用类别。
 function getFileType(item: TaskAttachment) {
 	const ext = attachmentExtension(item).toLowerCase()
 
@@ -1011,7 +1068,7 @@ function getFileType(item: TaskAttachment) {
 	return 'file'
 }
 
-// 预览图片
+// 打开图片附件预览，index 指定首张图片的位置，url 为调用方传入的图片地址（当前以索引定位）。
 function previewImage(url: string, index: number) {
 	const imageUrls = imageAttachments.value.map(item => item.url)
 	uni.previewImage({
@@ -1020,36 +1077,48 @@ function previewImage(url: string, index: number) {
 	})
 }
 
-// 删除使用当前索引，同页的追加与移除依次提交。
+// 删除使用当前索引，同页的追加与移除依次提交。write 接收入队时的详情请求编号并执行单次写入。
 function queueAttachmentWrite(write: (request: number) => Promise<void>) {
 	if (!canWrite.value) return Promise.resolve()
 	const request = detailRequest
+	// 等到前一笔写入结束后再检查页面是否仍可操作，避免写错任务。
 	const pending = attachmentWrite.then(() => {
 		if (request === detailRequest && canWrite.value) return write(request)
 	})
+	// 队列内部消化失败以便继续排队，调用方仍收到本次写入结果。
 	attachmentWrite = pending.catch(() => {})
 	return pending
 }
 
+// 经确认后从任务移除附件，item 为待移除记录，云存储文件仍保留。
 function delFile(item: TaskAttachment) {
+	// request 为入队时的详情请求编号，用于确认和写入后检查任务是否仍有效。
 	return queueAttachmentWrite(async (request) => {
 		const index = attachments.value.indexOf(item)
+		// 轮到此操作时附件可能已被移除，此时无需弹出确认。
 		if (index < 0) return
 		const { confirm } = await uni.showModal({
 			title: '移除附件', content: '将附件从任务中移除，云存储中的文件仍会保留。', confirmText: '移除'
 		})
+		// 弹窗等待期间可能离开或刷新详情，取消或已换页时不得写入。
 		if (!confirm || request !== detailRequest) return
 		const res = await taskObj.deleteAttachment<TaskPageError>(taskId.value, index, item)
+		// 写入期间若详情已切换或刷新，旧响应不能修改当前附件列表。
 		if (request !== detailRequest) return
+		// 云端拒绝移除时保留本地附件，并由外层提示失败原因。
 		if (res?.errCode) throw new Error(res.errMsg || '删除附件失败')
 		const current = attachments.value.indexOf(item)
+		// 回填时重新索引，避免误删列表上已经替换的附件位置。
 		if (current !== -1) attachments.value.splice(current, 1)
 	}).catch((error: TaskPageError) => {
+		// error 为移除请求的异常，优先展示服务端返回的原因。
 		uni.showToast({ title: error.errMsg || error.message || '删除附件失败', icon: 'none' })
 	})
 }
 
+// 将上传成功的附件关联到主任务，added 为本次追加的附件记录。
 function appendAttachments(added: TaskAttachment[]) {
+	// request 为入队时的详情请求编号，仍对应当前详情时才回填服务端完整附件列表。
 	return queueAttachmentWrite(async (request) => {
 		const res = await taskObj.appendAttachments<AppendAttachmentsResponse>(taskId.value, added)
 		if (res.errCode || !res.data) throw new Error(res.errMsg || '保存附件失败')
@@ -1060,6 +1129,7 @@ function appendAttachments(added: TaskAttachment[]) {
 }
 
 // #ifndef APP
+// 处理上传组件的成功事件，tempFiles 为已取得云文件 ID 的附件列表。
 async function uploadSuccess({ tempFiles }: { tempFiles: (TaskAttachment & { fileID: string })[] }) {
 	if (!canWrite.value) return
 	try {
@@ -1073,7 +1143,9 @@ async function uploadSuccess({ tempFiles }: { tempFiles: (TaskAttachment & { fil
 // #endif
 
 // #ifdef APP
+// 选择并逐个上传本地附件，允许部分成功，再统一把成功文件关联到任务。
 async function chooseAttachments() {
+	// 防止用户重入文件选择器或同时开启多批上传。
 	if (!canWrite.value || uploading.value) return
 	const request = detailRequest
 	uploading.value = true
@@ -1084,7 +1156,9 @@ async function chooseAttachments() {
 		const added: Required<TaskAttachment>[] = []
 		let failed = 0
 		const stamp = Date.now()
+		// 为每个文件独立上传并计数，单个文件失败仍继续处理其余文件。
 		for (const [index, file] of tempFiles.entries()) {
+			// 详情改变后停止上传剩余文件，避免产生无法关联的上传结果。
 			if (request !== detailRequest) return
 			try {
 				const path = file.path || tempFilePaths?.[index]
@@ -1101,15 +1175,18 @@ async function chooseAttachments() {
 			}
 		}
 		if (request !== detailRequest) return
+		// 只保存已上传成功的附件，整批失败时跳过关联写入。
 		if (added.length) {
 			await appendAttachments(added)
 			if (request !== detailRequest) return
 		}
+		// 仅在有失败文件时展示本批计数，保留已经关联成功的附件。
 		if (failed) uni.showToast({ title: `${added.length} 个成功，${failed} 个上传失败`, icon: 'none' })
 	} catch (e) {
 		if (request !== detailRequest) return
 		const error = e as TaskPageError
 		const message = error.errMsg || error.message || '附件上传失败'
+		// 主动取消系统选文件是正常退出，不弹出失败提示。
 		if (error.errCode !== 1101001 && !/cancel|取消/i.test(message)) uni.showToast({ title: message, icon: 'none' })
 	} finally {
 		uploading.value = false
@@ -1117,11 +1194,13 @@ async function chooseAttachments() {
 }
 // #endif
 
+// 打开主任务编辑页，保存后同步刷新当前详情和打开详情的列表。
 function handleUpdate() {
 	if (!canWrite.value) return
 	uni.navigateTo({
 		url: '/pages/opendb-task/edit?id=' + taskId.value,
 		events: {
+			// 编辑页发来保存通知时两处都要刷新，详情已卸载则跳过。
 			refreshData: () => {
 				if (unloaded) return
 				reloadDetail()
@@ -1131,7 +1210,7 @@ function handleUpdate() {
 	})
 }
 
-// 执行删除主任务（通过云对象，包含权限检查）
+// 通过云对象按项目删除主任务，由服务端检查权限，成功后返回项目任务列表。
 async function doDeleteTask() {
 	if (!canWrite.value) return
 	const request = detailRequest
@@ -1143,6 +1222,7 @@ async function doDeleteTask() {
 			project_id: pid
 		})
 		if (request !== detailRequest) return
+		// 云对象可能以业务错误码返回失败，失败时留在详情页。
 		if (result.errCode && result.errCode !== 0) {
 			uni.showToast({
 				title: result.errMsg || '删除失败',
@@ -1152,6 +1232,7 @@ async function doDeleteTask() {
 			return
 		}
 		uni.showToast({ title: '任务已删除', icon: 'success' })
+		// 先让用户看到删除提示，再切回删除前记录的项目列表。
 		schedule(() => {
 			uni.navigateTo({
 				url: '/pages/opendb-task/list?id=' + pid
@@ -1165,6 +1246,7 @@ async function doDeleteTask() {
 	}
 }
 
+// 为主任务展示删除确认，得到确认且仍在同一轮详情加载时才执行删除。
 function handleDelete() {
 	if (!canWrite.value) return
 	const request = detailRequest
@@ -1172,6 +1254,7 @@ function handleDelete() {
 		title: '删除确认',
 		content: '确认删除此任务吗？此操作不可撤销。',
 		confirmColor: uiColors.danger,
+		// res 为确认弹窗结果，关闭弹窗或切换详情后不删除。
 		success: (res) => {
 			if (res.confirm && request === detailRequest) {
 				doDeleteTask()
@@ -1180,11 +1263,13 @@ function handleDelete() {
 	})
 }
 
+// 打开任务操作菜单，根据用户所选入口编辑或删除主任务。
 function openTaskMenu() {
 	if (!canWrite.value) return
 	const request = detailRequest
 	uni.showActionSheet({
 		itemList: ['编辑任务', '删除任务'],
+		// res.tapIndex 为所点菜单项的索引，详情已重载时忽略旧菜单结果。
 		success: (res) => {
 			if (request !== detailRequest) return
 			if (res.tapIndex === 0) {
@@ -1196,15 +1281,17 @@ function openTaskMenu() {
 	})
 }
 
+// 将优先级选择器的值写入主任务，e.detail.value 为本次选择值。
 function bindPriorityChange(e: PickerValueEvent<string | number>) {
 	if (!canWrite.value) return
 	db.collection('opendb-task').doc(taskId.value).update({
 		'priority': e.detail.value
 	}).then(() => {
+		// 写入成功后重读详情，让界面和相关数据跟随服务端状态。
 		uni.showToast({ title: '优先级已更新', icon: 'success' })
-		// 刷新数据
 		reloadDetail()
 	}).catch((e) => {
+		// e 为写入错误，在弹窗中展示具体原因。
 		uni.showModal({
 			title: '设置优先级失败',
 			content: e.message,
@@ -1213,10 +1300,12 @@ function bindPriorityChange(e: PickerValueEvent<string | number>) {
 	})
 }
 
+// 判断截止日期是否已过，value 可传日期字符串或时间戳，未设置时不算逾期。
 function isPastDeadline(value?: string | number | null) {
 	return !!value && new Date(value).getTime() < Date.now()
 }
 
+// 根据主任务复选框切换完成状态，e.detail.value 非空表示选中并完成任务。
 async function checkboxChange(e: CheckboxGroupChangeEvent) {
 	if (!canWrite.value) return
 	const request = detailRequest
@@ -1224,6 +1313,7 @@ async function checkboxChange(e: CheckboxGroupChangeEvent) {
 	try {
 		const taskObj = uniCloud.importObject('task-co')
 		const res = await taskObj.changeState<TaskPageError>(taskId.value, newStatus)
+		// 业务错误进入统一失败提示，只有仍在当前详情时才显示成功提示。
 		if (res.errCode && res.errCode !== 0) {
 			throw new Error(res.errMsg || '操作失败')
 		}
@@ -1245,6 +1335,7 @@ async function checkboxChange(e: CheckboxGroupChangeEvent) {
 	}
 }
 
+// 显示子任务新增输入框，并在渲染后聚焦。
 function enableAddSub() {
 	if (!canWrite.value) return
 	addSubStatus.value = true
@@ -1254,8 +1345,10 @@ function enableAddSub() {
 	})
 }
 
+// 乐观新增子任务，写入后将临时 ID 换成真实 ID，失败时撤回临时行。
 function addSubTask() {
 	if (!canWrite.value) return
+	// 空输入只收起新增行，不产生没有标题的子任务。
 	if (!subTaskForm.value.title.trim()) {
 		addSubStatus.value = false
 		subTaskInputFocus.value = false
@@ -1290,10 +1383,12 @@ function addSubTask() {
 		title: subTaskTitle,
 		project_id: projectId.value
 	}).then((e: { result?: { id?: string; _id?: string }; id?: string; _id?: string }) => {
+		// e 为数据库新增结果，兼顾返回 ID 位于结果顶层或 result 内的格式。
 		if (request !== detailRequest) return
 		// 更新临时 ID 为真实 ID
 		const realId = e.result?.id || e.result?._id || e.id || e._id
 		const index = subTasks.value.findIndex(t => t._id === tempId)
+		// 子任务列表可能已经重新加载，只修改还存在的临时行。
 		if (index !== -1 && realId) {
 			subTasks.value[index]._id = realId
 		}
@@ -1302,17 +1397,20 @@ function addSubTask() {
 			loadTaskLogs()
 		}, 500)
 	}).catch((e: { code?: string }) => {
+		// e 为新增错误，旧详情的失败不回滚当前列表。
 		if (request !== detailRequest) return
 		// 写入失败，移除乐观更新的数据
 		const index = subTasks.value.findIndex(t => t._id === tempId)
 		if (index !== -1) {
 			subTasks.value.splice(index, 1)
 		}
+		// 登录过期时提供重新登录入口，其余错误用普通失败提示。
 		if (e.code == "TOKEN_INVALID_TOKEN_EXPIRED") {
 			uni.showModal({
 				title: '添加子任务失败',
 				content: '登录状态已过期，请重新登录',
 				confirmText: '重新登录',
+				// res 为提示弹窗结果，确认后才跳转登录页。
 				success: (res) => {
 					if (res.confirm) {
 						uni.navigateTo({
@@ -1327,7 +1425,7 @@ function addSubTask() {
 	})
 }
 
-// 执行删除子任务（分离 async 逻辑确保错误正确捕获）
+// 调用云对象删除子任务并刷新子任务与动态列表，id 为子任务 ID，异步错误在此统一处理。
 async function doDelSubTask(id: string) {
 	if (!canWrite.value) return
 	const request = detailRequest
@@ -1335,6 +1433,7 @@ async function doDelSubTask(id: string) {
 		const taskObj = uniCloud.importObject('task-co', { customUI: true })
 		const result = await taskObj.deleteTask<TaskPageError>({ taskId: id })
 		if (request !== detailRequest) return
+		// 显式处理云对象返回的业务错误，避免误报删除成功。
 		if (result.errCode && result.errCode !== 0) {
 			uni.showToast({
 				title: result.errMsg || '删除失败',
@@ -1355,10 +1454,11 @@ async function doDelSubTask(id: string) {
 	}
 }
 
+// 确认后删除子任务，id 为待删除的子任务 ID。
 function delSubTask(id: string) {
 	if (!canWrite.value) return
 	const request = detailRequest
-	// 检查任务 ID 是否有效
+	// 必须等创建返回真实 ID 后才能在服务端删除子任务。
 	if (!id || id.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
 		return
@@ -1367,6 +1467,7 @@ function delSubTask(id: string) {
 		title: '删除确认',
 		content: '确认删除此子任务吗？',
 		confirmColor: uiColors.danger,
+		// res 为弹窗结果，仅在确认且详情未变化时提交对应子任务的删除。
 		success: (res) => {
 			if (res.confirm && request === detailRequest) {
 				doDelSubTask(id)
@@ -1375,10 +1476,10 @@ function delSubTask(id: string) {
 	})
 }
 
-// 开始内联编辑子任务
+// 开始内联编辑，id 为子任务 ID，title 为填入编辑框的当前标题。
 function startInlineEdit(id: string, title: string) {
 	if (!canWrite.value) return
-	// 检查任务 ID 是否有效
+	// 创建中的子任务还没有可供后续提交标题的服务端记录。
 	if (!id || id.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
 		return
@@ -1388,19 +1489,20 @@ function startInlineEdit(id: string, title: string) {
 	editTaskContent.value = title
 }
 
-// 取消内联编辑
+// 取消内联编辑并清空关联的子任务和标题草稿。
 function cancelInlineEdit() {
 	editingSubTaskId.value = ''
 	editTaskId.value = ''
 	editTaskContent.value = ''
 }
 
-// 保存内联编辑
+// 保存内联编辑的子任务标题，写入成功时同步当前列表中的标题。
 async function saveSubTaskEdit() {
 	if (!canWrite.value || !editingSubTaskId.value) return
 	const request = detailRequest
 	const id = editingSubTaskId.value
 	const title = editTaskContent.value.trim()
+	// 空标题不提交，保留编辑状态供用户修正。
 	if (!title) {
 		uni.showToast({ title: '标题不能为空', icon: 'none' })
 		return
@@ -1414,6 +1516,7 @@ async function saveSubTaskEdit() {
 			subTasks.value[index].title = title
 		}
 		uni.showToast({ title: '修改成功', icon: 'success' })
+		// 避免保存响应关闭另一行编辑，或清掉用户在等待期间继续输入的内容。
 		if (editingSubTaskId.value === id && editTaskContent.value.trim() === title) cancelInlineEdit()
 	} catch (e) {
 		if (request !== detailRequest) return
@@ -1421,14 +1524,15 @@ async function saveSubTaskEdit() {
 	}
 }
 
-// 处理编辑输入框失焦
+// 处理子任务标题输入框失焦，延迟判断是否应保存或取消编辑。
 function handleEditBlur() {
 	if (!canWrite.value) return
 	const id = editingSubTaskId.value
 	// 延迟执行，避免与 confirm 事件冲突
 	schedule(() => {
+		// 编辑目标已变化时忽略旧输入框的失焦事件。
 		if (!id || editingSubTaskId.value !== id) return
-		// 如果还在编辑状态，说明不是按回车保存的，需要保存
+		// 仍在编辑原行时保存非空标题，空草稿则直接取消编辑。
 		if (editTaskContent.value.trim()) {
 			saveSubTaskEdit()
 		} else {
@@ -1437,8 +1541,9 @@ function handleEditBlur() {
 	}, 100)
 }
 
+// 打开子任务标题编辑弹窗，id 为子任务 ID，content 为当前标题。
 function openTaskEditPopup(id: string, content: string) {
-	// 检查任务 ID 是否有效
+	// 仅在子任务已有服务端 ID 时打开编辑弹窗。
 	if (!id || id.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
 		return
@@ -1448,18 +1553,21 @@ function openTaskEditPopup(id: string, content: string) {
 	taskEditPopup.value?.open()
 }
 
+// 保存弹窗中的子任务标题，成功后关闭弹窗并刷新子任务列表。
 function editSubTask() {
 	if (!canWrite.value) return
 	const request = detailRequest
 	db.collection('opendb-task').doc(editTaskId.value).update({
 		title: editTaskContent.value
 	}).then(e => {
+		// e 为数据库写入结果，当前详情仍有效时才关闭弹窗并更新列表。
 		if (request !== detailRequest) return
 		loadSubTask();
 		taskEditPopup.value?.close()
 		editTaskContent.value = ''
 		uni.showToast({ title: '修改成功', icon: 'success' })
 	}).catch(e => {
+		// e 为写入错误，详情未变化时展示原因并保留弹窗供用户重试。
 		if (request !== detailRequest) return
 		uni.showModal({
 			title: '修改子任务失败',
@@ -1469,21 +1577,25 @@ function editSubTask() {
 	})
 }
 
+// 清空子任务编辑弹窗记录的目标和标题草稿。
 function resetTaskPopup() {
 	editTaskId.value = ''
 	editTaskContent.value = ''
 }
 
+// 关闭子任务编辑弹窗并丢弃编辑草稿。
 function cancelEditTask() {
 	taskEditPopup.value?.close()
 	resetTaskPopup()
 }
 
+// 清除负责人弹窗记录的目标子任务和已选成员。
 function resetAssigneePopup() {
 	currentTaskId.value = ''
 	currentTaskAssignee.value = ''
 }
 
+// 将负责人弹窗中的选项保存到子任务，并同步子任务和动态列表。
 function setAssignee() {
 	if (!canWrite.value) return
 	const request = detailRequest
@@ -1496,6 +1608,7 @@ function setAssignee() {
 	db.collection('opendb-task').doc(currentTaskId.value).update({
 		'assignee': currentTaskAssignee.value
 	}).then(async (e) => {
+		// e 为数据库写入结果，成功后按顺序刷新列表，过程中详情变化则停止。
 		if (request !== detailRequest) return
 		assigneePopup.value?.close()
 		// 先刷新子任务列表，完成后刷新动态列表
@@ -1508,8 +1621,9 @@ function setAssignee() {
 	})
 }
 
+// 打开子任务负责人弹窗，taskId 为子任务 ID，userId 为当前负责人的用户 ID。
 function openAssignePopup(taskId: string, userId: string) {
-	// 检查任务 ID 是否有效
+	// 创建中的子任务还不能保存负责人，暂不打开弹窗。
 	if (!taskId || taskId.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
 		return
@@ -1519,15 +1633,17 @@ function openAssignePopup(taskId: string, userId: string) {
 	assigneePopup.value?.open()
 }
 
+// 取消设置负责人，关闭弹窗并清除本次选择。
 function cancelAssign() {
 	assigneePopup.value?.close();
 	resetAssigneePopup();
 }
 
+// 切换子任务的完成状态，task 为待操作记录，当前状态决定完成或重新打开。
 async function finish(task: SubTask) {
 	if (!canWrite.value) return
 	const request = detailRequest
-	// 检查任务 ID 是否有效
+	// 状态切换由云对象执行，需要已落库的子任务 ID。
 	if (!task._id || task._id.startsWith('temp_')) {
 		uni.showToast({
 			title: '任务正在保存中，请稍后',
@@ -1542,6 +1658,7 @@ async function finish(task: SubTask) {
 		const taskObj = uniCloud.importObject('task-co')
 		const res = await taskObj.changeState<TaskPageError>(task._id, newStatus)
 		if (request !== detailRequest) return
+		// 服务端拒绝切换时进入失败处理，保留当前任务列表与动态。
 		if (res.errCode && res.errCode !== 0) {
 			throw new Error(res.errMsg || '操作失败')
 		}
@@ -1557,8 +1674,9 @@ async function finish(task: SubTask) {
 	}
 }
 
+// 记录后续操作的目标子任务，taskId 为已保存子任务的 ID。
 function setCurrentTaskId(taskId: string) {
-	// 检查任务 ID 是否有效
+	// 临时 ID 不能用于后续写操作，保留原有目标。
 	if (!taskId || taskId.startsWith('temp_')) {
 		uni.showToast({ title: '任务正在保存中，请稍后', icon: 'none' })
 		return
@@ -1566,15 +1684,18 @@ function setCurrentTaskId(taskId: string) {
 	currentTaskId.value = taskId
 }
 
+// 保存主任务截止日期，val 为日期选择器返回的日期字符串。
 function setDeadLine(val: string) {
 	pickerOpen.value = false
 	if (!canWrite.value) return
 	const request = detailRequest
+	// 只有选择日期变化时才写数据库，避免重复生成动态。
 	if (val !== oldDeadline.value) {
 		const newDeadline = new Date(val).getTime()
 		db.collection('opendb-task').doc(taskId.value).update({
 			'deadline': newDeadline
 		}).then((e) => {
+			// e 为数据库写入结果，成功后同步当前显示值与供下次比对的旧值。
 			if (request !== detailRequest) return
 			uni.showToast({ title: '截止日期已更新', icon: 'success' })
 			// 数据库触发器会自动记录日志，这里只需刷新动态列表
@@ -1582,6 +1703,7 @@ function setDeadLine(val: string) {
 			deadline.value = val
 			oldDeadline.value = val
 		}).catch((error: TaskPageError) => {
+			// error 为保存错误，仍在同一详情时回退到已保存日期并提示原因。
 			if (request !== detailRequest) return
 			deadline.value = oldDeadline.value
 			uni.showToast({ title: error.errMsg || error.message || '截止日期更新失败', icon: 'none' })
@@ -1589,6 +1711,7 @@ function setDeadLine(val: string) {
 	}
 }
 
+// 清除主任务截止日期，先清空界面，写入成功后同步动态与日期基准。
 function clearDeadline() {
 	if (!canWrite.value) return
 	const request = detailRequest
@@ -1596,6 +1719,7 @@ function clearDeadline() {
 	db.collection('opendb-task').doc(taskId.value).update({
 		'deadline': null
 	}).then(() => {
+		// 清除成功后同步当前详情，旧详情的结果不更新新页面。
 		if (request !== detailRequest) return
 		uni.showToast({ title: '截止日期已清除', icon: 'success' })
 		loadTaskLogs()
@@ -1603,14 +1727,18 @@ function clearDeadline() {
 	})
 }
 
+// 设置子任务截止日期，e.detail.value 为选择的日期，subTaskId 为目标子任务 ID。
 function bindDateChange(e: PickerValueEvent<string>, subTaskId: string) {
+	// 子任务尚未创建完成时没有可写入的服务端记录。
 	if (!canWrite.value || !subTaskId || subTaskId.startsWith('temp_')) return
 	const timestamp = new Date(e.detail.value).getTime();
 	db.collection('opendb-task').doc(subTaskId).update({
 		'deadline': timestamp
 	}).then((e) => {
+		// e 为数据库写入结果，保存成功后重读子任务以回显日期。
 		loadSubTask();
 	}).catch((e) => {
+		// e 为日期保存错误，使用弹窗展示数据库返回的原因。
 		uni.showModal({
 			title: '设置截止日期失败',
 			content: e.message,
@@ -1620,22 +1748,27 @@ function bindDateChange(e: PickerValueEvent<string>, subTaskId: string) {
 }
 
 // #ifdef WEB
+// 处理 Web 端的取消快捷键，event 为键盘事件，同时兼容 Escape 名称和旧键码。
 function handleKeydown(event: KeyboardEvent) {
 	if (event.key !== 'Escape' && event.keyCode !== 27) return
+	// 面板打开时优先关闭面板，保留下方的子任务编辑状态。
 	if (metaPickerVisible.value) {
 		closeMetaPicker()
 		return
 	}
 	if (editingSubTaskId.value) cancelInlineEdit()
+	// 收起新增行时一并移除焦点，保留已输入的标题草稿。
 	if (addSubStatus.value) {
 		addSubStatus.value = false
 		subTaskInputFocus.value = false
 	}
 }
+// 详情可见时监听快捷键，离开可见区域后移除监听。
 onPageShow(() => document.addEventListener('keydown', handleKeydown))
 onPageHide(() => document.removeEventListener('keydown', handleKeydown))
 // #endif
 
+// options 为页面路由参数，其中 id 指定要加载的任务。
 onLoad((options: Record<string, unknown> & { id?: string }) => {
 	taskId.value = options.id || ''
 })
@@ -1643,6 +1776,7 @@ onResize(() => {
 	windowWidth.value = uni.getWindowInfo().windowWidth
 })
 onReady(reloadDetail)
+// 页面卸载时淘汰未返回的请求，并释放全局监听和所有延迟任务。
 onUnload(() => {
 	unloaded = true
 	detailRequest++

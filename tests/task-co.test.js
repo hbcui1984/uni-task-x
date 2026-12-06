@@ -9,6 +9,7 @@ const TASK_CO_PATH = '../uniCloud-alipay/cloudfunctions/task-co/index.obj.js'
 
 let taskCo
 
+// 每条用例重新加载任务云对象并恢复默认校验，隔离模块和认证状态。
 beforeEach(async () => {
   vi.resetModules()
   const mod = await import(TASK_CO_PATH)
@@ -16,18 +17,30 @@ beforeEach(async () => {
   resetMockCheckToken()
 })
 
+/**
+ * 构造调用云对象方法所需的默认请求上下文。
+ * @param {Object} overrides 当前测试需要替换的数据库、认证或请求字段。
+ */
 function buildCtx(overrides = {}) {
   return {
     db: globalThis.uniCloud.database(),
+    /** 返回测试固定的客户端环境。 */
     getClientInfo: () => ({ platform: 'web', os: 'mac', deviceId: 'test-device' }),
+    /** 返回可由认证替身直接识别为用户 ID 的测试令牌。 */
     getUniIdToken: () => 'mock-uid-001',
+    /** 让上下文模拟未传入额外方法参数。 */
     getParams: () => [],
+    /** 返回请求体为空对象的测试 HTTP 元数据。 */
     getHttpInfo: () => ({ body: '{}' }),
     userInfo: { uid: 'mock-uid-001' },
     ...overrides
   }
 }
 
+/**
+ * 安装任务查询集合及可通过成员校验的固定项目记录。
+ * @param {Object} tasks 当前用例作为默认集合使用的任务查询替身。
+ */
 function installTaskListFixture(tasks) {
   installDatabaseMock({
     defaultCollection: tasks,
@@ -39,7 +52,7 @@ function installTaskListFixture(tasks) {
 
 describe('task-co _before', () => {
   test('缺少 token 时抛 TOKEN_INVALID', async () => {
-    const ctx = buildCtx({ getUniIdToken: () => null })
+    const ctx = buildCtx({ /* 模拟当前请求未携带令牌。 */ getUniIdToken: () => null })
     await expect(taskCo._before.call(ctx)).rejects.toMatchObject({
       errCode: 'TOKEN_INVALID'
     })

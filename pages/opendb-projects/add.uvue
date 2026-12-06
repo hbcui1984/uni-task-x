@@ -26,9 +26,12 @@
 	let active = true
 	let returnTimer: ReturnType<typeof setTimeout> | undefined
 
+	// 校验项目名称并创建项目，成功后通知项目列表刷新并返回。
 	async function submit() {
+		// 请求未完成时忽略重复提交。
 		if (submitting.value) return
 		const value = name.value.trim()
+		// 使用去除首尾空白后的名称校验长度。
 		if (value.length < 2 || value.length > 50) {
 			uni.showToast({ title: '项目名称须为2至50个字符', icon: 'none' })
 			return
@@ -37,12 +40,15 @@
 		uni.showLoading({ title: '提交中...', mask: true })
 		try {
 			const res = await projectCo.createProject<CreateProjectResponse>({ name: value })
+			// 云端返回新增项目 ID 后才发送刷新事件，事件携带该项目的标识。
 			if (res.errCode !== 0) throw res
 			if (!res.id) throw new Error('服务未返回项目 ID')
 			uni.$emit('refresh-projects', { id: res.id, change: 'add' })
+			// 页面仍在时才提示并安排跳转，避免异步结果打断其他页面。
 			if (active) {
 				uni.hideLoading()
 				uni.showToast({ title: '新增成功', icon: 'none' })
+				// 给成功提示留出展示时间。有来路时返回，独立打开时回项目列表。
 				returnTimer = setTimeout(() => {
 					if (getCurrentPages().length > 1) uni.navigateBack()
 					else uni.switchTab({ url: '/pages/opendb-projects/list' })
@@ -51,6 +57,7 @@
 		} catch (error) {
 			const err = error as TaskPageError
 			submitting.value = false
+			// 页面已卸载时由卸载钩子收起加载提示，不再弹出错误。
 			if (active) {
 				uni.hideLoading()
 				uni.showModal({ content: err.errMsg || err.message || '请求服务失败', showCancel: false })
@@ -58,7 +65,9 @@
 		}
 	}
 
+	// 窗口尺寸变化时重新判断是否使用宽屏布局。
 	onResize(() => { wide.value = uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET })
+	// 离开页面时取消延迟跳转，并收起提交中的全局加载提示。
 	onUnload(() => {
 		active = false
 		clearTimeout(returnTimer)

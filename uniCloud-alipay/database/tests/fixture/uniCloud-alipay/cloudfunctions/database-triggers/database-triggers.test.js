@@ -4,18 +4,22 @@ const manager = { uid: 'manager-a' }
 const task = { _id: 'task-a', project_id: project._id, title: '原任务', status: 0 }
 const group = { _id: 'group-a', project_id: project._id }
 
+/** 获取名为 name 的集合测试替身。 */
 function collection(name) {
 	return uniCloudTest.db.collection(name)
 }
 
+/** 在离线夹具中调用触发器。collection 和 hook 指定集合和钩子，params 是主请求，interleave 是可选的交错更新请求。 */
 function run(collection, hook, params, interleave) {
 	return uniCloudTest.callFunction('database-triggers', { collection, hook, params, interleave })
 }
 
+/** 通过离线夹具运行 JQL。name 是集合，operation 是操作，uid 和 role 指定身份，params 传递其余查询或写入选项。 */
 function runJql(name, operation, { uid = member.uid, role = [], ...params } = {}) {
 	return uniCloudTest.callFunction('database-triggers', { jql: { name, operation, ...params }, uid, role })
 }
 
+// 为每个用例提供关联到同一项目的基础记录及默认日志写入结果。
 beforeEach(() => {
 	collection('opendb-projects').get.mockResolvedValue({ data: [project] })
 	collection('opendb-task').get.mockResolvedValue({ data: [task] })
@@ -73,6 +77,7 @@ test('同一任务两次更新的日志分别使用各自的快照', async () =>
 	const log = collection('opendb-task-logs').add
 	expect(log).toHaveBeenNthCalledWith(1, expect.objectContaining({ data: expect.objectContaining({ user_id: member.uid, task_name: '原任务' }) }))
 	expect(log).toHaveBeenNthCalledWith(2, expect.objectContaining({ data: expect.objectContaining({ user_id: manager.uid, task_name: '第一次更新' }) }))
+	// 两条日志都只写约定的审计数据，避免携带额外快照。
 	for (const [call] of log.mock.calls) expect(call.data).not.toHaveProperty('extra_data')
 })
 
@@ -100,6 +105,7 @@ test('编辑评论须同时满足作者和当前项目成员身份', async () =>
 
 test('项目成员名单和任务动态不接受 JQL 写入', async () => {
 	expect((await run('projects', 'beforeUpdate', {})).ok).toBe(false)
+	// 分别验证创建、修改和删除动态均被各自的前置钩子拦截。
 	for (const hook of ['beforeCreate', 'beforeUpdate', 'beforeDelete']) {
 		expect((await run('logs', hook, {})).ok).toBe(false)
 	}
@@ -117,21 +123,27 @@ test('本机 JQL 对按 ID 查询项目执行成员权限检查', async () => {
 const privateCollections = ['opendb-task', 'task-group', 'opendb-task-logs', 'task-comments', 'project-invite-rate-limits']
 const denied = /权限|permission|请通过任务查询服务|由服务端读取|仅供服务端使用/i
 
+// 每条参数化用例接收一个受保护集合名 name，覆盖两种角色及三种读取方式。
 test.each(privateCollections)('本机 JQL 拒绝项目成员及 uni-id admin 直接读取和统计 %s', async name => {
+	// 普通项目成员和全局管理员都必须走服务端读取入口。
 	for (const role of [[], ['admin']]) {
+		// 逐个验证普通读取、单独计数和读取并计数均被拒绝。
 		for (const operation of ['get', 'count', 'getCount']) {
 			const res = await runJql(name, operation, { role })
 			expect(res, `${name} ${operation} ${role.join()}`).toMatchObject({ ok: false, message: expect.stringMatching(denied) })
 		}
 	}
+	// 即使框架使用不同的底层读取方式，也不应触达受保护集合。
 	for (const operation of ['get', 'count', 'aggregate']) {
 		expect(collection(name)[operation]).not.toHaveBeenCalled()
 	}
 })
 
+// 参数 role 是模拟角色列表，验证关联作者也不能绕过评论读取限制。
 test.each([[], ['admin']].map(role => ({ role })))('本机 JQL 拒绝评论关联作者查询 $role', async ({ role }) => {
 	const res = await runJql('task-comments', 'commentsWithAuthor', { role })
 	expect(res).toMatchObject({ ok: false, message: expect.stringMatching(denied) })
+	// 逐个确认评论、关联实体和鉴权所需集合均未被查询。
 	for (const name of ['task-comments', 'opendb-task', 'opendb-projects', 'uni-id-users']) {
 		expect(collection(name).get).not.toHaveBeenCalled()
 		expect(collection(name).aggregate).not.toHaveBeenCalled()
@@ -168,6 +180,7 @@ test('本机 JQL 保留省略附件和显式空数组，允许 100 个初始附�
 		expect(omitted.ok, omitted.message).toBe(true)
 		expect(add.mock.lastCall[0].data).not.toHaveProperty('attachments')
 	}
+	// 覆盖显式空数组和上限两端，生成回调使用序号 i 构造不同文件 ID。
 	for (const attachments of [[], Array.from({ length: 100 }, (_, i) => {
 		const fileID = `cloud://fixture-space/file-${i}.txt`
 		return { fileID, url: fileID }
@@ -195,6 +208,7 @@ test('本机 JQL 拒绝无效初始附件且任务和动态均不写入', async 
 		[[{ ...file, path: {} }], /附件 path 无效/],
 		[Array.from({ length: 101 }, () => file), /最多 100 个/]
 	]
+	// 逐项匹配附件错误，并补测同一批中夹有无效任务的写入请求。
 	for (const [attachments, message] of cases) {
 		const res = await runJql(name, 'add', { data: { ...base, attachments } })
 		expect(res, String(message)).toMatchObject({ ok: false, message: expect.stringMatching(message) })
@@ -207,6 +221,7 @@ test('本机 JQL 拒绝无效初始附件且任务和动态均不写入', async 
 
 test('本机 JQL 拒绝项目成员和 uni-id admin 更新已有任务的附件', async () => {
 	const name = 'opendb-task'
+	// 普通成员和全局管理员都不能通过直接更新改附件。
 	for (const role of [[], ['admin']]) {
 		const res = await runJql(name, 'update', { where: task._id, role, data: { attachments: [] } })
 		expect(res).toMatchObject({ ok: false, message: '包含不可修改的字段' })
@@ -225,6 +240,7 @@ test('本机 JQL 按 UTF-16 码元校验标题和正文上限，保留边界值'
 	const accepted = await runJql(name, 'add', { data })
 	expect(accepted.ok, accepted.message).toBe(true)
 	expect(add).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining(data) }))
+	// 分别给两个已到上限的字段再追加一个码元，确认各自的更新都会失败。
 	for (const field of ['title', 'content']) {
 		const rejected = await runJql(name, 'update', { where: task._id, data: { [field]: `${data[field]}文` } })
 		expect(rejected.ok).toBe(false)
@@ -248,6 +264,7 @@ test('本机 JQL 合并任务状态与同次编辑的动态，旧标题过长仍
 	expect(audit.task_name.length).toBeLessThanOrEqual(200)
 	expect(audit.task_name).toMatch(/^原(?:😀)+…$/u)
 	expect(audit.action_detail).toContain(`完成了子任务「${audit.task_name}」`)
+	// 同一次编辑的多项变化都应保留在完成日志中。
 	for (const detail of ['描述：无 → 新的描述', '截止日期：无 → ', '优先级：普通 → 较低', '排序已变更']) {
 		expect(audit.action_detail).toContain(detail)
 	}
@@ -359,6 +376,7 @@ test('本机 JQL 只允许仍在项目内的评论作者编辑正文', async () 
 test('本机 JQL 拒绝直接创建项目，旧 action 同样不可创建', async () => {
 	const name = 'opendb-projects'
 	const add = collection(name).add
+	// 覆盖直接写入和旧动作入口，两种身份都不能绕过创建约束。
 	for (const action of [undefined, 'add-project']) {
 		for (const role of [[], ['admin']]) {
 			expect(await runJql(name, 'add', { action, role, data: { name: '新项目' } }))
@@ -381,6 +399,7 @@ test('本机 JQL 保留成员页的项目管理员邀请码更新', async () => 
 	expect(update).toHaveBeenCalledWith(expect.objectContaining({ where, data }))
 	const native = await run('projects', 'beforeUpdate', { userInfo: manager, nativeWhere: where, updateData: data })
 	expect(native.ok, native.message).toBe(true)
+	// 覆盖真实管理员身份、允许字段及精确项目定位三个约束的失败情况。
 	for (const denied of [
 		{ ...params, uid: member.uid, role: ['admin'], where: { ...where, managers: member.uid } },
 		{ ...params, data: { ...data, name: '其他字段' } },
@@ -394,10 +413,12 @@ test('本机 JQL 保留成员页的项目管理员邀请码更新', async () => 
 test('本机 JQL 拒绝写入邀请码限流记录，包括 uni-id admin', async () => {
 	const name = 'project-invite-rate-limits'
 	const data = { window_end: 1700000000000, attempts: 1 }
+	// 对两种角色逐一验证所有写入入口均被拦截。
 	for (const role of [[], ['admin']]) {
 		for (const operation of ['add', 'update', 'remove']) {
 			expect(await runJql(name, operation, { role, where: member.uid, data })).toMatchObject({ ok: false, message: expect.stringMatching(denied) })
 		}
 	}
+	// 逐一确认失败的请求从未触达底层写入。
 	for (const operation of ['add', 'update', 'remove']) expect(collection(name)[operation]).not.toHaveBeenCalled()
 })

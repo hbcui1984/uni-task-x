@@ -6,15 +6,18 @@
 <script setup lang="ts">
 	const url = ref("")
 
+	// 从 query 读取协议等网页的地址和标题，地址前缀不符时提示后返回。
 	onLoad((query : OnLoadOptions) => {
 		const pageUrl = query["url"] ?? ""
 		let title = query["title"] ?? ""
+		// 拒绝将缺失或非 http 开头的地址交给 WebView。
 		if (pageUrl.substring(0, 4) != 'http') {
 			uni.showModal({
 				title: "错误",
 				content: '不是一个有效的网站链接,' + '"' + pageUrl + '"',
 				showCancel: false,
 				confirmText: "知道了",
+				// 提示弹窗结束后离开无法加载网页的容器。
 				complete: () => {
 					uni.navigateBack()
 				}

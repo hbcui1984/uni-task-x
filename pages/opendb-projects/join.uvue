@@ -61,17 +61,29 @@
 	let active = true
 	let redirectTimer: ReturnType<typeof setTimeout> | undefined
 
+	/**
+	 * 将邀请码去除空白并转为大写，非字符串输入按空值处理。
+	 * @param value 输入框或链接提供的原始邀请码。
+	 */
 	function normalizeCode(value: unknown) {
 		return typeof value === 'string' ? value.replace(/\s+/g, '').toUpperCase() : ''
 	}
 
+	/**
+	 * 接收并规范化输入框内容，返回至多六位的当前邀请码。
+	 * @param event 输入事件，detail.value 为输入框最新文本。
+	 */
 	function handleInput(event: { detail: { value: string } }) {
+		// 校验期间锁定邀请码，确保当前输入与查询结果对应。
 		if (!checking.value) inviteCode.value = normalizeCode(event.detail.value).slice(0, 6)
 		return inviteCode.value
 	}
 
+	// 校验当前邀请码，读取项目预览及登录用户在项目中的角色。
 	async function checkInviteCode() {
+		// 避免重复查询，已经展示项目预览时无需再次校验。
 		if (checking.value || projectInfo.value) return
+		// 格式正确且已登录的用户才发起云端查询。
 		if (inviteCode.value.length !== 6) {
 			uni.showToast({ title: '请输入6位邀请码', icon: 'none' })
 			return
@@ -83,6 +95,7 @@
 		checking.value = true
 		try {
 			const { data } = await projectCo.getInviteProject<InviteProjectResponse>(inviteCode.value)
+			// 页面已离开时丢弃结果。已有项目角色时直接说明当前身份。
 			if (!active) return
 			projectInfo.value = data
 			if (data.role) uni.showToast({ title: data.role === 'manager' ? '您是该项目管理员' : '您已是该项目成员', icon: 'none' })
@@ -94,8 +107,11 @@
 		}
 	}
 
+	// 以当前邀请码加入已预览的项目，通知列表刷新并进入项目任务页。
 	async function joinProject() {
+		// 只有已查到项目、尚无项目角色且没有进行中的操作时才允许加入。
 		if (!projectInfo.value || checking.value || joining.value || projectInfo.value.role) return
+		// 用户可能在完成校验后退出登录，写入前重新检查身份。
 		if (!uniCloud.getCurrentUserInfo().uid) {
 			uni.showToast({ title: '请先登录', icon: 'none' })
 			return
@@ -104,15 +120,18 @@
 		try {
 			const { data: project } = await projectCo.joinByInviteCode<InviteProjectResponse>(inviteCode.value)
 			uni.$emit('refresh-projects', { id: project._id, change: 'join' })
+			// 列表刷新不依赖当前页面，但成功提示和跳转仅在页面仍有效时执行。
 			if (!active) return
 			projectInfo.value = project
 			uni.showToast({ title: '加入项目成功', icon: 'success' })
+			// 等成功提示展示后，用返回的项目 ID 和名称打开任务页。
 			redirectTimer = setTimeout(() => uni.redirectTo({
 				url: `/pages/opendb-task/list?id=${encodeURIComponent(project._id)}&name=${encodeURIComponent(project.name)}`
 			}), 1500)
 		} catch (e) {
 			const error = e as TaskPageError
 			if (active) {
+				// 邀请码已失效时清除预览，让用户重新输入并校验。
 				if (error.errCode === 'INVITE_INVALID') projectInfo.value = null
 				uni.showToast({ title: error.errMsg || error.message || '加入失败，请重试', icon: 'none' })
 			}
@@ -121,13 +140,16 @@
 		}
 	}
 
+	// options 为路由参数，带有 code 时预填邀请码并自动校验。
 	onLoad((options: OnLoadOptions) => {
 		if (options?.code) {
 			inviteCode.value = normalizeCode(options.code)
 			checkInviteCode()
 		}
 	})
+	// 窗口尺寸变化时更新宽屏布局状态。
 	onResize(() => { wide.value = uni.getWindowInfo().windowWidth >= 640 })
+	// 忽略离页后的异步反馈，并取消尚未执行的跳转。
 	onUnload(() => {
 		active = false
 		clearTimeout(redirectTimer)

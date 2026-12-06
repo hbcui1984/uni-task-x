@@ -21,6 +21,7 @@ const props = defineProps({
 	desktop: { type: Boolean, default: false },
 	wide: { type: Boolean, default: false }
 })
+// 为项目任务列表生成链接，对项目 ID 和名称编码以保留查询参数中的特殊字符。
 const taskListUrl = computed(() => `/pages/opendb-task/list?id=${encodeURIComponent(props.project._id)}&name=${encodeURIComponent(props.project.name)}`)
 </script>
 

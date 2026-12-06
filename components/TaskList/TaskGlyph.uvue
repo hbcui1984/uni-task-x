@@ -11,6 +11,7 @@ const props = defineProps({
 	size: { type: Number, default: 16 },
 	color: { type: String, default: uiColors.textSecondary }
 })
+// 按图标名查找字体字符，找不到时显示空文本。
 const glyph = computed(() => fontData.find(item => item.font_class === props.type)?.unicode || '')
 </script>
 

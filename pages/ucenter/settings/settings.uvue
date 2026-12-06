@@ -36,15 +36,19 @@
 	import { loginPage } from '@/uni_modules/uni-id-pages-x/pages/auth-form.js'
 	let loggingOut = false
 
+	// 携带当前账号的手机号打开密码重置页。
 	function changePassword() {
 		const phone = encodeURIComponent(account.userInfo.mobile)
 		uni.navigateTo({ url: '/uni_modules/uni-id-pages-x/pages/retrieve/retrieve?mobile=' + phone })
 	}
+	// 根据当前会话进入登录页，或发起退出登录。
 	async function changeLoginState() {
+		// 未登录时直接转到登录页。
 		if (!account.isLogin) {
 			uni.redirectTo({ url: loginPage })
 			return
 		}
+		// 退出完成前忽略重复点击，并在结束后恢复按钮可用性。
 		if (loggingOut) return
 		loggingOut = true
 		try {
@@ -57,20 +61,27 @@
 	// #ifdef APP
 	const notificationStatus = ref('系统设置')
 	let clearing = false
+	// 打开应用授权设置，跳转失败时引导用户在系统设置中管理通知。
 	function openNotificationSettings() {
 		uni.openAppAuthorizeSetting({ fail: () => uni.showToast({ title: '请在系统设置中管理通知', icon: 'none' }) })
 	}
+	// 顺序清理应用已保存的文件，并统一反馈清理结果。
 	async function clearTmp() {
+		// 同时只执行一轮清理，避免重复删除同一批文件。
 		if (clearing) return
 		clearing = true
 		uni.showLoading({ title: '清理中...', mask: true })
 		let title = '清理完成'
 		try {
 			const fs = uni.getFileSystemManager()
+			// 将文件列表回调转为可等待的结果。resolve 接收列表，reject 传递读取错误。
 			const files = await new Promise((resolve, reject) => {
+				// res 为已保存文件的查询结果，仅传出用于清理的文件列表。
 				fs.getSavedFileList({ success: res => resolve(res.fileList), fail: reject })
 			})
+			// 逐条等待删除结果，遇到失败时中止并走统一提示。
 			for (const filePath of files) {
+				// resolve 接收单次删除成功结果，reject 传递删除错误。
 				await new Promise((resolve, reject) => fs.removeSavedFile({ filePath, success: resolve, fail: reject }))
 			}
 		} catch (err) {
@@ -81,6 +92,7 @@
 			uni.showToast({ title, icon: 'none' })
 		}
 	}
+	// 从系统设置返回时重新读取通知授权，保持摘要与系统状态一致。
 	onPageShow(() => {
 		const state = uni.getAppAuthorizeSetting().notificationAuthorized
 		notificationStatus.value = state === 'authorized' ? '已开启' : state === 'denied' ? '已关闭' : '系统设置'
@@ -90,10 +102,15 @@
 	// #ifdef APP || MP-WEIXIN
 	const modeLabels = { fingerPrint: '指纹识别', facial: '面容识别' }
 	const supportedModes = ref([])
+	/**
+	 * 确认设备已录入相应生物特征后发起认证，并提示结果。
+	 * @param mode 认证方式标识，决定读取和请求指纹或面容能力。
+	 */
 	function authenticate(mode) {
 		const title = modeLabels[mode]
 		uni.checkIsSoterEnrolledInDevice({
 			checkAuthMode: mode,
+			// isEnrolled 表示设备是否已录入该生物特征，未录入时直接提示。
 			success: ({ isEnrolled }) => {
 				if (!isEnrolled) {
 					uni.showToast({ title: `设备未开启${title}`, icon: 'none' })
@@ -101,15 +118,20 @@
 				}
 				uni.startSoterAuthentication({
 					requestAuthModes: [mode], challenge: '123456', authContent: `请进行${title}`,
+					// res 为认证结果，通过 errCode 判断验证是否成功。
 					success: res => uni.showToast({ title: res.errCode === 0 ? `${title}验证成功` : '验证失败，请重试', icon: 'none' }),
+					// 认证接口调用失败时提示用户。
 					fail: () => uni.showToast({ title: '认证失败', icon: 'none' })
 				})
 			},
+			// 无法检查录入状态时提示对应认证方式不可用。
 			fail: () => uni.showToast({ title: `${title}不可用`, icon: 'none' })
 		})
 	}
+	// 进入设置时查询设备支持的生物认证方式。
 	onLoad(() => {
 		uni.checkIsSupportSoterAuthentication({
+			// supportMode 为设备返回的认证方式列表，mode 为单项标识，只显示本页已配置文案的方式。
 			success: ({ supportMode }) => { supportedModes.value = supportMode.filter(mode => modeLabels[mode]) }
 		})
 	})

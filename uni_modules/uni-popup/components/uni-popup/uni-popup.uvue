@@ -29,13 +29,16 @@
     borderRadius: props.borderRadius
   }))
 
+  // 打开弹窗并通知可见状态，placement 是本次临时指定的展示位置。
   function open(placement) {
+    // 已打开时维持原位置和状态，避免重复通知。
     if (state.value === 'open') return
     direction.value = typeof placement === 'string' ? placement : ''
     state.value = 'open'
     emit('change', { show: true, type: type.value })
   }
 
+  // 结束弹窗生命周期，通知可见状态和关闭事件。
   function close() {
     if (state.value === 'closed') return
     state.value = 'closed'
@@ -43,29 +46,37 @@
     emit('close')
   }
 
+  // 响应遮罩点击或键盘关闭请求，是否关闭由遮罩配置决定。
   function onMaskClick() {
     if (state.value !== 'open') return
     emit('maskClick')
+    // 遮罩可通知点击但不关闭，新配置 isMaskClick 优先于旧配置 maskClick。
     if (maskDisabled.value || !(props.isMaskClick ?? props.maskClick)) return
     emit('clickMask')
     close()
   }
 
+  // 暂时隐藏已打开的弹窗，保留已挂载内容。
   function hiden() {
     if (state.value === 'open') state.value = 'hidden'
   }
 
+  // 恢复隐藏的弹窗，尚未打开时走完整的打开流程。
   function show() {
     if (state.value === 'hidden') state.value = 'open'
     else open()
   }
 
+  // 禁止通过遮罩交互关闭弹窗，不移除遮罩本身。
   function disableMask() { maskDisabled.value = true }
+  // 移除遮罩层，维持弹窗内容的当前状态。
   function closeMask() { maskVisible.value = false }
 
   // #ifdef WEB
+  // visible 表示弹窗与遮罩同时可见，_ 是未使用的旧值，用 onCleanup 注销键盘监听。
   watch(() => state.value === 'open' && maskVisible.value, (visible, _, onCleanup) => {
     if (!visible) return
+    // 从键盘事件 event 识别退出键，沿用遮罩的关闭规则。
     function onKey(event) {
       if (event.key === 'Escape' || event.key === 'Esc') onMaskClick()
     }

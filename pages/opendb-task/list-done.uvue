@@ -107,8 +107,10 @@ let page = 0
 let requestId = 0
 let restoring = false
 
+// 用完成日期划分展示区段，缺少完成时间时沿用创建日期。
 const groupedTasks = computed(() => {
 	const groups: Record<string, CompletedTask[]> = {}
+	// 逐条放入对应日期区段，最后按日期倒序呈现。
 	for (const task of tasks.value) {
 		const time = new Date(task.completion_date || task.create_date)
 		const date = Number.isFinite(time.getTime()) ? time.toISOString().slice(0, 10) : ''
@@ -118,11 +120,13 @@ const groupedTasks = computed(() => {
 	return Object.keys(groups).sort().reverse().map(date => ({ date, tasks: groups[date] }))
 })
 
+// 合并项目成员和管理员，生成已完成列表的负责人筛选选项。
 async function loadMembers() {
 	try {
 		const { data } = await db.collection('opendb-projects').doc(projectId).field('members,managers').get()
 		const project = data[0] as ProjectMemberIds | undefined
 		const ids = [...new Set([...(project?.members || []), ...(project?.managers || [])])]
+		// 没有可选成员时保留“全部”选项，无需额外查询用户资料。
 		if (!ids.length) return
 		const users = await db.collection('uni-id-users').where({ _id: db.command.in(ids) }).field('_id,nickname').get()
 		memberOptions.value.push(...(users.data as unknown as TaskUser[]).map(user => ({ value: user._id, text: user.nickname || '未命名用户' })))
@@ -131,19 +135,24 @@ async function loadMembers() {
 	}
 }
 
+// 加载项目分组名称供已完成任务行显示，包括历史任务关联的归档分组。
 async function loadGroups() {
 	try {
 		const { data } = await taskRead.queryGroups<{ errCode: 0; data: TaskGroup[] }>({ projectId, limit: 1000 })
+		// 按分组 ID 建立索引，任务行可直接解析其分组名称。
 		for (const group of data) groupNames[group._id] = group.name
 	} catch (error) {
 		console.error('加载分组失败', error)
 	}
 }
 
+// 分页读取当前筛选条件下的已完成任务，clear 为 true 时清空旧列表并从第一页重读。
 async function loadTasks(clear: boolean) {
+	// 无项目无法查询，普通翻页也不能与正在加载的请求重叠或越过最后一页。
 	if (!projectId || (!clear && (loading.value || ended.value))) return
 	// 新筛选可以取代正在执行的翻页请求，旧响应不可覆盖新列表。
 	const request = ++requestId
+	// 刷新或切换筛选时，页码、总数和结束状态要随旧任务一起清空。
 	if (clear) {
 		page = 0
 		tasks.value = []
@@ -164,6 +173,7 @@ async function loadTasks(clear: boolean) {
 			joinUsers: true
 		})
 		if (request !== requestId) return
+		// 后续页通常不带总数，保留首页结果以判断是否全部加载。
 		if (total !== undefined) totalCount.value = total
 		tasks.value.push(...data)
 		page++
@@ -178,27 +188,34 @@ async function loadTasks(clear: boolean) {
 	}
 }
 
+// 列表已有内容时读取下一页，空列表交给首次加载或重试处理。
 function loadMore() {
 	if (tasks.value.length) return loadTasks(false)
 }
 
+// 切换负责人筛选，event.detail.value 为选项索引，变化后从首页查询。
 function changeAssignee(event: PickerValueEvent<number | string>) {
 	const index = Number(event.detail.value)
+	// 忽略无效选项及重复选择，避免重置当前分页。
 	if (!memberOptions.value[index] || memberIndex.value === index) return
 	memberIndex.value = index
 	return loadTasks(true)
 }
 
+// 打开已完成任务的详情，id 为任务 ID，导航同时带上当前项目 ID。
 function openTask(id: string) {
 	uni.navigateTo({ url: `/pages/opendb-task/detail?id=${encodeURIComponent(id)}&pid=${encodeURIComponent(projectId)}` })
 }
 
+// 确认后将任务恢复为未完成，id 为待恢复的任务 ID，成功后重载历史列表。
 async function restoreTask(id: string) {
+	// 确认和写入期间只允许恢复一个任务。
 	if (restoring) return
 	restoring = true
 	try {
 		const { confirm } = await uni.showModal({ title: '恢复任务', content: '确定要将此任务恢复为未完成状态吗？' })
 		if (!confirm) return
+		// 恢复任务时清除上一次的完成时间和完成人。
 		await db.collection('opendb-task').doc(id).update({ status: 0, completion_date: null, completion_uid: null })
 		uni.showToast({ title: '已恢复', icon: 'success' })
 		await loadTasks(true)
@@ -210,6 +227,7 @@ async function restoreTask(id: string) {
 	}
 }
 
+// 处理下拉刷新，从第一页重读任务，并在结束后复位平台刷新指示。
 async function pullToRefresh() {
 	if (refreshing.value) return
 	refreshing.value = true
@@ -223,20 +241,24 @@ async function pullToRefresh() {
 	}
 }
 
+// 读取项目入口参数，options.id 为项目 ID，options.name 为用于标题的项目名。
 onLoad((options: ProjectPageOptions) => {
 	projectId = options.id || ''
 	projectName.value = options.name || ''
 	try { projectName.value = decodeURIComponent(projectName.value) } catch { /* 路由已解码的名称可含字面百分号。 */ }
+	// 只有有效的项目入口才读取筛选成员和用于展示的分组名。
 	if (projectId) {
 		loadMembers()
 		loadGroups()
 	}
 })
+// 从详情等页面返回时重新查询，带回任务状态变化。
 onPageShow(() => loadTasks(true))
 // #ifndef APP
 onPullDownRefresh(pullToRefresh)
 onReachBottom(loadMore)
 // #endif
+// 页面卸载后丢弃仍在途中的分页响应。
 onUnload(() => { requestId++ })
 </script>
 

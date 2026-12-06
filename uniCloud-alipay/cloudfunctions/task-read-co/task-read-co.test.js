@@ -8,18 +8,23 @@ const UID = 'read-test-member'
 const PROJECT = 'read-test-project'
 const TASK = 'read-test-task'
 const GROUP = 'read-test-group'
+/** 获取名为 name 的集合测试替身。 */
 const collection = name => uniCloudTest.db.collection(name)
 
+/** 提取集合 name 的聚合调用并还原测试替身包装的操作符，便于比较查询阶段。 */
 function stagesOf(name) {
+	// stages 是每次聚合调用记录的阶段列表。序列化回调按属性名 key 和属性值 value 还原命令。
 	return collection(name).aggregate.mock.calls.map(([{ stages }]) => JSON.parse(JSON.stringify(stages, (key, value) => {
 		// HBuilderX mock 对部分数组参数多包一层，未序列化的聚合操作符则以代理对象记录。
 		if (key === 'pipeline' && value?.op === 'toJSON' && value.operands[0]?.op === 'done') {
 			const pipeline = []
+			// 从最后一阶段沿代理链回溯，按正序重建嵌套管道。
 			for (let stage = value.operands[0].operands[0]; stage.op !== 'aggregate.pipeline'; stage = stage.operands[0]) {
 				pipeline.unshift({ [stage.op]: stage.operands[1] })
 			}
 			return pipeline
 		}
+		// 查询表达式和聚合操作符按各自的形状还原，以便直接对比断言。
 		if (value?.op === 'toJSON' && value.operands[0]?.op === 'expr') {
 			return { $expr: value.operands[0].operands[0] }
 		}
@@ -27,6 +32,7 @@ function stagesOf(name) {
 			const { op, operands } = value.operands[0]
 			return { [`$${op.slice('aggregate.'.length)}`]: operands.length === 1 ? operands[0] : operands }
 		}
+		// 去掉测试替身给集合条件额外包的一层数组。
 		if (['$in', '$and'].includes(key) && Array.isArray(value) && value.length === 1 && Array.isArray(value[0])) {
 			return value[0]
 		}
@@ -34,6 +40,7 @@ function stagesOf(name) {
 	})))
 }
 
+/** 通过离线认证签发令牌，并创建使用该令牌的任务读取客户端。 */
 async function login() {
 	const users = collection(USERS)
 	users.get.mockImplementation(({ doc }) => ({ data: doc === UID ? [{ _id: UID, role: ['admin'] }] : [] }))
@@ -52,6 +59,7 @@ async function login() {
 	return uniCloudTest.importObject(OBJECT, { token: response.newToken.token })
 }
 
+/** 断言聚合阶段 stages 依次关联真实项目、校验标量引用并限制当前用户成员关系。 */
 function expectScope(stages) {
 	expect(stages).toEqual([
 		{ lookup: { from: PROJECTS, localField: 'project_id', foreignField: '_id', as: 'read_project' } },
@@ -63,6 +71,7 @@ function expectScope(stages) {
 	])
 }
 
+/** 断言单项目权限探测同时包含项目 ID 和当前用户成员条件。 */
 function expectSingleProjectCheck() {
 	expect(collection(PROJECTS).get).toHaveBeenCalledWith(expect.objectContaining({
 		limit: 1,
@@ -78,17 +87,21 @@ test('无 token 与无效 token 不能读取任何业务集合', async () => {
 	expect(await anonymous.queryTasks({ projectId: PROJECT }).catch(error => error)).toMatchObject({ errCode: 'TOKEN_INVALID' })
 	expect(await invalid.getComments(TASK).catch(error => error)).toMatchObject({ errCode: 'uni-id-check-token-failed' })
 	expect(collection(PROJECTS).get).not.toHaveBeenCalled()
+	// 逐个确认受保护的业务集合没有执行聚合。
 	for (const name of [TASKS, GROUPS, COMMENTS]) expect(collection(name).aggregate).not.toHaveBeenCalled()
 })
 
+// 注册任务、分组、子任务计数和评论的鉴权与投影用例。
 describe('任务只读接口', () => {
 	let client
+	// 为每个用例创建独立的已认证客户端。
 	beforeEach(async () => {
 		client = await login()
 	})
 
 	test('跨项目分页与总数共用真实项目成员范围，mine 使用 token UID', async () => {
 		const task = { _id: TASK, project_id: PROJECT, assignee: UID, group_id: GROUP }
+		// 根据查询阶段 stages 是否包含分组，返回模拟总数或任务行。
 		collection(TASKS).aggregate.mockImplementation(({ stages }) => ({ data: stages.some(stage => stage.group) ? [{ total: 142 }] : [task] }))
 		expect(await client.queryTasks({
 			ids: [TASK, TASK], mine: true, assignee: 'another-user', uid: 'forged',
@@ -105,11 +118,13 @@ describe('任务只读接口', () => {
 
 	test('指定项目时即使账号有全局管理员角色，非成员也不能读任务、分组或子任务数', async () => {
 		collection(PROJECTS).get.mockResolvedValue({ data: [] })
+		// 为涉及的两类集合统一模拟成员过滤后的空结果。
 		for (const name of [TASKS, GROUPS]) collection(name).aggregate.mockResolvedValue({ data: [] })
 		expect(await client.queryTasks({ projectId: PROJECT, ids: [TASK], includeTotal: true })).toEqual({ errCode: 0, data: [], total: 0 })
 		expect(await client.queryGroups({ projectId: PROJECT })).toEqual({ errCode: 0, data: [] })
 		expect(await client.countTaskChildren({ projectId: PROJECT, parentIds: [TASK] })).toEqual({ errCode: 0, data: [] })
 		expectSingleProjectCheck()
+		// 检查两类集合的每条聚合都先限定单个项目，再应用成员鉴权。
 		for (const name of [TASKS, GROUPS]) {
 			for (const stages of stagesOf(name)) {
 				const start = stages.findIndex(stage => stage.lookup?.from === PROJECTS)
@@ -192,6 +207,7 @@ describe('任务只读接口', () => {
 		] })
 		const stages = stagesOf(TASKS)
 		expect(stages).toHaveLength(2)
+		// 逐批校验父任务范围、同项目约束和按状态计算的返回上限。
 		for (const [index, query] of stages.entries()) {
 			const batch = parentIds.slice(index * 300, (index + 1) * 300)
 			expect(query.slice(0, 2)).toEqual([{ match: { parent_id: { $in: batch } } }, { match: { project_id: PROJECT } }])
@@ -240,6 +256,7 @@ describe('任务只读接口', () => {
 		expect(await client.countTaskChildren({ parentIds: [TASK] })).toMatchObject({ errCode: 'PARAM_ERROR' })
 		expect(await client.getComments({ $ne: '' })).toMatchObject({ errCode: 'PARAM_ERROR' })
 		expect(collection(PROJECTS).get).not.toHaveBeenCalled()
+		// 所有非法输入都应在进入业务集合之前拦截。
 		for (const name of [TASKS, GROUPS, COMMENTS]) expect(collection(name).aggregate).not.toHaveBeenCalled()
 	})
 

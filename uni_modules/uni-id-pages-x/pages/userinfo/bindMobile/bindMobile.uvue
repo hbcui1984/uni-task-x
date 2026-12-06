@@ -12,7 +12,9 @@
 	import { needsCaptcha, requireSuccess, showError } from '../../auth-form.js'
 	const smsCodeRef = ref(null)
 	const busy = ref(false)
+	// 绑定操作空闲时触发短信组件发送验证码。
 	function sendSmsCode() { if (!busy.value) smsCodeRef.value?.sendSmsCode() }
+	// 用 params 中的手机号、短信码和可选图形码绑定手机号，并同步本地用户资料。
 	async function bindMobileBySms(params) {
 		if (busy.value) return
 		busy.value = true
@@ -24,6 +26,7 @@
 			uni.showModal({ title: '手机号已绑定', content: params.mobile, showCancel: false, confirmColor: themeColors.value.primary, success: () => uni.navigateBack() })
 		} catch (error) {
 			busy.value = false
+			// 优先处理服务端要求的图形验证，否则重置短信码输入。
 			if (needsCaptcha(error)) smsCodeRef.value?.requestCaptcha()
 			else smsCodeRef.value?.clearCodeInput()
 			showError(error, '绑定手机号失败')

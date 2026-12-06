@@ -47,8 +47,10 @@ let opener: TaskEventChannel | null | undefined = null
 let unloaded = false
 let returnTimer: ReturnType<typeof setTimeout> | null = null
 
+// 返回任务编辑前的页面，并为没有应用内返回路径的入口提供兜底。
 function back() {
 	uni.navigateBack({
+		// 应用内返回失败时，优先复用 Web 的浏览器历史，否则回到对应列表。
 		fail: () => {
 			// #ifdef WEB
 			if (window.history.length > 1) {
@@ -62,7 +64,9 @@ function back() {
 	})
 }
 
+// 读取任务并回填编辑表单，id 为待编辑的任务 ID。
 async function getDetail(id: string) {
+	// 缺少任务 ID 时无法定位数据，提示后保持表单不可提交。
 	if (!id) {
 		uni.showToast({ title: '缺少任务 ID', icon: 'none' })
 		return
@@ -72,6 +76,7 @@ async function getDetail(id: string) {
 		const { data: [task] } = await taskReadCo.queryTasks<TaskDetailResponse>({
 			ids: [id], limit: 1, ...(projectId ? { projectId } : {})
 		})
+		// 离开页面后不回填，未查到任务时也不启用提交。
 		if (unloaded) return
 		if (!task) throw new Error('任务不存在')
 		formData.title = task.title || ''
@@ -85,9 +90,12 @@ async function getDetail(id: string) {
 	}
 }
 
+// 校验并保存任务标题与正文，成功后通知上游页面刷新再返回。
 async function submit() {
+	// 确认原始任务已加载，并拦截等待写入期间的重复提交。
 	if (!loaded.value || submitting.value) return
 	const title = formData.title.trim()
+	// 短于最小长度的标题留在表单内供用户修正。
 	if (title.length < 3) {
 		uni.showToast({ title: '任务标题至少需要 3 个字符', icon: 'none' })
 		return
@@ -101,6 +109,7 @@ async function submit() {
 		if (!unloaded) uni.showModal({ content: error.errMsg || error.message || '请求服务失败', showCancel: false })
 		return
 	}
+	// 优先通过打开方通道通知详情或列表，没有通道时用全局事件传递任务与项目 ID。
 	if (opener) opener.emit('refreshData')
 	else uni.$emit('refreshData', { taskId, projectId })
 	if (unloaded) return
@@ -108,6 +117,7 @@ async function submit() {
 	returnTimer = setTimeout(back, 500)
 }
 
+// 读取路由参数并加载任务，options.id 为任务 ID，pid 或 project_id 为可选的项目 ID。
 onLoad((options: Record<string, unknown> & { id?: string; pid?: string; project_id?: string }) => {
 	// #ifdef WEB || MP || APP-HARMONY
 	opener = proxy?.getOpenerEventChannel?.()
@@ -116,6 +126,7 @@ onLoad((options: Record<string, unknown> & { id?: string; pid?: string; project_
 	projectId = options.pid || options.project_id || ''
 	getDetail(taskId)
 })
+// 标记页面已离开，并清理保存成功后待执行的返回。
 onUnload(() => {
 	unloaded = true
 	if (returnTimer !== null) clearTimeout(returnTimer)

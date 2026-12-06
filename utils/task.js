@@ -6,7 +6,7 @@ import { themeColors } from '@/common/theme.js'
 import { priorityColors } from '@/common/color-tokens.js'
 
 /**
- * 优先级颜色配置（与 App.vue 中的 CSS 变量保持同步）
+ * 优先级颜色配置，与生成的 CSS 变量共用同一份色板。
  * JS 侧使用此常量，CSS 侧使用 var(--priority-N-color / --priority-N-bg)
  */
 export const PRIORITY_COLORS = priorityColors
@@ -28,6 +28,10 @@ export const PRIORITY_OPTIONS = Object.entries(PRIORITY_MAP).map(([value, text])
 
 const imageExtension = /^(jpg|jpeg|png|gif|webp|bmp|svg)$/i
 
+/**
+ * 按附件扩展名判断是否属于支持的图片类型。
+ * @param {string} extension 不带点的文件扩展名，匹配时忽略大小写。
+ */
 export function isImageExtension(extension) {
 	return imageExtension.test(extension)
 }
@@ -65,6 +69,7 @@ export function getStatusText(status) {
  * @returns {string}
  */
 export function formatDeadline(deadline) {
+	// 没有截止日期时不显示标签。
 	if (!deadline) return ''
 	const date = new Date(deadline)
 	const today = new Date()
@@ -74,12 +79,13 @@ export function formatDeadline(deadline) {
 
 	const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24))
 
+	// 按日历日区分逾期、今天、明天和一周内的截止时间。
 	if (diffDays < 0) return `已逾期${Math.abs(diffDays)}天`
 	if (diffDays === 0) return '今天'
 	if (diffDays === 1) return '明天'
 	if (diffDays <= 7) return `${diffDays}天后`
 
-	// 超过7天显示具体日期
+	// 超过七天改用具体日期，仅在跨年时额外显示年份。
 	const month = date.getMonth() + 1
 	const day = date.getDate()
 	if (date.getFullYear() === today.getFullYear()) {
@@ -94,6 +100,7 @@ export function formatDeadline(deadline) {
  * @returns {boolean}
  */
 export function isOverdue(deadline) {
+	// 未设截止日期的任务不算逾期，已设置则按日比较。
 	if (!deadline) return false
 	const today = new Date()
 	today.setHours(0, 0, 0, 0)
@@ -108,12 +115,14 @@ export function isOverdue(deadline) {
  * @returns {string} 颜色值
  */
 export function getAvatarColor(name) {
+	// 无名用户使用当前主题主色，有名用户从固定色板选色。
 	if (!name) return themeColors.value.primary
 	const colors = [
 		'#f56a00', '#7265e6', '#ffbf00', '#00a2ae',
 		'#87d068', '#108ee9', '#722ed1', '#eb2f96'
 	]
 	let hash = 0
+	// 将姓名中的每个字符累积到哈希，保证相同姓名选到同一颜色。
 	for (let i = 0; i < name.length; i++) {
 		hash = name.charCodeAt(i) + ((hash << 5) - hash)
 	}
@@ -126,6 +135,7 @@ export function getAvatarColor(name) {
  * @returns {string}
  */
 export function getAvatarText(name) {
+	// 无名用户用问号占位，避免头像留空。
 	if (!name) return '?'
 	return name.substring(0, 1).toUpperCase()
 }

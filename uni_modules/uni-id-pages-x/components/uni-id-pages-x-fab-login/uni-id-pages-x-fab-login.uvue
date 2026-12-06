@@ -27,10 +27,12 @@
 		}
 	})
 
+	// 只展示当前方式之外且可用的入口，再按登录方式标识 id 生成图标和文案。
 	const servicesList = computed(() : Services[] => {
 		return loginTypes.filter((id: string) => id !== props.currentLoginType && (id === 'username' || id === 'smsCode' || isOAuthLoginType(id)))
 			.map((id: string) => {
 				const base = '/uni_modules/uni-id-pages-x/static/login/uni-fab-login/'
+				// 项目自带的密码和短信入口使用本地图标，第三方入口复用授权配置。
 				if (id === 'username') return { id, text: '账号登录', logo: base + 'user.png' }
 				if (id === 'smsCode') return { id, text: '短信验证码', logo: base + 'sms.png' }
 				return { id, text: getOAuthLoginText(id), logo: getOAuthLoginLogo(id) }

@@ -32,18 +32,26 @@
 	let active = true
 	let timer
 
+	// 提示当前仅支持 +86 手机号。
 	function chooseArea() { uni.showToast({ title: '当前支持 +86 手机号', icon: 'none' }) }
+	// 将短信验证码 code 和附加图形码 captcha 连同手机号交给外层认证流程。
 	function verify(code, captcha) { emit('input', { mobile: mobile.value, code, captcha }) }
+	// 收起短信验证码输入弹窗。
 	function hideCodeInput() { dialogRef.value?.hide() }
+	// 清空弹窗内的验证码供用户重新输入。
 	function clearCodeInput() { dialogRef.value?.clear() }
+	// 通知短信码弹窗显示或更新附加图形验证。
 	function requestCaptcha() { dialogRef.value?.requestCaptcha() }
+	// 倒计时结束后回到发送前的图形验证步骤，为重发做准备。
 	function resend() {
 		if (remaining.value) return
 		hideCodeInput()
 		captchaRef.value?.refresh(true)
 	}
+	// 校验号码和发送用图形码，发出短信并打开短信码输入弹窗。
 	async function sendSmsCode() {
 		if (sending) return
+		// 倒计时内复用已发出的短信，只重新打开输入弹窗。
 		if (remaining.value) return dialogRef.value?.show()
 		const number = mobile.value
 		if (!mobilePattern.test(number)) return fieldError(mobileRef.value, '请输入有效的11位手机号')
@@ -53,11 +61,13 @@
 		try {
 			const uniIdCo = uniCloud.importObject('uni-id-co', { customUI: true })
 			requireSuccess(await uniIdCo.sendSmsCode({ mobile: number, scene: props.scene, captcha: sendCaptcha.value }))
+			// 组件离开或切换号码后，旧请求结果不应再驱动当前弹窗。
 			if (!active || number !== mobile.value) return
 			uni.showToast({ title: '短信验证码已发送', icon: 'none' })
 		} catch (error) {
 			if (!active || number !== mobile.value) return
 			showError(error, '短信验证码发送失败')
+			// 未配置短信模板时进入现有测试模式，其他错误需要刷新图形码后重试。
 			if ((error?.errCode || error?.code) !== 'uni-id-invalid-sms-template-id') {
 				captchaRef.value?.refresh(true)
 				return
@@ -68,18 +78,21 @@
 		}
 		remaining.value = 60
 		captchaRef.value?.refresh()
+		// 按秒刷新重发倒计时，归零时释放定时器。
 		timer = setInterval(() => {
 			if (--remaining.value === 0) clearInterval(timer)
 		}, 1000)
 		dialogRef.value?.show()
 	}
 	watch(() => props.initialMobile, value => { mobile.value = value })
+	// 手机号更新后清理旧号码的发送状态，value 是用于判断能否聚焦图形码的新号码。
 	watch(mobile, value => {
 		if (remaining.value) captchaRef.value?.refresh()
 		clearInterval(timer)
 		remaining.value = 0
 		if (mobilePattern.test(value)) captchaRef.value?.setFocus(true)
 	})
+	// value 是当前发送用图形码，自动发送模式下填满且号码有效时通知外层。
 	watch(sendCaptcha, value => {
 		if (props.autoSend && value.length === 4 && mobilePattern.test(mobile.value)) emit('request')
 	})

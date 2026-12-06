@@ -13,11 +13,14 @@
 	const agreementsRef = ref(null)
 	const busy = ref(false)
 	usePageEnter(sendSmsCode)
+	// 在没有登录请求时先确认协议，再触发短信发送。
 	function sendSmsCode() {
 		if (busy.value) return
 		agreementsRef.value?.showPopupAgreements(() => smsCodeRef.value?.sendSmsCode())
 	}
+	// 经协议确认后，提交 params 中的手机号、短信码及可选图形码登录。
 	function login(params) {
+		// 弹窗确认可能晚于输入完成，发请求前再次检查登录锁。
 		agreementsRef.value?.showPopupAgreements(async () => {
 			if (busy.value) return
 			busy.value = true
@@ -27,6 +30,7 @@
 				smsCodeRef.value?.hideCodeInput()
 			} catch (error) {
 				busy.value = false
+				// 服务端要求附加验证时显示图形码，否则清空短信码供用户重输。
 				if (needsCaptcha(error)) smsCodeRef.value?.requestCaptcha()
 				else smsCodeRef.value?.clearCodeInput()
 				showError(error, '短信验证失败')

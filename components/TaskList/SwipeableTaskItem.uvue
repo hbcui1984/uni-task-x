@@ -52,6 +52,7 @@ let startOffset = 0
 let axis = ''
 let moved = false
 
+// 收起侧滑操作区，清除手势追踪和点击拦截状态。
 function resetSwipe() {
 	offsetX.value = 0
 	tracking.value = false
@@ -59,11 +60,14 @@ function resetSwipe() {
 	moved = false
 }
 
+// 开始追踪单指滑动，event 为提供起点坐标的触摸开始事件。
 function onTouchStart(event) {
 	// #ifdef WEB
+	// 桌面宽度下使用桌面交互，不启动侧滑。
 	if (uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET) return
 	// #endif
 	const point = event.touches[0]
+	// 忽略没有触点或多指触摸，避免错误记录手势起点。
 	if (!point || event.touches.length !== 1) return
 	startX = point.clientX
 	startY = point.clientY
@@ -73,27 +77,35 @@ function onTouchStart(event) {
 	tracking.value = true
 }
 
+// 根据触点位移更新任务卡片的横向偏移，event 为触摸移动事件。
 function onTouchMove(event) {
+	// 没有有效的手势起点或当前触点时，不更新卡片位置。
 	if (!tracking.value || !event.touches[0]) return
 	const dx = event.touches[0].clientX - startX
 	const dy = event.touches[0].clientY - startY
+	// 位移达到抖动阈值后才锁定方向，避免轻微移动触发侧滑。
 	if (!axis) {
 		if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return
 		axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
 		moved = true
 	}
+	// 仅横向手势移动卡片，并限制在操作区可展开的范围内。
 	if (axis === 'x') offsetX.value = Math.max(-actionsWidth, Math.min(0, startOffset + dx))
 }
 
+// 结束手势追踪，按横向位移决定展开、收起或恢复起始位置。
 function onTouchEnd() {
 	if (!tracking.value) return
 	tracking.value = false
+	// 纵向滚动和点击不改变操作区的展开状态。
 	if (axis !== 'x') return
 	const delta = offsetX.value - startOffset
+	// 超过阈值时按滑动方向展开或收起，否则恢复到手势开始前的位置。
 	if (Math.abs(delta) > props.threshold) offsetX.value = delta < 0 ? -actionsWidth : 0
 	else offsetX.value = startOffset
 }
 
+// 触摸被系统取消时恢复起始偏移，并拦截随后的点击。
 function onTouchCancel() {
 	if (!tracking.value) return
 	tracking.value = false
@@ -101,12 +113,16 @@ function onTouchCancel() {
 	moved = true
 }
 
+// 处理任务卡片的点击，正常点击时向父组件上报当前任务。
 function handleClick() {
+	// 吞掉滑动结束产生的点击，避免误入详情。
 	if (moved) { moved = false; return }
+	// 操作区已展开时，点击卡片只负责将其收起。
 	if (offsetX.value !== 0) { resetSwipe(); return }
 	emit('click', props.task)
 }
 
+// 收起操作区并上报任务操作，name 为要发送的事件名。
 function action(name) {
 	resetSwipe()
 	emit(name, props.task._id)

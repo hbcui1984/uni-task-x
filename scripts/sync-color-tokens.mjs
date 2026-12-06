@@ -3,6 +3,7 @@ import { applyEdits, modify } from 'jsonc-parser'
 import { fixedColorVariables, priorityColors, themes, themeVariables, uiColors } from '../common/color-tokens.js'
 
 const target = new URL('../common/_color-tokens.scss', import.meta.url)
+// 将每档 priority 的文字色 color 和底色 bg 展开为独立变量，供 Sass 和 CSS 共用。
 const priorityVariables = Object.entries(priorityColors).flatMap(([priority, { color, bg }]) => [
 	[`priority-${priority}-color`, color],
 	[`priority-${priority}-bg`, bg]
@@ -23,12 +24,15 @@ const result = [
 const pagesTarget = new URL('../pages.json', import.meta.url)
 const pages = readFileSync(pagesTarget, 'utf8')
 const defaultColors = { color: uiColors.textSecondary, selectedColor: themes.default.primary }
+// 在上一轮文本 source 上逐项应用 tabBar 的键 key 和色值 value，保留 JSONC 注释及其他配置。
 const nextPages = Object.entries(defaultColors).reduce((source, [key, value]) => {
 	return applyEdits(source, modify(source, ['tabBar', key], value, {}))
 }, pages)
 
+// 对比色板生成的 Sass 和页面配置，只处理与目标内容有差异的文件。
 for (const [file, content] of [[target, result], [pagesTarget, nextPages]]) {
 	if (existsSync(file) && readFileSync(file, 'utf8') === content) continue
+	// 检查模式仅报告差异并设置失败状态，普通同步模式才写盘。
 	if (process.argv.includes('--check')) {
 		console.error(`${file.pathname.split('/').pop()} 与色板不一致，请运行 npm run theme:sync`)
 		process.exitCode = 1

@@ -77,12 +77,15 @@
 		return nickname.value.trim().length > 0
 	})
 
+	// options 可从路由指定是否隐藏登录管理入口，未指定时默认展示。
 	onLoad((options : OnLoadOptions) => {
 		const value = options["showLoginManage"]
 		showLoginManage.value = value == null ? true : value == "true"
 	})
+	// 每次回到资料页时重新读取密码设置状态，使修改密码后的入口提示及时更新。
 	onPageShow(async () => {
 		hasPassword.value = false
+		// 未登录时维持默认状态，不发起账号资料查询。
 		if (!state.isLogin) return
 		try {
 			const co = uniCloud.importObject('uni-id-co', { customUI: true })
@@ -93,9 +96,12 @@
 			showError(error, '未能读取账号信息')
 		}
 	})
+	// 前往项目自定义的密码设置或修改页。
 	function changePassword() { uni.navigateTo({ url: '/pages/ucenter/change-password' }) }
+	// 打开实名认证页查看状态或开始认证。
 	function openRealname() { uni.navigateTo({ url: '/uni_modules/uni-id-pages-x/pages/userinfo/realnameAuth/realnameAuth' }) }
 
+	// 已登录时进入昵称编辑页，否则先打开登录页。
 	function setNickname() {
 		if (!isLogin.value) return login()
 		uni.navigateTo({
@@ -103,6 +109,7 @@
 		})
 	}
 
+	// 已登录时进入手机号绑定页，否则先打开登录页。
 	function bindmobile() {
 		if (!isLogin.value) return login()
 		uni.navigateTo({
@@ -110,16 +117,19 @@
 		})
 	}
 
+	// 打开账号注销说明与确认页。
 	function deactivate() {
 		uni.navigateTo({
 			url: "/uni_modules/uni-id-pages-x/pages/userinfo/deactivate/deactivate"
 		})
 	}
 
+	// 调用统一退出流程清除当前会话。
 	function logout() {
 		doLogout()
 	}
 
+	// 打开认证模块登录页。
 	function login() {
 		uni.navigateTo({
 			url: "/uni_modules/uni-id-pages-x/pages/login/login"

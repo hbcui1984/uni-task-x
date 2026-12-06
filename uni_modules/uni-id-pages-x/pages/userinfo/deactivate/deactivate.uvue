@@ -17,10 +17,12 @@
 	const closing = ref(false)
 	const words = '注销成功后，各设备上的登录会失效。账号资料、登录凭据和第三方账号绑定将从账号记录中清除，你会退出所加入的项目。\n\n你发表的评论将不再显示，部分评论原始记录、团队任务、审计记录、设备记录和云存储文件仍会保留。\n\n若你是某个项目的唯一有效管理员，请先指定其他管理员或删除项目，已归档项目也需要处理。'
 
+	// 退出注销说明页，返回上一页。
 	function cancel() {
 		uni.navigateBack()
 	}
 
+	// 征求最终确认，确认后提交账号注销并清理本机登录状态。
 	function nextStep() {
 		if (closing.value) return
 		uni.showModal({
@@ -28,6 +30,7 @@
 			cancelText: "返回",
 			confirmText: "确定",
 			confirmColor: themeColors.value.primary,
+			// e 是确认弹窗的交互结果，只在用户确认且没有注销请求在途时提交。
 			success: async (e) => {
 				if (!e.confirm || closing.value) return
 				closing.value = true
@@ -35,6 +38,7 @@
 					const uniIdCo = uniCloud.importObject('uni-id-co', { customUI: true })
 					const res = await uniIdCo.closeAccount<CloseAccountResponse>()
 					if (res.errCode !== 0) throw res
+					// 注销成功已撤销服务端会话，因此退出流程只需清理本机并跳转。
 					await logout(true)
 				} catch (error) {
 					closing.value = false

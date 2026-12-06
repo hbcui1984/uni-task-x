@@ -27,13 +27,17 @@
 	const passwordRef = ref(null)
 	const captchaRef = ref(null)
 	usePageEnter(resetPassword)
+	// query 提供预填邮箱和锁定标记，应先验证地址再决定能否编辑。
 	onLoad(query => {
 		email.value = query?.email || query?.emailNumber || ''
 		locked.value = emailPattern.test(email.value) && ['1', 'true'].includes(String(query?.lock))
 	})
+	// 聚焦无效的邮箱字段并提示地址格式要求。
 	function invalidEmail() { return fieldError(emailRef.value, '请输入有效的邮箱地址') }
+	// 校验邮箱、验证码和新密码，提交邮箱重置请求并引导用户返回登录。
 	async function resetPassword() {
 		if (busy.value) return
+		// 按表单顺序校验，图形验证码仅在已启用时必填。
 		const address = email.value.trim()
 		if (!emailPattern.test(address)) return invalidEmail()
 		if (!/^\d{6}$/.test(code.value)) return fieldError(codeRef.value, '请输入6位邮箱验证码')
@@ -46,6 +50,7 @@
 			passwordResetSuccess()
 		} catch (error) {
 			busy.value = false
+			// 已显示图形码就刷新，否则在服务端要求时首次显示并聚焦。
 			if (needCaptcha.value) captchaRef.value?.refresh(true)
 			else if (needsCaptcha(error)) {
 				needCaptcha.value = true

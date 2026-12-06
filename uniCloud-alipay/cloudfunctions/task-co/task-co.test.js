@@ -5,12 +5,15 @@ const COMMENT = 'task-co-test-comment'
 const ATTACHMENT = { fileID: 'cloud://fixture-space/notes.txt', url: 'cloud://fixture-space/notes.txt',
   name: 'notes.txt', path: '/tmp/notes.txt', extname: 'txt', size: 0 }
 
+/** 获取名为 name 的集合测试替身。 */
 const collection = name => uniCloudTest.db.collection(name)
 
+/** 构造测试用的 JSON POST 请求，path 是方法路径，body 是字符串或字节缓冲请求体。 */
 function http(path, body) {
   return { path, method: 'POST', headers: { 'content-type': 'application/json' }, body }
 }
 
+/** 为模拟用户签发离线测试令牌，并让账号查询返回持有令牌的记录。 */
 async function mockLogin() {
   const users = collection('uni-id-users')
   users.get.mockImplementation(query => ({ data: query.doc === UID ? [{ _id: UID, role: ['admin'] }] : [] }))
@@ -27,10 +30,12 @@ async function mockLogin() {
   return { token: result.newToken.token }
 }
 
+/** 配置项目查询的模拟结果，fields 指定名册等项目字段。 */
 function mockProject(fields = { managers: [], members: [UID] }) {
   collection('opendb-projects').get.mockResolvedValue({ data: [{ _id: PROJECT, ...fields }] })
 }
 
+/** 配置任务查询的模拟结果，fields 覆盖任务快照中的默认字段。 */
 function mockTask(fields = {}) {
   collection('opendb-task').get.mockResolvedValue({ data: [{
     _id: TASK, project_id: PROJECT, title: '测试任务', status: 2, ...fields
@@ -47,10 +52,12 @@ test('缺少登录凭据时在数据库查询之前拒绝调用', async () => {
   expect(collection('opendb-projects').get).not.toHaveBeenCalled()
 })
 
+// 注册已登录用户的任务写入、动态查询和业务校验用例。
 describe('task-co 本地权限和参数校验', () => {
   let auth
   let client
 
+  // 用独立令牌和默认项目、任务快照初始化每个用例。
   beforeEach(async () => {
     auth = await mockLogin()
     client = uniCloudTest.importObject('task-co', auth)
@@ -73,6 +80,7 @@ describe('task-co 本地权限和参数校验', () => {
   })
 
   test('拒绝格式错误、非对象及超长 URL 化请求体', async () => {
+    // 遍历缺失、解析失败、类型错误和超过字节限制的请求体。
     for (const body of [null, '{', '[]', 'null', JSON.stringify({ content: '文'.repeat(25000) })]) {
       expect(await uniCloudTest.triggerHttp('task-co', http('/updateTask', body), auth)).toMatchObject({ errCode: 'PARAM_ERROR' })
     }
@@ -86,6 +94,7 @@ describe('task-co 本地权限和参数校验', () => {
     const content = '😀'.repeat(10000)
     expect(await client.addTask({ project_id: PROJECT, title, content, deadline: 0 })).toMatchObject({ errCode: 0 })
     expect(tasks.add).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ title, content, deadline: 0 }) }))
+    // 标题和正文分别超出一个码元，三个入口都应在写入前拒绝。
     for (const fields of [{ title: `${title}字` }, { content: `${content}字` }]) {
       expect(await client.addTask({ project_id: PROJECT, title, ...fields })).toMatchObject({ errCode: 'PARAM_ERROR' })
       expect(await client.updateTask({ id: TASK, ...fields })).toMatchObject({ errCode: 'PARAM_ERROR' })
@@ -109,6 +118,7 @@ describe('task-co 本地权限和参数校验', () => {
   test('空更新和相同值不写任务或日志，也不重新校验存量关联', async () => {
     mockTask({ title: '旧'.repeat(210), content: '旧'.repeat(20100), priority: 0, order: 0,
       deadline: 0, group_id: 'former-group', assignee: 'former-user', completion_uid: UID })
+    // 分别省略字段和重提交同值，两种情况都应跳过写入及旧引用校验。
     for (const fields of [{}, { status: 2, priority: 0, order: 0, deadline: 0, group_id: 'former-group', assignee: 'former-user' }]) {
       expect(await client.updateTask({ id: TASK, ...fields })).toMatchObject({ errCode: 0, data: { task_id: TASK } })
     }
@@ -141,6 +151,7 @@ describe('task-co 本地权限和参数校验', () => {
       () => client.addComment({ task_id: TASK, content: '测试评论' }),
       () => client.deleteComment({ comment_id: COMMENT })
     ]
+    // 对每个入口应用同一个非成员身份并检查统一的拒绝结果。
     for (const call of cases) expect(await call()).toMatchObject({ errCode: 'PERMISSION_DENIED' })
     expect(collection('opendb-task').update).not.toHaveBeenCalled()
     expect(collection('opendb-task').remove).not.toHaveBeenCalled()
@@ -178,6 +189,7 @@ describe('task-co 本地权限和参数校验', () => {
       [[{ ...ATTACHMENT, name: '字'.repeat(513) }], '附件 name 无效'],
       [[{ ...ATTACHMENT, path: {} }], '附件 path 无效']
     ]
+    // 逐个断言附件输入与错误提示的对应关系，确保先完成参数校验。
     for (const [input, errMsg] of cases) {
       expect(await client.appendAttachments(TASK, input)).toMatchObject({ errCode: 'PARAM_ERROR', errMsg })
     }
@@ -187,8 +199,8 @@ describe('task-co 本地权限和参数校验', () => {
   })
 
   test('事务不可用时保持状态与日志都未写入', async () => {
-    // 官方 unittest 运行时不支持事务。全部有效更新均失败，任务与日志均不写入。
     mockTask({ title: '旧'.repeat(210), content: '旧'.repeat(20100), priority: 1, order: 1, deadline: 100 })
+    // 离线单测运行时不支持事务，逐组验证本可生效的变更均不会单独写入。
     for (const fields of [{ status: 0 }, { status: 2, priority: 0, order: 0, deadline: null }, { status: 0, content: '' }]) {
       expect(await client.updateTask({ id: TASK, ...fields })).toMatchObject({
         errCode: 'UPDATE_TASK_FAILED', errMsg: '任务更新失败'
@@ -215,6 +227,7 @@ describe('task-co 本地权限和参数校验', () => {
 
   test('用户动态列表与总数共用项目成员、用户和时间条件', async () => {
     const logs = collection('opendb-task-logs').aggregate
+    // stages 是实际提交的聚合阶段，按是否分组分别返回总数和列表样例。
     logs.mockImplementation(({ stages }) => ({ data: stages.some(stage => stage.group)
       ? [{ total: 3 }]
       : [{ _id: 'test-log', user: { _id: 'another-user' }, project: { _id: PROJECT } }] }))

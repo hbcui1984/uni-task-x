@@ -49,11 +49,13 @@ const oauthLoginConfigs = [
 
 let oauthLoginPending = false
 
+// 按登录方式标识 type 查找授权配置，未匹配时返回 null。
 function getOAuthLoginConfig(type : string) : OAuthLoginConfig | null {
 	const matched = oauthLoginConfigs.find((item) : boolean => item.id == type)
 	return matched == null ? null : matched
 }
 
+// 判断登录方式 type 能否作为第三方授权入口，Web 微信还需配置适用的 AppID。
 export function isOAuthLoginType(type : string) : boolean {
 	// #ifdef WEB
 	if (type === 'weixin') return webWeixinAppId(config.appid?.weixin) !== ''
@@ -61,26 +63,31 @@ export function isOAuthLoginType(type : string) : boolean {
 	return getOAuthLoginConfig(type) != null
 }
 
+// 获取登录方式 type 在登录方式列表中的说明文字。
 export function getOAuthLoginText(type : string) : string {
 	const config = getOAuthLoginConfig(type)
 	return config == null ? '' : config.text
 }
 
+// 获取登录方式 type 对应的主按钮文案。
 export function getOAuthLoginButtonText(type : string) : string {
 	const config = getOAuthLoginConfig(type)
 	return config == null ? '' : config.buttonText
 }
 
+// 获取登录方式 type 在入口列表中使用的小图标路径。
 export function getOAuthLoginLogo(type : string) : string {
 	const config = getOAuthLoginConfig(type)
 	return config == null ? '' : config.logo
 }
 
+// 获取登录方式 type 在主面板中使用的大图标路径。
 export function getOAuthLoginLargeLogo(type : string) : string {
 	const config = getOAuthLoginConfig(type)
 	return config == null ? '' : config.largeLogo
 }
 
+// 把授权失败提示 title 显示给用户。
 function showOAuthError(title : string) {
 	uni.showToast({
 		title,
@@ -89,6 +96,7 @@ function showOAuthError(title : string) {
 	})
 }
 
+// 检查当前平台是否提供标识为 provider 的原生授权能力。
 function isProviderAvailable(provider : string) : boolean {
 	// 微信小程序通过微信运行时提供登录能力，不支持 getProviderSync。
 	// #ifdef MP-WEIXIN
@@ -114,10 +122,12 @@ function isProviderAvailable(provider : string) : boolean {
 	// #endif
 }
 
+// 将平台授权回执 loginResult 转成登录方式 type 的云端入参，缺少凭证时提示并返回 null。
 function buildUniIdLoginParams(type : string, loginResult : any) : Record<string, any> | null {
 	const params : Record<string, any> = {}
 	const loginResultString = JSON.stringify(loginResult)!
 	const loginResultObject = JSON.parse(loginResultString) as any
+	// Apple 使用身份令牌，且只有授权回执提供姓名时才携带昵称。
 	if (type == 'apple') {
 		const appleInfo = loginResultObject.appleInfo as any
 		const identityToken = appleInfo == null ? null : appleInfo.identityToken
@@ -137,6 +147,7 @@ function buildUniIdLoginParams(type : string, loginResult : any) : Record<string
 
 	const code = loginResultObject.code
 	console.log('[uni-id-pages-x][oauth] ' + type + ' code before uni-id-co', 'hasCode', code != null && code != '', 'codeLength', code == null ? 0 : code.length)
+	// 微信、华为等授权入口需要平台返回的授权码。
 	if (code == null || code == '') {
 		showOAuthError('未获取到授权code')
 		return null
@@ -146,6 +157,7 @@ function buildUniIdLoginParams(type : string, loginResult : any) : Record<string
 	return params
 }
 
+// 按第三方登录方式 type 选择云对象方法，params 携带对应平台授权凭证。
 function callUniIdOAuthLogin(type : string, params : Record<string, any>) : Promise<any> {
 	const code = params.code
 	const identityToken = params.identityToken
@@ -165,13 +177,17 @@ function callUniIdOAuthLogin(type : string, params : Record<string, any>) : Prom
 }
 
 // #ifdef APP-ANDROID || APP-IOS
+// 使用运营商本机号码授权换取应用会话，结束时关闭原生授权界面。
 async function loginByCarrier() {
 	const manager = uni.getUniVerifyManager()
+	// 无法使用运营商能力时交由外层提示，已有有效预登录结果时可直接拉起授权。
 	if (manager == null) throw new Error('当前设备无法获取本机号码，请使用短信登录')
 	if (!manager.isPreLoginValid()) {
+		// 用 resolve 和 reject 将预登录的成功、失败回执转成可等待的结果。
 		await new Promise<void>((resolve, reject) => manager.preLogin({ success: () => resolve(), fail: reject }))
 	}
 	try {
+		// success 接收运营商授权凭证，fail 将用户取消或授权失败交给外层处理。
 		const result = await new Promise<UniVerifyManagerLoginSuccess>((success, fail) => manager.login({
 			uniVerifyStyle: { fullScreen: true, logoPath: '/static/logo.png', loginBtnText: '本机号码一键登录' }, success, fail
 		}))
@@ -182,21 +198,26 @@ async function loginByCarrier() {
 }
 // #endif
 
+// 发起 type 指定的第三方登录，原生授权完成后返回云端结果，入口受限或跳转时可能返回空对象。
 export function loginByOAuth(type : string) : Promise<any> {
 	const oauthConfig = getOAuthLoginConfig(type)
+	// 用 resolve 将 Web 跳转、原生回调和云对象请求的结果统一交回调用方。
 	return new Promise((resolve) => {
+		// 防止连续点击发起第二次授权。
 		if (oauthLoginPending) {
 			console.log('[uni-id-pages-x][oauth] ignore duplicate login request', type)
 			resolve({})
 			return
 		}
 
+		// 未配置的登录方式无法确定授权提供方。
 		if (oauthConfig == null) {
 			showOAuthError('不支持此登录方式')
 			resolve({})
 			return
 		}
 
+		// 当前登录场景仍待用户确认协议时，不发起第三方授权。
 		if (state.pendingAgreements) {
 			showOAuthError('你未同意隐私政策协议')
 			resolve({})
@@ -204,6 +225,7 @@ export function loginByOAuth(type : string) : Promise<any> {
 		}
 
 		// #ifdef WEB
+		// Web 微信先离开页面授权，回跳由登录页接管。
 		if (type === 'weixin') {
 			try { startWebWeixin(config.appid?.weixin) } catch (error) { showOAuthError((error as any).message) }
 			resolve({})
@@ -211,18 +233,22 @@ export function loginByOAuth(type : string) : Promise<any> {
 		}
 		// #endif
 		// #ifdef APP-ANDROID || APP-IOS
+		// 本机号码登录走运营商专用管理器，并在成功或失败后释放登录锁。
 		if (type === 'univerify') {
 			oauthLoginPending = true
+			// result 是运营商凭证换取的云端登录结果，先同步本地会话再返回。
 			loginByCarrier().then((result: any) => {
 				loginSuccess(result)
 				resolve(result)
 			}).catch((err: any) => {
+				// err 是本机号码登录失败的原因，缺少明确信息时引导改用短信。
 				showOAuthError(err.errMsg || err.message || '一键登录失败，请使用短信登录')
 				resolve({})
 			}).finally(() => { oauthLoginPending = false })
 			return
 		}
 		// #endif
+		// 原生模块未安装或平台不支持时，不显示登录加载提示。
 		if (!isProviderAvailable(oauthConfig.provider)) {
 			showOAuthError(oauthConfig.text + '未配置或当前平台不支持')
 			resolve({})
@@ -236,6 +262,7 @@ export function loginByOAuth(type : string) : Promise<any> {
 			mask: false
 		})
 
+		// 平台授权成功后将回执 loginResult 换成应用会话，并处理凭证解析与请求失败。
 		const loginSuccessCallback = (loginResult : any) : void => {
 			console.log('[uni-id-pages-x][oauth] uni.login success')
 			let params : Record<string, any> | null = null
@@ -249,6 +276,7 @@ export function loginByOAuth(type : string) : Promise<any> {
 				resolve({ "errMsg": '解析登录返回结果失败' })
 				return
 			}
+			// 凭证转换已给出提示，结束本次尝试且不请求云端。
 			if (params == null) {
 				oauthLoginPending = false
 				uni.hideLoading()
@@ -264,10 +292,12 @@ export function loginByOAuth(type : string) : Promise<any> {
 						oauthLoginPending = false
 						uni.hideLoading()
 					})
+					// 云对象结果 res 用于验证和恢复本地会话，再返回给调用方。
 					.then((res : any) : void => {
 						loginSuccess(res)
 						resolve(res)
 					})
+					// 云对象错误 err 统一显示提示，并保留错误码与描述供调用方处理。
 					.catch((err : any | null) : void => {
 						const error = err as UniCloudError
 						console.error('[uni-id-pages-x][oauth] uni-id-co login error', error)
@@ -284,6 +314,7 @@ export function loginByOAuth(type : string) : Promise<any> {
 			}
 		}
 
+		// 平台授权失败时释放登录锁，用失败回执 err 提示用户并结束本次尝试。
 		const loginFailCallback = (err : LoginFail) : void => {
 			console.log('[uni-id-pages-x][oauth] uni.login fail', err)
 			oauthLoginPending = false
@@ -292,6 +323,7 @@ export function loginByOAuth(type : string) : Promise<any> {
 			resolve({ "errCode": err.errCode, "errMsg": err.errMsg })
 		}
 
+		// 分别传入平台 API 支持的提供方字面量，并共用成功和失败处理。
 		if (oauthConfig.provider == 'weixin') {
 			uni.login({
 				provider: 'weixin',

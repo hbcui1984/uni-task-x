@@ -38,13 +38,18 @@
 	const codeRef = ref(null)
 	const agreementsRef = ref(null)
 	usePageEnter(register)
+	// 邮箱格式不符时提示并聚焦账号字段。
 	function invalidEmail() { return fieldError(accountRef.value, '请输入有效的邮箱地址') }
+	// 在邮箱和用户名注册入口间替换当前页，保留认证回跳目标。
 	function switchRegistration() { openAuthPage(byEmail.value ? 'register/register' : 'register/register-by-email', true) }
+	// 按当前注册模式校验表单，确认协议后创建账号并完成登录。
 	function register() {
 		if (busy.value) return
+		// 管理员注册仅对显式开启该功能的应用开放。
 		if (admin.value && !isAdmin) return showError(null, '当前应用未启用管理员注册')
 		const name = account.value.trim()
 		const nick = nickname.value.trim()
+		// 邮箱注册验证地址，用户名入口不接受纯数字或规则以外的字符。
 		if (byEmail.value) {
 			if (!emailPattern.test(name)) return invalidEmail()
 		} else if (!/^[a-zA-Z0-9_-]+$/.test(name) || /^\d+$/.test(name)) {
@@ -52,8 +57,10 @@
 		}
 		if (nick && (nick.includes('@') || /^\d+$/.test(nick) || nick.length > 100)) return fieldError(nicknameRef.value, '昵称不能含@、为纯数字或超过100个字符')
 		if (!passwordRef.value?.validate()) return
+		// 邮箱注册提供邮箱码，普通用户名注册提供图形码，管理员入口不检查这两项。
 		if (byEmail.value && !/^\d{6}$/.test(code.value)) return fieldError(codeRef.value, '请输入6位邮箱验证码')
 		if (!byEmail.value && !admin.value && captcha.value.length !== 4) return fieldError(captchaRef.value, '请输入4位图形验证码')
+		// 协议放行后再次检查提交锁，再为具体注册入口组装所需参数。
 		agreementsRef.value?.showPopupAgreements(async () => {
 			if (busy.value) return
 			busy.value = true
@@ -62,6 +69,7 @@
 				const payload = { password: password.value }
 				if (nick) payload.nickname = nick
 				let result
+				// 三种注册模式使用不同的云对象方法和校验凭证。
 				if (byEmail.value) result = await uniIdCo.registerUserByEmail({ ...payload, email: name, code: code.value })
 				else if (admin.value) result = await uniIdCo.registerAdmin({ ...payload, username: name })
 				else result = await uniIdCo.registerUser({ ...payload, username: name, captcha: captcha.value })

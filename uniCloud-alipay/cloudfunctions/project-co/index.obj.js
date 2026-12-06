@@ -32,11 +32,13 @@ const USERS = 'uni-id-users'
 const PROJECTS = 'opendb-projects'
 const activeStatus = dbCmd.or([{ status: 0 }, { status: dbCmd.exists(false) }])
 
+/** 在名册事务中执行 work。errCode 和 errMsg 用于返回事务执行异常时的业务错误。 */
 async function withRosterTransaction(work, errCode, errMsg) {
 	let transaction
 	try {
 		transaction = await db.startTransaction()
 		const result = await work(transaction)
+		// 业务失败也要回滚，包括在校验期间写入的账号名册版本。
 		if (result.errCode === 0) await transaction.commit()
 		else await transaction.rollback()
 		return result
@@ -48,10 +50,12 @@ async function withRosterTransaction(work, errCode, errMsg) {
 	}
 }
 
+/** 在事务 transaction 中校验账号 uid 仍可用，并写入名册版本以协调与注销的并发操作。 */
 async function lockActiveUser(transaction, uid) {
 	const ref = transaction.collection(USERS).doc(uid)
 	const { data } = await ref.get()
 	const user = Array.isArray(data) ? data[0] : data
+	// 兼容没有状态字段的旧账号，其余非正常状态不可加入名册。
 	if (!user || (user.status !== undefined && user.status !== 0)) return false
 	// 与注销写同一文档，使并发创建或授予角色产生写冲突。
 	const result = await ref.update({ project_roster_revision: dbCmd.inc(1) })
@@ -59,11 +63,13 @@ async function lockActiveUser(transaction, uid) {
 	return true
 }
 
+/** 在 transaction 中调整项目 projectId 的名册。uid 是操作者，userId 是目标账号，operation 指定添加、提升或降级。 */
 async function writeRoster(transaction, projectId, uid, userId, operation) {
 	if (!await lockActiveUser(transaction, userId)) return { errCode: 'USER_UNAVAILABLE', errMsg: '该账号不可用' }
 	const ref = transaction.collection(PROJECTS).doc(projectId)
 	const { data } = await ref.get()
 	const project = Array.isArray(data) ? data[0] : data
+	// 以事务读到的名册复核操作者权限，并阻止重复添加现有成员。
 	if (!isProjectManager(project, uid)) return { errCode: 'PERMISSION_DENIED', errMsg: '仅项目管理员可执行此操作' }
 	if (operation === 'add' && isProjectMember(project, userId)) {
 		return { errCode: 'ALREADY_MEMBER', errMsg: '该用户已经是项目成员' }
@@ -71,10 +77,12 @@ async function writeRoster(transaction, projectId, uid, userId, operation) {
 	const managers = Array.isArray(project.managers) ? project.managers : []
 	const members = Array.isArray(project.members) ? project.members : []
 	const changes = {}
+	// 提升时从成员名单转入管理员名单，降级时做反向调整。
 	if (operation === 'promote') {
 		if (!managers.includes(userId)) changes.managers = dbCmd.addToSet(userId)
 		if (members.includes(userId)) changes.members = dbCmd.pull(userId)
 	} else {
+		// 普通成员名单缺失时直接初始化，降级时同步撤下原管理员角色。
 		if (!members.includes(userId)) changes.members = Array.isArray(project.members) ? dbCmd.addToSet(userId) : dbCmd.set([userId])
 		if (operation === 'demote' && managers.includes(userId)) changes.managers = dbCmd.pull(userId)
 	}
@@ -89,20 +97,24 @@ const inviteProjectFields = {
 	managers: true, members: true, invite_code_expires: true
 }
 
+/** 统一返回邀请码不可用的结果。 */
 function invalidInvite() {
 	return { errCode: 'INVITE_INVALID', errMsg: '邀请码无效或已过期' }
 }
 
+/** 将受邀项目 project 的可公开字段及调用者角色 role 整理成返回结果。 */
 function inviteResult(project, role) {
 	const data = { _id: project._id, name: project.name, role }
 	if (typeof project.description === 'string') data.description = project.description
 	return { errCode: 0, data }
 }
 
+/** 用标准化后的邀请码 code 构造未归档项目的匹配条件。 */
 function activeInvite(code) {
 	return { invite_code: code, archived: dbCmd.in([false, null]) }
 }
 
+/** 查找邀请码 code 唯一匹配的有效项目，无法确认时返回空结果。 */
 async function findInviteProject(code) {
 	const { data } = await db.collection('opendb-projects').where({
 		...activeInvite(code), invite_code_expires: dbCmd.gt(Date.now())
@@ -110,16 +122,19 @@ async function findInviteProject(code) {
 	// 同时有效的重码不可用于选择项目。
 	if (data.length !== 1) return null
 	const project = data[0]
+	// 复核返回文档的关键字段和有效期，避免使用异常或刚过期的记录。
 	if (typeof project._id !== 'string' || !project._id || typeof project.name !== 'string') return null
 	if (project.archived != null && project.archived !== false) return null
 	if (!Number.isSafeInteger(project.invite_code_expires) || project.invite_code_expires <= Date.now()) return null
 	return project
 }
 
+/** 为用户 uid 扣减一次邀请码尝试额度，需要时创建或重置计数窗口。 */
 async function consumeInviteAttempt(uid) {
 	// 独立服务端集合，使用 uid 作为唯一 _id，两个邀请码接口共用额度。
 	const limits = db.collection('project-invite-rate-limits')
 	const now = Date.now()
+	/** 仅在当前窗口有效且仍有额度时原子递增计数。 */
 	const consume = async () => {
 		const { updated } = await limits.where({
 			_id: uid, window_end: dbCmd.gt(now), attempts: dbCmd.lt(INVITE_ATTEMPT_LIMIT)
@@ -129,6 +144,7 @@ async function consumeInviteAttempt(uid) {
 	if (await consume()) return true
 
 	const nextWindow = { window_end: now + INVITE_WINDOW_MS, attempts: 1 }
+	/** 读取当前用户的计数窗口，用于判断是否应创建或重置。 */
 	const readBucket = async () => {
 		const { data } = await limits.doc(uid).field({ window_end: true, attempts: true }).get()
 		return data[0]
@@ -145,6 +161,7 @@ async function consumeInviteAttempt(uid) {
 			if (!bucket) throw e
 		}
 	}
+	// 旧窗口到期后仅允许首个命中旧记录的请求重置，活跃窗口用尽则直接拒绝。
 	if (bucket.window_end <= now) {
 		const { updated } = await limits.where({ _id: uid, window_end: dbCmd.lte(now) }).update(nextWindow)
 		if (updated === 1) return true
@@ -154,13 +171,16 @@ async function consumeInviteAttempt(uid) {
 	return consume()
 }
 
+/** 为账号 uid 兑现邀请码 code，将其加入最初匹配的项目 project。 */
 async function joinInviteProject(project, code, uid) {
 	const agg = dbCmd.aggregate
 	// 支付宝云 SDK 会把 JavaScript Date 序列化为字符串，需在数据库内构造日期。
 	const now = agg.subtract(['$$NOW', agg.dateFromString({ dateString: '1970-01-01T00:00:00.000Z' })])
 	let current = project
+	// 条件写入失配后复核邀请码与角色，仅在旧名单被并发初始化时重试。
 	while (true) {
 		const membersAreNull = current.members === null
+		// 使用 transaction 在同一事务中确认账号有效，按邀请码和项目的当前状态条件写入。
 		const result = await withRosterTransaction(async transaction => {
 			if (!await lockActiveUser(transaction, uid)) return invalidInvite()
 			const { updated } = await transaction.collection(PROJECTS).where(dbCmd.and([
@@ -191,6 +211,7 @@ async function joinInviteProject(project, code, uid) {
 	}
 }
 
+/** 为用户 uid 处理原始邀请码 rawCode，join 决定仅预览还是尝试加入。 */
 async function useInvite(uid, rawCode, join) {
 	if (typeof uid !== 'string' || !uid.trim()) throw { errCode: 'TOKEN_INVALID', errMsg: '无效的token' }
 	const code = typeof rawCode === 'string' && rawCode.length <= 64 ? rawCode.replace(/\s+/g, '') : ''
@@ -198,12 +219,14 @@ async function useInvite(uid, rawCode, join) {
 	const inviteCode = code.toUpperCase()
 
 	try {
+		// 预览和加入共用尝试额度，先扣减再查询项目。
 		if (!await consumeInviteAttempt(uid)) {
 			return { errCode: 'INVITE_RATE_LIMITED', errMsg: '邀请码尝试次数过多，请稍后再试' }
 		}
 		const project = await findInviteProject(inviteCode)
 		if (!project) return invalidInvite()
 		const role = getProjectRole(project, uid)
+		// 只有加入请求且调用者尚无项目角色时才写入名册。
 		return join && !role ? await joinInviteProject(project, inviteCode, uid) : inviteResult(project, role)
 	} catch (e) {
 		return { errCode: 'INVITE_UNAVAILABLE', errMsg: '邀请码服务暂不可用，请稍后再试' }
@@ -268,18 +291,22 @@ module.exports = {
 		this.userInfo = { uid: payload.uid }
 	},
 
+	/** 用邀请码 code 预览项目和当前用户的角色。 */
 	async getInviteProject(code) {
 		return useInvite(this.userInfo?.uid, code, false)
 	},
 
+	/** 用邀请码 code 加入项目，已有角色时直接返回。 */
 	async joinByInviteCode(code) {
 		return useInvite(this.userInfo?.uid, code, true)
 	},
 
+	/** 创建项目并将当前账号设为首任管理员。data 提供项目名称。 */
 	async createProject(data) {
 		const name = typeof data?.name === 'string' ? data.name.trim() : ''
 		if (name.length < 2 || name.length > 50) return { errCode: 'PARAM_ERROR', errMsg: '项目名称须为2至50个字符' }
 		const uid = this.userInfo.uid
+		// 在 transaction 中确认创建者有效，再写入带首任管理员的项目。
 		return withRosterTransaction(async transaction => {
 			if (!await lockActiveUser(transaction, uid)) return { errCode: 'USER_UNAVAILABLE', errMsg: '该账号不可用' }
 			const { id } = await transaction.collection(PROJECTS).add({ name, managers: [uid], members: [], archived: false })
@@ -289,17 +316,15 @@ module.exports = {
 	},
 
 	/**
-	 * 获取所有用户及其在项目中的成员状态
+	 * 供项目管理员查询活跃账号（`status` 为 0 或未设置），并标记各账号在指定项目中的成员身份。
 	 *
-	 * 功能说明：
-	 * - 用于成员管理页面，展示所有用户并标记其项目角色
-	 * - 返回用户列表，每个用户包含是否已加入项目、角色信息
-	 *
-	 * @param {string} pid - 项目ID
-	 * @returns {Object} 返回结果
-	 * @returns {string[]} returns.members - 普通成员ID数组
-	 * @returns {Array} returns.userList - 用户列表，包含 _id, nickname, join_project, role_in_project
-	 * @throws {Object} PERMISSION_DENIED - 非项目管理员无权访问
+	 * @param {string} pid - 要查询成员身份的项目 ID，必填。
+	 * @returns {Promise<Object>} 成功时返回 `members` 和 `userList`。
+	 * `members` 是项目普通成员名单中的活跃账号 ID 数组。
+	 * `userList` 包含活跃账号的 `_id`、`nickname`、`join_project`（是否已加入）和
+	 * `role_in_project`（`管理员`、`成员` 或未加入时的 `null`）。无活跃账号时两个数组均为空。
+	 * `pid` 为空时返回 `{ errCode: 'PARAM_IS_NULL', errMsg }`。
+	 * 项目不存在或调用者不是项目管理员时返回 `{ errCode: 'PERMISSION_DENIED', errMsg }`。
 	 */
 	async getAllUsersWithMemberStatus(pid) {
 		if (!pid) {
@@ -315,7 +340,7 @@ module.exports = {
 		const projectData = check.project
 		const members = Array.isArray(projectData.members) ? projectData.members : []
 
-		// 获取所有用户
+		// 获取可加入项目的活跃用户，排除已注销等不可用账号。
 		const users = await db.collection(USERS).where(activeStatus).field({
 			_id: true,
 			nickname: true
@@ -325,7 +350,7 @@ module.exports = {
 			return { members: [], userList: [] }
 		}
 
-		// 为每个用户标记是否加入项目及角色
+		// 将每条候选账号 user 转成成员管理页所需的入项状态和角色。
 		const userList = users.data.map(user => {
 			const role = getProjectRole(projectData, user._id)
 			return {
@@ -368,6 +393,7 @@ module.exports = {
 		const members = Array.isArray(projectData.members) ? projectData.members : []
 		const managers = Array.isArray(projectData.managers) ? projectData.managers : []
 
+		// 名册为空时直接返回，跳过用户查询。
 		if (members.length === 0 && managers.length === 0) {
 			return []
 		}
@@ -410,7 +436,7 @@ module.exports = {
 			return { errCode: 'PERMISSION_DENIED', errMsg: check.error }
 		}
 
-		// 只允许更新特定字段
+		// 逐项提取已提交的白名单字段，防止此接口覆盖名册或邀请码。
 		const allowedFields = ['name', 'description', 'cover', 'archived', 'archived_date']
 		const updateData = {}
 		for (const key of allowedFields) {

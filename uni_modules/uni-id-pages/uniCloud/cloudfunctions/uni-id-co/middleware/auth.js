@@ -4,6 +4,7 @@ module.exports = async function () {
   }
   const token = this.getUniversalUniIdToken()
   const payload = await this.uniIdCommon.checkToken(token, {
+    // 注销时保留原令牌供事务内复核，避免鉴权阶段自动签发新令牌。
     autoRefresh: this.getMethodName() !== 'closeAccount'
   })
   if (payload.errCode) {

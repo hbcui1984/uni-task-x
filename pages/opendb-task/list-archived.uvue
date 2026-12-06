@@ -103,17 +103,20 @@ let popupRequest = 0
 let nextTaskId = ''
 let changingGroup = false
 
+// 根据当前窗口刷新布局断点和弹窗列表所需的可用高度。
 function updateLayout() {
 	const info = uni.getWindowInfo()
 	isWideScreen.value = info.windowWidth >= BREAKPOINTS.TABLET
 	windowHeight.value = info.windowHeight
 }
 
+// 返回上一个页面，直接打开本页而无页面栈时回到项目列表。
 function goBack() {
 	if (getCurrentPages().length > 1) uni.navigateBack({ delta: 1 })
 	else uni.reLaunch({ url: '/pages/opendb-projects/list' })
 }
 
+// 查询当前项目已归档的分组及各组任务数量，只有最新请求可更新列表。
 async function loadArchivedGroups() {
 	if (!projectId) return
 	const request = ++requestId
@@ -122,6 +125,7 @@ async function loadArchivedGroups() {
 		const { data } = await taskRead.queryGroups<{ errCode: 0; data: ArchivedGroup[] }>({
 			projectId, archived: true, includeTaskCounts: true
 		})
+		// 重刷和离开页面都会使旧结果失效，避免覆盖新的归档状态。
 		if (request !== requestId) return
 		groups.value = data
 	} catch (e) {
@@ -132,7 +136,9 @@ async function loadArchivedGroups() {
 	}
 }
 
+// 打开归档任务弹窗并查询该组任务，group 为用户选中的归档分组。
 async function viewGroupTasks(group: ArchivedGroup) {
+	// 现有弹窗未完全退场，或正在恢复与删除分组时，不启动另一组查询。
 	if (currentGroup.value || changingGroup) return
 	const request = ++popupRequest
 	currentGroup.value = group
@@ -143,6 +149,7 @@ async function viewGroupTasks(group: ArchivedGroup) {
 		const { data } = await taskRead.queryTasks<{ errCode: 0; data: ArchivedGroupTask[] }>({
 			projectId, groupIds: [group._id], sort: 'groupCompleted'
 		})
+		// 弹窗退场完成后作废该次查询，避免下一次打开时混入旧任务。
 		if (request === popupRequest) groupTasks.value = data
 	} catch (e) {
 		const error = e as TaskPageError
@@ -152,21 +159,25 @@ async function viewGroupTasks(group: ArchivedGroup) {
 	}
 }
 
+// 隐藏归档任务弹窗，保留数据至退场完成后再清理。
 function closePopup() {
 	popupOpen.value = false
 }
 
+// 记录退场后要打开的任务，id 为归档分组内选中的任务 ID。
 function viewTaskDetail(id: string) {
 	if (!popupOpen.value) return
 	nextTaskId = id
 	closePopup()
 }
 
+// 弹窗退场后清理任务数据和查询状态，并处理待执行的详情导航。
 function afterPopupLeave() {
 	popupRequest++
 	popupOpen.value = false
 	currentGroup.value = null
 	groupTasks.value = []
+	// 只有从任务行触发的关闭才导航，普通关闭留在归档页。
 	if (nextTaskId) {
 		const id = nextTaskId
 		nextTaskId = ''
@@ -174,7 +185,9 @@ function afterPopupLeave() {
 	}
 }
 
+// 经确认后删除或恢复归档分组，group 为目标分组，remove 为 true 时执行删除。
 async function changeGroup(group: ArchivedGroup, remove: boolean) {
+	// 串行处理分组变更，弹窗仍占用某个分组时也暂不修改。
 	if (changingGroup || currentGroup.value) return
 	changingGroup = true
 	try {
@@ -189,6 +202,7 @@ async function changeGroup(group: ArchivedGroup, remove: boolean) {
 			await db.collection('opendb-task').where({ group_id: group._id }).update({ group_id: '' })
 			await doc.remove()
 		} else {
+			// 恢复后分组重新出现在任务列表，并清除原归档时间。
 			await doc.update({ archived: false, archived_date: null })
 		}
 		uni.showToast({ title: remove ? '已删除' : '已恢复', icon: 'success' })
@@ -201,6 +215,7 @@ async function changeGroup(group: ArchivedGroup, remove: boolean) {
 	}
 }
 
+// 下拉时重读归档列表，结束后复位刷新状态与平台指示。
 async function pullToRefresh() {
 	if (refreshing.value) return
 	refreshing.value = true
@@ -214,6 +229,7 @@ async function pullToRefresh() {
 	}
 }
 
+// 初始化归档页，options.id 和 options.name 分别提供项目 ID 和标题使用的项目名。
 onLoad((options: ProjectPageOptions) => {
 	projectId = options.id || ''
 	projectName.value = options.name || ''
@@ -225,6 +241,7 @@ onPageShow(loadArchivedGroups)
 // #ifndef APP
 onPullDownRefresh(pullToRefresh)
 // #endif
+// 页面卸载时同时淘汰列表与弹窗的旧请求，并放弃待执行的详情导航。
 onUnload(() => {
 	requestId++
 	popupRequest++

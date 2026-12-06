@@ -145,6 +145,7 @@ const props = withDefaults(defineProps<{
 	members?: MemberOption[]
 }>(), {
 	surface: 'list',
+	// 未传入候选成员时为当前实例创建独立的空列表。
 	members: () => []
 })
 const emit = defineEmits<{
@@ -170,41 +171,51 @@ let editVersion = 0
 let adding = false
 let savingEdit = false
 
+// 按提及关键词查找成员，关键词为空时列出全部候选成员。
 const filteredMembers = computed(() => {
 	const keyword = mentionKeyword.value.toLowerCase()
 	return keyword ? props.members.filter(member => member.text.toLowerCase().includes(keyword)) : props.members
 })
 
+// 判断异步操作能否更新当前评论界面，scope 为操作发起时的任务作用域版本。
 function isCurrent(scope: number) {
 	return scope === taskScope && props.canWrite
 }
 
+// 刷新当前任务的评论列表，只应用最新请求的结果。
 async function reload() {
+	// 只有可写的任务详情列表负责读取评论，编辑器和输入栏不发起查询。
 	if (props.surface !== 'list' || !props.canWrite || !props.taskId) return
 	const scope = taskScope
 	const request = ++readRequest
 	try {
 		const taskReadObj = uniCloud.importObject('task-read-co', { customUI: true })
 		const res = await taskReadObj.getComments<CommentsResponse>(props.taskId)
+		// 已切换任务、失去写权限或有更新的查询时，丢弃这次响应。
 		if (!isCurrent(scope) || request !== readRequest) return
 		if (res.errCode !== 0) throw new Error(res.errMsg || '加载评论失败')
 		comments.value = res.data
 	} catch (err) {
+		// 过期请求的失败不能清空当前列表。
 		if (!isCurrent(scope) || request !== readRequest) return
 		comments.value = []
 		console.error('加载评论失败', err)
 	}
 }
 
+// 判断当前用户是否是作者，item 为待检查的评论记录。
 function isCommentAuthor(item: TaskComment) {
 	return !!currentUserId.value && item.user_id?.[0]?._id === currentUserId.value
 }
 
+// 仅允许具有写权限的作者请求编辑，item 为要交给编辑器的评论。
 function requestEdit(item: TaskComment) {
 	if (props.canWrite && isCommentAuthor(item)) emit('edit', item._id, item.content)
 }
 
+// 打开评论编辑弹窗，id 为目标评论 ID，content 为回填的原文。
 function openEditor(id: string, content: string) {
+	// 只有编辑器实例且当前具备写权限和目标评论时才能打开。
 	if (props.surface !== 'editor' || !props.canWrite || !id) return
 	editVersion++
 	editCommentId.value = id
@@ -212,16 +223,19 @@ function openEditor(id: string, content: string) {
 	commentPopup.value?.open()
 }
 
+// 请求关闭编辑弹窗。
 function closeEditor() {
 	commentPopup.value?.close()
 }
 
+// 清除编辑目标和草稿，同时使此前的保存请求无法再关闭当前弹窗。
 function resetEditor() {
 	editVersion++
 	editCommentId.value = ''
 	editCommentContent.value = ''
 }
 
+// 校验待提交正文 content，内容为空白或超长时提示并返回 false。
 function validateComment(content: string) {
 	if (!content.trim()) {
 		uni.showToast({ title: '请输入评论内容', icon: 'none' })
@@ -234,13 +248,16 @@ function validateComment(content: string) {
 	return true
 }
 
+// 为当前任务发表草稿和提及信息，成功后清空输入并通知父组件。
 async function addComment() {
+	// 拦截无权限、无有效任务、重复提交以及正文校验失败的情况。
 	if (!props.canWrite || !props.taskId || adding || !validateComment(comment.value)) return
 	const scope = taskScope
 	const commentData: { task_id: string; content: string; mentioned_users?: string[] } = {
 		task_id: props.taskId,
 		content: comment.value
 	}
+	// 仅在提及了成员时附带成员 ID，使用副本保留提交时的内容。
 	if (mentionedUsers.value.length > 0) commentData.mentioned_users = [...mentionedUsers.value]
 	adding = true
 	uni.showLoading({})
@@ -250,6 +267,7 @@ async function addComment() {
 		if (result.errCode && result.errCode !== 0) throw new Error(result.errMsg || '评论失败')
 	} catch (err) {
 		uni.hideLoading()
+		// 任务作用域失效后不向当前界面提示旧请求的失败。
 		if (!isCurrent(scope)) return
 		console.error('评论失败:', err)
 		uni.showToast({ title: '评论失败', icon: 'none' })
@@ -258,6 +276,7 @@ async function addComment() {
 		adding = false
 	}
 	uni.hideLoading()
+	// 只清理发起提交时的任务输入，避免覆盖切换后的草稿。
 	if (!isCurrent(scope)) return
 	comment.value = ''
 	mentionedUsers.value = []
@@ -266,7 +285,9 @@ async function addComment() {
 	emit('saved', 'add')
 }
 
+// 保存弹窗中的评论正文，成功后通知父组件刷新列表。
 async function editComment() {
+	// 具备写权限、已有编辑目标且正文有效时才允许发起一次保存。
 	if (!props.canWrite || !editCommentId.value || savingEdit || !validateComment(editCommentContent.value)) return
 	const scope = taskScope
 	const version = editVersion
@@ -274,11 +295,14 @@ async function editComment() {
 	try {
 		const db = uniCloud.databaseForJQL()
 		await db.collection('task-comments').doc(editCommentId.value).update({ content: editCommentContent.value })
+		// 任务作用域失效后不再更新当前界面。
 		if (!isCurrent(scope)) return
 		uni.showToast({ title: '评论修改成功', icon: 'success' })
+		// 只关闭发起本次保存的编辑弹窗，保留之后打开的弹窗。
 		if (version === editVersion) closeEditor()
 		emit('saved', 'edit')
 	} catch (err) {
+		// 任务或编辑目标已切换时，忽略旧弹窗的错误提示。
 		if (!isCurrent(scope) || version !== editVersion) return
 		console.error('评论修改失败:', err)
 		uni.showToast({ title: (err as TaskPageError)?.message || '评论修改失败', icon: 'none' })
@@ -287,23 +311,28 @@ async function editComment() {
 	}
 }
 
+// 请评论作者确认后删除指定评论，item 为待删除的评论记录。
 function deleteComment(item: TaskComment) {
+	// 非作者或无写权限时，不打开删除确认框。
 	if (!props.canWrite || !isCommentAuthor(item)) return
 	const scope = taskScope
 	uni.showModal({
 		title: '删除确认',
 		content: '确认删除此评论吗？',
 		confirmColor: uiColors.danger,
+		// res 为弹窗的操作结果，用户确认且任务仍有效时才执行删除并上报结果。
 		success: async (res) => {
 			if (!res.confirm || !isCurrent(scope)) return
 			try {
 				const taskObj = uniCloud.importObject('task-co')
 				const result = await taskObj.deleteComment<TaskPageError>({ comment_id: item._id })
+				// 删除完成前若离开原任务，跳过该任务的提示和刷新事件。
 				if (!isCurrent(scope)) return
 				if (result.errCode && result.errCode !== 0) throw new Error(result.errMsg || '删除失败')
 				uni.showToast({ title: '评论已删除', icon: 'success' })
 				emit('saved', 'delete')
 			} catch (err) {
+				// 切换任务后不显示旧删除请求的失败提示。
 				if (!isCurrent(scope)) return
 				console.error('删除评论失败:', err)
 				uni.showToast({ title: '删除失败', icon: 'none' })
@@ -312,6 +341,7 @@ function deleteComment(item: TaskComment) {
 	})
 }
 
+// 同步评论草稿并判断是否展开提及候选，e 为带最新正文的原生输入事件。
 function handleCommentInput(e: { detail: { value: string } }) {
 	if (!props.canWrite) return
 	// 保留 v-model 和原生 input 事件并用，兼容各端 textarea 的输入与提及回填。
@@ -319,35 +349,43 @@ function handleCommentInput(e: { detail: { value: string } }) {
 	comment.value = value
 	const lastAtIndex = value.lastIndexOf('@')
 	const afterAt = value.substring(lastAtIndex + 1)
+	// 最后一个 @ 后没有空格时，仍在输入提及关键词。
 	if (lastAtIndex !== -1 && !afterAt.includes(' ')) {
 		mentionKeyword.value = afterAt
 		mentionPosition.value = lastAtIndex
 		showMentionList.value = true
 	} else {
+		// 已离开提及输入时，收起候选并清除关键词。
 		closeMentionList()
 	}
 }
 
+// 用选中的成员 member 回填提及文本，并记录该成员的通知目标 ID。
 function selectMention(member: MemberOption) {
+	// 候选列表关闭或失去写权限后，忽略迟到的选择事件。
 	if (!props.canWrite || !showMentionList.value) return
 	const before = comment.value.substring(0, mentionPosition.value)
 	const after = comment.value.substring(mentionPosition.value + 1 + mentionKeyword.value.length)
 	comment.value = `${before}@${member.text} ${after}`
+	// 同一成员可以多次出现在正文中，通知目标只记录一次。
 	if (!mentionedUsers.value.includes(member.value)) mentionedUsers.value.push(member.value)
 	closeMentionList()
 }
 
+// 收起提及候选并清除当前过滤关键词，保留已选成员。
 function closeMentionList() {
 	showMentionList.value = false
 	mentionKeyword.value = ''
 }
 
+// 将评论正文 content 拆为普通文本和提及片段，供评论列表分别渲染。
 function parseCommentContent(content: string) {
 	if (!content) return [{ type: 'text', content: '' }]
 	const mentionRegex = /@([^\s]+)/g
 	const parts: { type: 'text' | 'mention'; content: string }[] = []
 	let lastIndex = 0
 	let match: RegExpExecArray | null
+	// 顺序提取每次提及，并保留相邻提及之间的普通文本。
 	while ((match = mentionRegex.exec(content)) !== null) {
 		if (match.index > lastIndex) {
 			parts.push({ type: 'text', content: content.substring(lastIndex, match.index) })
@@ -355,27 +393,34 @@ function parseCommentContent(content: string) {
 		parts.push({ type: 'mention', content: match[0] })
 		lastIndex = match.index + match[0].length
 	}
+	// 补上最后一次提及之后的普通文本，无提及时保留全文。
 	if (lastIndex < content.length) parts.push({ type: 'text', content: content.substring(lastIndex) })
 	return parts
 }
 
+// 任务或权限变化时重置受影响的评论状态。id 和 canWrite 为当前任务 ID 与写权限，previous 为上一次的值。
 watch(() => [props.taskId, props.canWrite] as const, ([id, canWrite], previous) => {
 	// 刷新详情、切换任务或卸载后，旧请求不能覆盖当前列表或弹窗。
 	taskScope++
 	const changedTask = previous && id !== previous[0]
+	// 切换任务或失去写权限时，关闭旧编辑弹窗并清除编辑目标和编辑草稿。
 	if (props.surface === 'editor' && (!canWrite || changedTask)) {
 		closeEditor()
 		resetEditor()
 	}
+	// 清除不能继续展示的旧评论。
 	if (changedTask || !canWrite) comments.value = []
+	// 切换任务时清除待发表的草稿和提及，避免带到另一个任务。
 	if (changedTask) {
 		comment.value = ''
 		mentionedUsers.value = []
 		closeMentionList()
 	}
+	// 具备写权限时触发刷新，由 reload 判断当前实例是否负责读取列表。
 	if (canWrite) reload()
 }, { immediate: true })
 
+// 卸载后作废本实例发出的异步请求，避免回写已离开的界面。
 onBeforeUnmount(() => { taskScope++ })
 
 defineExpose({ reload, openEditor })

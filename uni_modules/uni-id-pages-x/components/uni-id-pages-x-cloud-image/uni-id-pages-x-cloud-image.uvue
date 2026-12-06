@@ -9,7 +9,7 @@
 	* uni-id-pages-x-cloud-image
 	* @description 兼容普通资源和unicloud图片资源渲染的组件
 	* @property {String} mode	图片裁剪、缩放的模式。默认为widthFix，支持所有image组件的mode值
-	* @property {String} src	资源完了链接或uniCloud云存储资源的fileid
+	* @property {String} src	图片链接或 uniCloud 云存储文件 ID
 	* @property {String} width	图片的宽，默认为：100rpx
 	* @property {String} height	图片的高，默认为：100rpx
 	* @event {Function} click 点击 cloud-image 触发事件
@@ -48,11 +48,13 @@
 		return props.height
 	})
 
+	// 将图片来源 src 转为可渲染地址，云文件 ID 需要先获取临时链接。
 	function updateSrc(src : string) {
 		if (src.length != 0 && src.substring(0, 8) == "cloud://") {
 			uniCloud.getTempFileURL({
 				fileList: [src]
 			}).then((res : UniCloudGetTempFileURLResult) => {
+				// res 包含本次单文件转换结果，用临时链接渲染图片。
 				cSrc.value = res.fileList[0].tempFileURL
 			})
 		} else {
@@ -60,6 +62,7 @@
 		}
 	}
 
+	// 将图片区域的点击传给外层组件。
 	function onClick() {
 		emit('click')
 	}

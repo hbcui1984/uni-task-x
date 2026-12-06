@@ -91,23 +91,28 @@
 	let active = true
 
 	const joinedCount = computed(() => users.value.filter(user => user.join_project).length)
+	// 搜索按昵称忽略大小写匹配。没有关键词时保留完整用户列表。
 	const filteredUsers = computed(() => {
 		const keyword = searchKeyword.value.trim().toLowerCase()
 		return keyword ? users.value.filter(user => user.nickname?.toLowerCase().includes(keyword)) : users.value
 	})
 
+	// 读取用户列表和项目成员身份，并根据查询结果同步管理界面。
 	async function loadData() {
+		// 项目未定位或已有查询进行中时不发起新请求。
 		if (!projectId.value || loading.value) return
 		loading.value = true
 		loadError.value = ''
 		try {
 			const result = await projectCo.getAllUsersWithMemberStatus(projectId.value) as TaskPageError & { userList?: ProjectUser[] }
+			// 只有云端查询成功且页面仍有效时才开放管理操作。
 			if (result.errCode) throw result
 			if (!active) return
 			users.value = result.userList || []
 			canManage.value = true
 		} catch (e) {
 			const error = e as TaskPageError
+			// 查询失败时撤回管理入口，避免基于旧列表操作。
 			users.value = []
 			canManage.value = false
 			loadError.value = error.errMsg || error.message || '加载成员失败'
@@ -116,8 +121,14 @@
 		}
 	}
 
+	/**
+	 * 根据开关添加或移除项目成员。请求失败时还原界面并处理权限变更。
+	 * @param event 开关事件，detail.value 表示是否将用户加入项目。
+	 * @param user 开关所在行的用户，提供成员 ID 和当前角色。
+	 */
 	async function switchChange(event: { detail: { value: boolean } }, user: ProjectUser) {
 		const checked = event.detail.value
+		// 只允许有权限时修改普通成员，避免重复写入相同状态。
 		if (!canManage.value || saving.value || user.role_in_project === '管理员' || user.join_project === checked) return
 		const oldRole = user.role_in_project
 		saving.value = true
@@ -128,9 +139,11 @@
 			if (result.errCode) throw result
 		} catch (e) {
 			const error = e as TaskPageError
+			// 云端拒绝写入时先还原刚才的即时界面更新。
 			user.join_project = !checked
 			user.role_in_project = oldRole
 			const message = error.errMsg || error.message || '操作失败'
+			// 权限失效时关闭管理界面，成员状态冲突时重新读取云端数据。
 			if (error.errCode === 'PERMISSION_DENIED' || error.errCode === 'TOKEN_INVALID') {
 				canManage.value = false
 				users.value = []
@@ -138,24 +151,34 @@
 			} else if (error.errCode === 'ALREADY_MEMBER' || error.errCode === 'CANNOT_REMOVE_MANAGER') {
 				if (active) await loadData()
 			}
+			// 页面仍在时才展示错误，避免离页后打断用户。
 			if (active) uni.showToast({ title: message, icon: 'none' })
 			return
 		} finally {
 			saving.value = false
 		}
+		// 优先通知来源页刷新，缺少来源通道时通过全局事件通知。
 		if (opener) opener.emit('refreshData')
 		else uni.$emit('refreshData', { projectId: projectId.value })
 		if (active) uni.showToast({ title: checked ? '已添加成员' : '已移除成员', icon: 'success', duration: 1500 })
 	}
 
+	/**
+	 * 经用户确认后将普通成员设为项目管理员，并通知来源页刷新。
+	 * @param user 待授予管理权限的成员，提供用户 ID、昵称和当前角色。
+	 */
 	async function promoteMember(user: ProjectUser) {
+		// 管理操作互斥，且只有现有普通成员可以被提升。
 		if (!canManage.value || saving.value || user.role_in_project !== '成员') return
 		saving.value = true
 		try {
 			const { confirm } = await uni.showModal({ title: '设为项目管理员', content: `确定授予「${user.nickname}」项目管理权限吗？` })
+			// 用户取消或确认期间离页时不提交权限变更。
 			if (!confirm || !active) return
 			const res = await projectCo.toggleManager<TaskPageError>(projectId.value, user._id, true)
+			// 云端会复核权限和成员身份，拒绝时保留当前角色并转入错误提示。
 			if (res.errCode) throw res
+			// 按可用的通道发送刷新事件，离页后不再更新本页或提示。
 			if (opener) opener.emit('refreshData')
 			else uni.$emit('refreshData', { projectId: projectId.value })
 			if (active) {
@@ -164,18 +187,22 @@
 			}
 		} catch (e) {
 			const error = e as TaskPageError
+			// 页面仍在时才展示云端错误，避免离页后打断其他操作。
 			if (active) uni.showToast({ title: error.errMsg || error.message || '设置管理员失败', icon: 'none' })
 		} finally {
 			saving.value = false
 		}
 	}
 
+	// 构建仅匹配当前用户所管理项目的 JQL 查询，用于读写邀请码。
 	function managedProject() {
 		const db = uniCloud.databaseForJQL()
 		return db.collection('opendb-projects').where(`_id == ${JSON.stringify(projectId.value)} && managers == $cloudEnv_uid`)
 	}
 
+	// 打开邀请面板并加载当前仍有效的邀请码。
 	async function showInvitePopup() {
+		// 邀请功能需启用且具备管理权限，已有打开或读取操作时不重复执行。
 		if (!inviteEnabled || !canManage.value || inviteOpen.value || inviteBusy.value) return
 		inviteOpen.value = true
 		inviteBusy.value = true
@@ -184,6 +211,7 @@
 			const { data } = await managedProject().field('invite_code,invite_code_expires').limit(1).get()
 			const project = data[0] as { invite_code?: string; invite_code_expires?: number } | undefined
 			inviteExpires = new Date(project?.invite_code_expires || 0).getTime()
+			// 已过期的邀请不回填到面板，避免继续分享。
 			if (inviteExpires > Date.now()) inviteCode.value = project?.invite_code || ''
 		} catch (e) {
 			const error = e as TaskPageError
@@ -193,13 +221,16 @@
 		}
 	}
 
+	// 生成六位邀请码，写入项目后在面板展示，有效期为 48 小时。
 	async function generateInviteCode() {
+		// 只有可操作的邀请面板才能发起生成，避免多个请求互相覆盖。
 		if (!inviteEnabled || !canManage.value || !inviteOpen.value || inviteBusy.value) return
 		inviteBusy.value = true
 		try {
 			let code: string
 			// #ifdef WEB
 			const random = window.crypto.getRandomValues(new Uint32Array(6))
+			// n 是单个随机数，将其映射为一个三十六进制字符。
 			code = Array.from(random, n => (n % 36).toString(36)).join('').toUpperCase()
 			// #endif
 			// #ifndef WEB
@@ -207,6 +238,7 @@
 			// #endif
 			const expires = Date.now() + 48 * 60 * 60 * 1000
 			const { updated } = await managedProject().update({ invite_code: code, invite_code_expires: expires })
+			// 仅当受管理员条件约束的更新命中一个项目时才发布新码。
 			if (updated !== 1) throw new Error('仅项目管理员可生成邀请码')
 			inviteCode.value = code
 			inviteExpires = expires
@@ -219,8 +251,14 @@
 		}
 	}
 
+	/**
+	 * 复制有效的邀请内容，无法访问剪贴板时提供手动复制方式。
+	 * @param asLink 是否复制链接形式的邀请，非 Web 端用带标签的邀请码作为替代。
+	 */
 	function copyInvitation(asLink: boolean) {
+		// 仅允许在邀请面板就绪且用户有管理权限时复制已有邀请码。
 		if (!inviteEnabled || !canManage.value || !inviteOpen.value || inviteBusy.value || !inviteCode.value) return
+		// 面板打开期间邀请码可能过期，复制前重新检查有效期。
 		if (inviteExpires <= Date.now()) {
 			inviteCode.value = ''
 			uni.showToast({ title: '邀请码已过期，请重新生成', icon: 'none' })
@@ -228,6 +266,7 @@
 		}
 		let data = asLink ? `邀请码：${inviteCode.value}` : inviteCode.value
 		// #ifdef WEB
+		// Web 端分享链接时，按当前页面使用的哈希或路径路由构建完整地址。
 		if (asLink) {
 			const { origin, pathname, hash } = window.location
 			const route = `/pages/opendb-projects/join?code=${encodeURIComponent(inviteCode.value)}`
@@ -235,25 +274,31 @@
 			data = `${origin}${base}${route}`
 		}
 		// #endif
+		// 剪贴板不可用或写入失败时，弹出原文供用户手动复制。
 		const manualCopy = () => uni.showModal({ title: '请手动复制', content: data, showCancel: false })
 		if (typeof uni.setClipboardData !== 'function') return manualCopy()
 		uni.setClipboardData({
 			data, showToast: false,
+			// 按复制内容类型提示结果。
 			success: () => uni.showToast({ title: asLink ? '邀请链接已复制' : '邀请码已复制', icon: 'success' }),
 			fail: manualCopy
 		})
 	}
 
+	// options 为路由参数，id 定位待管理项目，name 用于页面显示。
 	onLoad((options: OnLoadOptions) => {
 		// #ifdef WEB || MP || APP-HARMONY
 		opener = proxy?.getOpenerEventChannel?.()
 		// #endif
 		projectId.value = options?.id || ''
 		projectName.value = options?.name || '项目'
+		// 缺少项目 ID 时显示错误，不发起成员查询。
 		if (projectId.value) loadData()
 		else loadError.value = '缺少项目 ID'
 	})
+	// 窗口尺寸变化时更新宽屏布局状态。
 	onResize(() => { wide.value = uni.getWindowInfo().windowWidth >= 640 })
+	// 标记页面失效，防止离页后继续显示异步结果或提示。
 	onUnload(() => { active = false })
 </script>
 

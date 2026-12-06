@@ -11,6 +11,7 @@
 <script setup>
 	import { themeStyle } from '@/common/theme.js'
 
+	// 认证页面通过 title 提供当前流程的标题，表单内容由插槽传入。
 	defineProps({ title: { type: String, required: true } })
 </script>
 

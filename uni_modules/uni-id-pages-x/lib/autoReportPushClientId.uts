@@ -2,8 +2,10 @@
 const uniIdCo = uniCloud.importObject('uni-id-co', {
   customUI: true
 })
+// 读取本机推送客户端 ID，并上报给云端绑定当前设备。
 const reportPushClientId = () => {
   uni.getPushClientId({
+    // e 是读取推送客户端 ID 的成功结果，取其中的 cid 上报。
     success: function (e) {
       const pushClientId = e.cid
       uniIdCo.setPushCid({
@@ -13,6 +15,7 @@ const reportPushClientId = () => {
         // console.log('getPushClientId', res);
       })
     },
+    // e 是获取推送客户端 ID 失败的回执，本模块保留回调但不打断登录流程。
     fail(e) {
       // console.log(e)
     }
@@ -21,7 +24,7 @@ const reportPushClientId = () => {
 export default reportPushClientId;
 
 
-// console.log('已导入 autoReportPushClientId 模块，将再重新登录会 token 续期后自动将客户端上报到服务端');
+// 令牌续期时重新绑定设备，回调参数 _ 是本次续期事件，本模块不读取其内容。
 uniCloud.onRefreshToken((_) => {
   // console.log('onRefreshToken');
   reportPushClientId()

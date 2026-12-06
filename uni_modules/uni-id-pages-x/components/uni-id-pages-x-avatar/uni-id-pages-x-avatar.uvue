@@ -78,10 +78,13 @@
 		return state.isLogin && file?.url ? file : null
 	})
 
+	// 上传 filePath 指向的本地图片并保存当前账号的头像文件信息。
 	async function setAvatarFile(filePath) {
 		const uid = uniCloud.getCurrentUserInfo().uid
+		// 只读模式、请求在途或无会话时，阻止上传和资料更新。
 		if (readOnly.value || uploading.value || !uid) return
 		if (!filePath) return showError(null, '未获取到图片路径')
+		// 临时路径可能带查询参数或无扩展名，用稳定的后缀和账号前缀生成云端路径。
 		const extname = filePath.split('?')[0].match(/\.([a-zA-Z0-9]+)$/)?.[1] || 'jpg'
 		const cloudPath = `${uid}-${Date.now()}.${extname}`
 		uploading.value = true
@@ -98,10 +101,12 @@
 		}
 	}
 
+	// 从小程序选头像事件 event 中取临时地址，使用统一上传流程。
 	function bindchooseavatar(event) {
 		setAvatarFile(event.detail.avatarUrl)
 	}
 
+	// 在允许修改且无上传任务时打开系统选图，裁剪选中的头像后交给上传流程。
 	function uploadAvatarImg() {
 		if (readOnly.value || uploading.value) {
 			return
@@ -110,7 +115,9 @@
 		uni.chooseImage({
 			count: 1,
 			crop: { quality: 100, width: 600, height: 600, resize: true },
+			// res 包含选图后输出的临时路径，本入口只允许选择一张头像。
 			success: res => setAvatarFile(res.tempFilePaths[0]),
+			// error 是系统选图失败回执，主动取消选图不需要向用户报错。
 			fail(error) {
 				if (!error.errMsg?.includes('cancel')) showError(error, '选择图片失败')
 			}

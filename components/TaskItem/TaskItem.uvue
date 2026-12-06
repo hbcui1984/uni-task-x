@@ -40,6 +40,7 @@ import { formatDeadline, getAvatarColor, getPriorityText, getStatusText, isOverd
 
 const props = defineProps({
 	task: { type: Object, required: true },
+	// 未传入项目成员时为当前实例创建独立的空列表。
 	members: { type: Array, default: () => [] },
 	showAssignee: { type: Boolean, default: true }
 })
@@ -50,17 +51,20 @@ const assigneeId = computed(() => user.value?._id || (typeof props.task.assignee
 const member = computed(() => props.members.find(item => item.value === assigneeId.value))
 const assigneeName = computed(() => {
 	const u = user.value
+	// 任务含联查用户时优先用该记录，否则从项目成员表中补取显示名。
 	if (u) return u.realname || u.real_name || u.nickname || u.username || '未知'
 	return member.value?.realName || member.value?.text || '未知'
 })
 const showAssigneeChip = computed(() => props.showAssignee && !!assigneeId.value)
 const assigneeAvatar = computed(() => user.value?.avatar_file?.url || member.value?.avatar || '')
 const overdue = computed(() => isOverdue(props.task.deadline))
+// 将有效截止日期格式化为日期选择器所需的年月日字符串。
 const deadlineValue = computed(() => {
 	const date = new Date(props.task.deadline)
 	return props.task.deadline && Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : ''
 })
 
+// 上报当前任务选中的截止日期，event 为日期选择器的变更事件。
 function onDeadlineChange(event) {
 	emit('save-deadline', props.task._id, event.detail.value)
 }

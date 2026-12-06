@@ -5,8 +5,10 @@ const LOGS = 'opendb-task-logs'
 const UID = 'logs-test-member'
 const PROJECT = 'logs-test-project'
 const TASK = 'logs-test-task'
+/** 获取名为 name 的集合测试替身。 */
 const collection = name => uniCloudTest.db.collection(name)
 
+/** 为测试账号签发离线令牌并导入已认证的任务日志云对象。 */
 async function login() {
 	const users = collection('uni-id-users')
 	users.get.mockImplementation(({ doc }) => ({ data: doc === UID ? [{ _id: UID, role: ['admin'] }] : [] }))
@@ -25,16 +27,20 @@ async function login() {
 	return uniCloudTest.importObject(OBJECT, { token: result.newToken.token })
 }
 
+/** 配置日志聚合测试替身，rows 是分页样例，total 是不受分页限制的总数。 */
 function mockLogQueries(rows = [], total = 0) {
 	const query = collection(LOGS).aggregate
+	// 根据传入的聚合阶段 stages 是否包含分组区分计数和分页请求。
 	query.mockImplementation(({ stages }) => ({ data: stages.some(stage => stage.group) ? [{ total }] : rows }))
 	return query
 }
 
+/** 从聚合测试替身 query 的调用记录提取序列化后的阶段列表。 */
 function queryStages(query) {
 	return query.mock.calls.map(([{ stages }]) => JSON.parse(JSON.stringify(stages)))
 }
 
+/** 检查聚合阶段 stages 是否按真实项目及当前用户角色限制日志访问。 */
 function expectProjectScope(stages) {
 	expect(stages[1]).toEqual({ lookup: { from: PROJECTS, localField: 'project_id', foreignField: '_id', as: 'log_project' } })
 	expect(stages[2]).toEqual({ unwind: '$log_project' })
@@ -54,8 +60,10 @@ test('未登录和无效凭据都在查询日志前被拒绝', async () => {
 	expect(collection(LOGS).aggregate).not.toHaveBeenCalled()
 })
 
+// 注册全局动态与任务详情动态的鉴权及分页用例。
 describe('任务日志读取权限', () => {
 	let client
+	// 默认模拟任务存在且用户属于该项目，权限异常用例再覆盖查询结果。
 	beforeEach(async () => {
 		client = await login()
 		collection(PROJECTS).get.mockResolvedValue({ data: [{ _id: PROJECT }] })
@@ -87,6 +95,7 @@ describe('任务日志读取权限', () => {
 		expect(await client.getAllLogs({ project_id: PROJECT, user_id: UID })).toEqual({
 			code: 0, data: { list: [], total: 0, has_projects: true }
 		})
+		// 列表与总数的每次聚合都必须同时按项目和作者过滤。
 		for (const [{ stages }] of query.mock.calls) {
 			expect(stages[0]).toEqual({ match: { project_id: PROJECT, user_id: UID } })
 		}
@@ -154,6 +163,7 @@ describe('任务日志读取权限', () => {
 	})
 
 	test('登录用户没有通用日志写入方法', async () => {
+		// 在同一条 Promise 链捕获方法缺失或异步拒绝，随后确认没有写入日志集合。
 		const result = await Promise.resolve().then(() => client.addLog({
 			task_id: TASK, project_id: PROJECT, action_type: 'update', action_detail: '测试操作'
 		})).catch(error => error)

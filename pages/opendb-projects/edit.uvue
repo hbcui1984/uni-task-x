@@ -157,8 +157,10 @@
 	type ChangeOptions = {
 		change: ProjectChange
 		confirmation?: { title: string; content: string; confirmText?: string; confirmColor?: string }
+		// 执行具体写入，返回 false 表示主动终止，跳过成功反馈。
 		write: () => Promise<void | false>
 		message: string
+		// 成功提示展示后执行的可选导航回调。
 		navigate?: () => void
 	}
 
@@ -177,6 +179,7 @@
 	const stats = ref<{ total: number; completed: number; rate: number } | null>(null)
 	const isManager = computed(() => !!isProjectManager(project.value?.managers))
 	const memberIds = computed(() => [...new Set([...(project.value?.members || []), ...(project.value?.managers || [])])])
+	// 统计结果到齐后，组装概览卡片的显示项。
 	const statItems = computed(() => stats.value ? [
 		{ label: '成员数量', value: memberIds.value.length },
 		{ label: '任务总数', value: stats.value.total },
@@ -188,7 +191,9 @@
 	let active = true
 	let returnTimer: ReturnType<typeof setTimeout> | null = null
 
+	// url 为变更后的封面地址，云文件需要解析为可预览的临时链接。
 	watch(() => project.value?.cover?.url, async url => {
+		// 普通地址可直接展示，清空封面时也清空对应预览。
 		if (!url?.startsWith('cloud://')) {
 			coverSrc.value = url || ''
 			return
@@ -196,23 +201,34 @@
 		coverSrc.value = ''
 		try {
 			const { fileList } = await uniCloud.getTempFileURL({ fileList: [url] })
+			// 仅在页面仍有效且封面未变更时采用这次解析结果。
 			if (active && project.value?.cover?.url === url) coverSrc.value = fileList[0]?.tempFileURL || ''
 		} catch (error) {
 			console.error('获取封面预览地址失败', error)
 		}
 	})
 
+	/**
+	 * 查询项目概览中前五名成员的昵称，按用户 ID 保存以供展示。
+	 * @param version 发起读取时的版本号，用于拒绝旧项目数据。
+	 */
 	async function loadMemberNames(version: number) {
 		const ids = memberIds.value.slice(0, 5)
+		// 没有可预览的成员时跳过查询。
 		if (!ids.length) return
 		try {
 			const { data } = await db.collection('uni-id-users').where({ _id: db.command.in(ids) }).field('_id,nickname').get()
+			// 只采纳当前版本的结果，并用 user 的 ID 和昵称生成查找表。
 			if (version === readVersion) memberNames.value = Object.fromEntries((data as TaskUser[]).map(user => [user._id, user.nickname]))
 		} catch (error) {
 			console.error('加载成员列表失败', error)
 		}
 	}
 
+	/**
+	 * 并行查询任务总数与已完成数，计算完成率供项目概览展示。
+	 * @param version 发起读取时的版本号，用于避免旧统计覆盖最新结果。
+	 */
 	async function loadStats(version: number) {
 		const query = { projectId: projectId.value, limit: 1, includeTotal: true }
 		try {
@@ -220,6 +236,7 @@
 				taskReadCo.queryTasks<TaskCountResponse>(query),
 				taskReadCo.queryTasks<TaskCountResponse>({ ...query, status: 2 })
 			])
+			// 缺少任一总数时无法计算完成率，只在当前读取版本下发布完整统计。
 			if (total == null || completed == null) throw new Error('任务查询未返回统计总数')
 			if (version === readVersion) stats.value = {
 				total, completed, rate: total ? Math.round(completed * 100 / total) : 0
@@ -229,17 +246,20 @@
 		}
 	}
 
+	// 读取当前项目及概览数据，同步可更新的表单字段并记录读取错误。
 	async function loadProject() {
 		const version = ++readVersion
 		loadError.value = ''
 		try {
+			// 缺少路由项目 ID 时直接进入错误状态。
 			if (!projectId.value) throw new Error('缺少项目 ID')
 			const { data } = await db.collection('opendb-projects').doc(projectId.value)
 				.field('name,description,cover,archived,members,managers').get()
+			// 仅采纳最近一次读取，且必须能读到项目才继续拉取概览。
 			if (version !== readVersion) return
 			const next = data[0] as ProjectSettings | undefined
 			if (!next) throw new Error('项目不存在或无权查看')
-			// 从成员页刷新时，只更新还未编辑的表单字段。
+			// 初次读取或处于只读状态时直接同步。管理员从成员页返回时保留已编辑字段。
 			const previous = project.value
 			const readonly = !isProjectManager(next.managers)
 			if (readonly || !previous || form.name === previous.name) form.name = next.name || ''
@@ -248,22 +268,30 @@
 			await Promise.all([loadMemberNames(version), loadStats(version)])
 		} catch (e) {
 			const error = e as TaskPageError
+			// 旧请求失败不能清空当前项目。
 			if (version !== readVersion) return
 			project.value = null
 			loadError.value = error.errMsg || error.message || '请求服务失败'
 		}
 	}
 
+	/**
+	 * 向来源页面和项目列表广播当前项目的变更。
+	 * @param change 本次变更类型，用于标识更新、归档、封面、删除或成员调整。
+	 */
 	function notifyRefresh(change: ProjectChange | 'members') {
 		opener?.emit('refreshData')
 		uni.$emit('refresh-projects', { id: projectId.value, change })
 	}
 
+	// 管理员可从设置页打开成员管理，并接收成员变更事件。
 	function openMembers() {
+		// 无管理权限或正在写入时不进入成员管理。
 		if (!isManager.value || busy.value) return
 		uni.navigateTo({
 			url: './member?id=' + encodeURIComponent(projectId.value),
 			events: {
+				// 成员页写入成功后，重新读取项目并通知外部页面。
 				refreshData: () => {
 					loadProject()
 					notifyRefresh('members')
@@ -272,50 +300,78 @@
 		})
 	}
 
+	// 重启到项目列表，供删除成功或无法返回时使用。
 	function goToList() {
 		uni.reLaunch({ url: '/pages/opendb-projects/list' })
 	}
 
+	// 优先返回来源页面，页面栈无来路或返回失败时打开项目列表。
 	function goBack() {
 		if (getCurrentPages().length > 1) uni.navigateBack({ fail: goToList })
 		else goToList()
 	}
 
+	/**
+	 * 写入当前项目的指定字段，将服务端失败交给统一变更流程处理。
+	 * @param fields 待更新的项目字段，可包含名称、描述、归档状态或封面。
+	 */
 	async function updateProject(fields: ProjectUpdate) {
 		const result = await projectCo.updateProject(projectId.value, fields)
 		if (result.errCode) throw new Error(result.errMsg || '更新失败')
 	}
 
+	/**
+	 * 统一执行需要管理权限的项目写入流程，处理确认、刷新通知和结果反馈。
+	 * @param options 项目变更选项。
+	 * @param options.change 本次变更类型，也是写入期间的忙碌状态标记。
+	 * @param options.confirmation 可选确认弹窗配置，用户确认后才继续。
+	 * @param options.write 实际写入回调，返回 false 时结束流程并跳过成功反馈。
+	 * @param options.message 写入成功时显示的提示文案。
+	 * @param options.navigate 成功提示展示后可选执行的导航回调。
+	 */
 	async function commitChange({ change, confirmation, write, message, navigate }: ChangeOptions) {
+		// 仅管理员可写入，同一时间只处理一次变更。
 		if (!isManager.value || busy.value) return
 		busy.value = change
 		try {
+			// 取消确认、确认期间离页或回调主动终止时不发布变更。
 			if (confirmation && !(await uni.showModal(confirmation)).confirm) return
 			if (!active || (await write()) === false) return
 			notifyRefresh(change)
+			// 写入完成即通知列表，当前页仍在时才显示提示及安排跳转。
 			if (!active) return
 			uni.showToast({ title: message, icon: 'success' })
 			if (navigate) returnTimer = setTimeout(navigate, change === 'delete' ? 1000 : 500)
 		} catch (e) {
 			const error = e as TaskPageError
 			const reason = error.errMsg || error.message || '请求服务失败'
+			// 用户取消选图或已经离页时无需弹出错误。
 			if (active && error.errCode !== 1101001 && !/chooseImage:fail cancel/i.test(reason)) {
 				uni.showModal({ content: reason, showCancel: false })
 			}
 		} finally {
+			// 等待成功后跳转时保持按钮禁用，避免再次提交。
 			if (returnTimer === null) busy.value = ''
 		}
 	}
 
+	/**
+	 * 校验并保存项目表单，可在写入时一并切换归档状态。
+	 * @param changeArchive 是否切换归档状态，默认为只保存表单。
+	 */
 	function saveProject(changeArchive = false) {
+		// 仅在管理员可操作且项目数据就绪时读取表单。
 		if (!isManager.value || busy.value || !project.value) return
 		const name = form.name.trim()
+		// 名称或描述超出约束时保留当前编辑内容并提示修正。
 		if (name.length < 2 || name.length > 50 || form.description.length > 500) {
 			uni.showToast({ title: form.description.length > 500 ? '项目描述不能超过500字符' : '项目名称须为2至50个字符', icon: 'none' })
 			return
 		}
 		const fields = { name, description: form.description }
+		// 普通保存直接写入，切换归档需要二次确认并更新归档时间。
 		if (!changeArchive) {
+			// write 负责将当前名称和描述提交到云端。
 			return commitChange({ change: 'update', message: '修改成功', write: () => updateProject(fields), navigate: goBack })
 		}
 		const archived = !project.value.archived
@@ -325,13 +381,16 @@
 				title: archived ? '确认归档' : '取消归档',
 				content: archived ? '归档后项目将从活跃列表中移除，确认归档吗？' : '确认要取消归档吗？'
 			},
+			// 将表单与归档状态一并提交，取消归档时清空归档时间。
 			write: () => updateProject({ ...fields, archived, archived_date: archived ? Date.now() : null })
 		})
 	}
 
+	// 发起封面更换，选图上传后将云文件信息保存到项目。
 	function uploadCover() {
 		return commitChange({
 			change: 'cover', message: '上传成功',
+			// 校验所选图片并上传，完成后同步仍在显示的项目封面。
 			async write() {
 				const selection = await uni.chooseImage({
 					count: 1, sizeType: ['compressed'], sourceType: ['album', 'camera'],
@@ -339,10 +398,12 @@
 					extension: ['.jpg', '.jpeg', '.png']
 					// #endif
 				})
+				// 离页后不再开始上传，缺少路径或大小时也无法处理图片。
 				if (!active) return false
 				const file = selection.tempFiles?.[0]
 				const path = selection.tempFilePaths?.[0] || file?.path
 				if (!path || typeof file?.size !== 'number') throw new Error('无法读取图片信息')
+				// 上传前限制封面大小，超限时提示用户重新选择。
 				if (file.size > 2 * 1024 * 1024) {
 					uni.showToast({ title: '图片大小不能超过2MB', icon: 'none' })
 					return false
@@ -351,18 +412,23 @@
 				const { fileID } = await uniCloud.uploadFile({ filePath: path, cloudPath: `project-covers/${projectId.value}_${Date.now()}.${ext}` })
 				const cover = { url: fileID, name: fileID.split('/').pop(), size: file.size }
 				await updateProject({ cover })
+				// 仅更新仍在页面中的项目预览。
 				if (active && project.value) project.value.cover = cover
 			}
 		})
 	}
 
+	// 确认后移除当前项目封面，并尝试清理对应云文件。
 	function removeCover() {
 		return commitChange({
 			change: 'cover', message: '已删除封面', confirmation: { title: '确认删除', content: '确定要删除项目封面吗？' },
+			// 清空项目封面引用，再尝试清理原文件。
 			async write() {
 				const fileID = project.value?.cover?.url
+				// 封面已经不存在时终止流程，无需写入。
 				if (!fileID) return false
 				await updateProject({ cover: null })
+				// 页面仍可用时立即清空预览。
 				if (active && project.value) project.value.cover = null
 				// 先解除项目引用，再尝试清理文件，云存储清理失败不影响已保存的修改。
 				try {
@@ -374,6 +440,7 @@
 		})
 	}
 
+	// 提示删除影响并二次确认，删除成功后回项目列表。
 	function deleteProject() {
 		return commitChange({
 			change: 'delete', message: '项目已删除', navigate: goToList,
@@ -381,6 +448,7 @@
 				title: '确认删除', confirmText: '删除', confirmColor: uiColors.danger,
 				content: `确定要删除项目「${form.name}」吗？此操作不可恢复，项目下的所有任务、分组、日志都将被永久删除！`
 			},
+			// 请求云端删除项目，失败时抛给统一变更流程处理。
 			async write() {
 				const result = await projectCo.deleteProject(projectId.value)
 				if (result.errCode) throw new Error(result.errMsg || '删除失败')
@@ -388,12 +456,15 @@
 		})
 	}
 
+	// options 为路由参数，通过 id 定位项目，并保留用于通知来源页的事件通道。
 	onLoad((options: OnLoadOptions) => {
 		opener = page?.getOpenerEventChannel?.()
 		projectId.value = options.id || ''
 		loadProject()
 	})
+	// 窗口尺寸变化时更新宽屏布局状态。
 	onResize(() => { wide.value = uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET })
+	// 卸载时使正在读取的数据失效，并取消尚未执行的返回操作。
 	onUnload(() => {
 		active = false
 		readVersion++

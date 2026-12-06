@@ -20,13 +20,16 @@
 	const locked = ref(false)
 	const busy = ref(false)
 	usePageEnter(requestCode)
+	// query 可带入手机号和锁定标记，仅在号码有效且显式要求锁定时禁止修改。
 	onLoad(query => {
 		mobile.value = query?.mobile || query?.phoneNumber || ''
 		locked.value = mobilePattern.test(mobile.value) && ['1', 'true'].includes(String(query?.lock))
 	})
+	// 新密码通过校验且没有提交正在进行时，发起短信验证码请求。
 	function requestCode() {
 		if (!busy.value && passwordRef.value?.validate()) smsCodeRef.value?.sendSmsCode()
 	}
+	// 使用 params 中的手机号、短信码和可选图形码，提交当前表单的新密码。
 	async function resetPassword(params) {
 		if (busy.value || !passwordRef.value?.validate()) return
 		busy.value = true
@@ -37,6 +40,7 @@
 			passwordResetSuccess()
 		} catch (error) {
 			busy.value = false
+			// 服务端要求图形码时切换验证步骤，否则清空短信码供重新输入。
 			if (needsCaptcha(error)) smsCodeRef.value?.requestCaptcha()
 			else smsCodeRef.value?.clearCodeInput()
 			showError(error, '密码重置失败')

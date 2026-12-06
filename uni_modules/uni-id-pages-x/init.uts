@@ -14,8 +14,8 @@ const uniIdCo = uniCloud.importObject('uni-id-co', {
 const loginTypes = config.loginTypes;
 const debug = config.debug;
 
+// 初始化认证路由拦截器，调试时额外核对客户端与云端登录方式配置。
 export default async function () {
-  // 有打开调试模式的情况下
   if (debug) {
     // 1. 检查本地uni-id-pages中配置的登录方式，服务器端是否已经配置正确。否则提醒并引导去配置
     // 调用云对象，获取服务端已正确配置的登录方式
@@ -39,14 +39,16 @@ export default async function () {
       "huawei": 'huawei',
       "weixinMobile": 'weixin'
     };
-    // 遍历客户端配置的登录方式，与服务端比对。并在错误时抛出错误提示
+    // 筛出云端未支持的入口，type 是正在检查的客户端登录方式。
     const list = loginTypes?.filter((type:string):boolean =>{
       let currentType : string | null = data[type];
+      // 未识别的前端标识作为不匹配项参与检查。
       if(currentType == null){
         currentType = ""
       }
       return !(supportedLoginType.includes(currentType))
     })
+    // 仅给出配置提示，不阻断认证入口的初始化。
     if (list?.length != 0) {
       console.warn(
 			`配置提示：前端启用的登录方式:${list?.join('，')};当前服务端配置未检测通过。请确认配置文件路径："/uni_modules/uni-config-center/uniCloud/cloudfunctions/common/uni-config-center/uni-id/config.json"`
@@ -80,11 +82,13 @@ export default async function () {
   // // 解绑clientDB错误事件
   // // db.off('error', onDBError)
 
+  // 判断目标路由 url 是否要求未登录用户先完成认证。
   const checkNeedLogin = (url:string):boolean=>{
     if(state.isLogin){
       return false
     }
     const needLogin = config.needLogin
+    // 按配置匹配受保护页面，item 可以是完整路径或正则规则。
     if (needLogin != null) {
       return needLogin.some((item:string):boolean => {
         return item == url || new RegExp(item).test(url)
@@ -95,6 +99,7 @@ export default async function () {
   }
 
   uni.addInterceptor('navigateTo',{
+    // 拦截新增页面的导航参数 e，把受保护目标编码为登录后的回跳地址。
     invoke:(e:NavigateToOptions)=>{
       if (checkNeedLogin(e.url)) {
         uni.showToast({
@@ -106,6 +111,7 @@ export default async function () {
     }
   })
   uni.addInterceptor('redirectTo',{
+    // 拦截替换当前页的参数 e，未登录时保留原目标并跳到登录页。
     invoke:(e:RedirectToOptions)=>{
       if (checkNeedLogin(e.url)) {
         uni.showToast({

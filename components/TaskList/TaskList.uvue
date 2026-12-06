@@ -126,8 +126,11 @@ import { openWebDatePicker } from '../TaskQuickEdit/webDatePicker.js'
 // #endif
 
 const props = defineProps({
+	// 未传入任务时为当前实例创建独立的空列表。
 	tasks: { type: Array, default: () => [] },
+	// 未传入分组时为当前实例创建独立的空列表。
 	groups: { type: Array, default: () => [] },
+	// 未传入项目成员时为当前实例创建独立的空列表。
 	members: { type: Array, default: () => [] },
 	hasFilter: { type: Boolean, default: false }
 })
@@ -139,12 +142,15 @@ const completing = reactive({})
 const finishTimers = new Map()
 const dropdown = ref(null)
 const assigneeSearchKeyword = ref('')
+// 负责人搜索同时匹配显示名和真实姓名，忽略大小写。
 const filteredMembers = computed(() => {
 	const keyword = assigneeSearchKeyword.value.toLowerCase()
+	// 未输入关键词时保留所有候选成员。
 	if (!keyword) return props.members
 	return props.members.filter(member => member.text?.toLowerCase().includes(keyword) || member.realName?.toLowerCase().includes(keyword))
 })
 
+// 判断是否采用桌面任务列表布局，Web 使用窗口断点，其他平台使用设备类型。
 function desktopLayout() {
 	// #ifdef WEB
 	return uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET
@@ -155,6 +161,7 @@ function desktopLayout() {
 }
 const isPC = ref(desktopLayout())
 
+// 提取关联记录的 ID，value 可以是联查结果数组或原始字段值。
 function relationId(value) {
 	return Array.isArray(value) ? value[0]?._id : value
 }
@@ -163,47 +170,61 @@ function relationId(value) {
 // 父页换回新查询的任务对象后，以服务端排序为准。
 const savedOrders = reactive(new WeakMap())
 const sortPreview = shallowRef(null)
+// 读取任务 task 的有效排序值，优先使用本组件已保存的值，缺省为 0。
 function orderOf(task) { return savedOrders.get(task) ?? task.order ?? 0 }
 // #endif
 
+// 将任务整理到各分组中，并在首段保留没有分组的任务。
 const sections = computed(() => {
 	const byGroup = new Map()
+	// 按关联分组归集任务，无分组的任务统一归到空 ID。
 	for (const task of props.tasks) {
 		const id = relationId(task.group_id) || ''
 		if (!byGroup.has(id)) byGroup.set(id, [])
 		byGroup.get(id).push(task)
 	}
 	// #ifdef WEB
+	// 各组独立应用拖拽预览或当前任务对象上已保存的顺序。
 	for (const [id, tasks] of byGroup) {
 		if (sortPreview.value?.groupId === id) {
 			const positions = sortPreview.value.positions
+			// a 和 b 为同组任务，按预览下标比较，未进入预览的任务排到末尾。
 			tasks.sort((a, b) => (positions.get(a._id) ?? tasks.length) - (positions.get(b._id) ?? tasks.length))
 		} else if (tasks.some(task => savedOrders.has(task))) {
+			// 本组有刚保存的排序时，用有效排序值重新排列，等待父页刷新。
 			tasks.sort((a, b) => orderOf(a) - orderOf(b))
 		}
 	}
 	// #endif
+	// 填充分组数据并按配置排列，筛选时隐藏没有匹配任务的分组。
 	const groups = props.groups.map(group => ({ ...group, tasks: byGroup.get(group._id) || [] }))
 		.filter(group => !props.hasFilter || group.tasks.length > 0)
 		.sort((a, b) => (a.order || 0) - (b.order || 0))
 	return [{ _id: '', tasks: byGroup.get('') || [] }, ...groups]
 })
 
+// 关闭当前任务下拉菜单，并清空负责人搜索词。
 function closeAllDropdowns() {
 	dropdown.value = null
 	assigneeSearchKeyword.value = ''
 }
+// 仅关闭负责人菜单，保留其他类型的菜单。
 function closeAssigneeDropdown() { if (dropdown.value?.type === 'assignee') closeAllDropdowns() }
+// 仅关闭优先级菜单，保留其他类型的菜单。
 function closePriorityDropdown() { if (dropdown.value?.type === 'priority') closeAllDropdowns() }
 
+// 关闭任务菜单并切换分组的折叠状态，groupId 为目标分组 ID。
 function toggleGroupCollapse(groupId) {
 	closeAllDropdowns()
 	collapsedGroups[groupId] = !collapsedGroups[groupId]
 }
 
+// 为任务 taskId 播放完成动画，再向父组件提交完成操作。
 function finishTask(taskId) {
+	// 同一任务已有完成动画时，忽略重复触发。
 	if (completing[taskId]) return
 	completing[taskId] = true
+	// 给退出动画留出时间再发送事件，随后清理动画状态及计时器记录。
 	finishTimers.set(taskId, setTimeout(() => {
 		emit('finish-task', taskId)
 		finishTimers.set(taskId, setTimeout(() => {
@@ -213,50 +234,66 @@ function finishTask(taskId) {
 	}, 400))
 }
 
+// 从负责人字段 value 读取用户 ID，未指定时返回 null。
 function assigneeId(value) { return relationId(value) || null }
+// 解析负责人显示名，value 为用户 ID 或联查得到的用户记录数组。
 function assigneeName(value) {
 	const id = assigneeId(value)
+	// 未分配与已分配但找不到用户的状态使用不同文案。
 	if (!id) return '未分配'
 	const user = Array.isArray(value) ? value[0] : null
+	// 已联查到用户时优先从记录取名，否则查项目成员列表。
 	if (user) return user.realname || user.real_name || user.nickname || user.username || user.mobile || '未知用户'
 	const member = props.members.find(item => item.value === id)
 	return member?.realName || member?.nickname || member?.username || member?.text || '未知用户'
 }
+// 从负责人字段 value 的联查记录或项目成员列表中读取头像地址。
 function assigneeAvatar(value) {
 	return (Array.isArray(value) && value[0]?.avatar_file?.url) || props.members.find(item => item.value === assigneeId(value))?.avatar || ''
 }
 
+// 切换任务菜单，type 为菜单类型，taskId 为所属任务 ID，value 为当前选中的值。
 function toggleDropdown(type, taskId, value) {
 	const wasOpen = dropdown.value?.type === type && dropdown.value.taskId === taskId
 	closeAllDropdowns()
+	// 重复点击同一任务的同一菜单只关闭它，其他情况打开新菜单。
 	if (!wasOpen) dropdown.value = { type, taskId, value }
 }
+// 切换任务 taskId 的优先级菜单，priority 为当前优先级数值。
 function togglePriorityDropdown(taskId, priority) { toggleDropdown('priority', taskId, priority || 0) }
+// 切换任务 taskId 的负责人菜单，assignee 为当前负责人的关联字段值。
 function toggleAssigneeDropdown(taskId, assignee) { toggleDropdown('assignee', taskId, assigneeId(assignee)) }
+// 关闭菜单并上报新优先级，taskId 为目标任务 ID，priority 为选中的优先级。
 function selectPriority(taskId, priority) {
 	closeAllDropdowns()
 	emit('change-priority', { taskId, priority })
 }
+// 上报负责人选择并关闭菜单，taskId 为目标任务 ID，memberId 为所选成员 ID，空值表示不指定。
 function selectAssignee(taskId, memberId) {
 	emit('set-assignee', { taskId, memberId })
 	closeAllDropdowns()
 }
+// 转发移动端日期选择结果，taskId 为任务 ID，dateString 为选中的日期字符串。
 function onMobileDeadlineChange(taskId, dateString) { emit('save-deadline', taskId, dateString) }
 
 // #ifdef WEB
 let closeDateInput = null
 // #endif
+// 根据布局处理截止日期点击，taskId 为任务 ID，currentDeadline 为原日期值，event 为定位 Web 控件的点击事件。
 function handleDeadlineClick(taskId, currentDeadline, event) {
+	// 移动布局交由父组件打开日期选择器。
 	if (!isPC.value) {
 		emit('open-deadline-picker', taskId, currentDeadline)
 		return
 	}
 	// #ifdef WEB
+	// Web 桌面端同一时间只保留一个原生日期控件。
 	if (closeDateInput) closeDateInput()
 	const target = event?.currentTarget || event?.mp?.currentTarget
 	const rect = target?.getBoundingClientRect?.()
 	const position = { left: rect?.left ?? event?.detail?.x, top: rect?.bottom ?? event?.detail?.y }
 	const value = currentDeadline ? new Date(currentDeadline).toISOString().slice(0, 10) : ''
+	// date 为浏览器选中的日期字符串，交给父组件保存到目标任务。
 	closeDateInput = openWebDatePicker(value, position, date => emit('save-deadline', taskId, date))
 	// #endif
 	// #ifndef WEB
@@ -268,8 +305,10 @@ function handleDeadlineClick(taskId, currentDeadline, event) {
 let mounted = false
 let Sortable
 const sortables = new Map()
+// 预览并保存组内拖拽排序。groupId 为分组 ID，taskId 为被拖动的任务 ID，from 和 to 为移动前后的下标。
 async function reorder(groupId, taskId, from, to) {
 	const rows = sections.value.find(group => group._id === groupId)?.tasks
+	// 已有写入进行中、列表已变化或位置未变时，忽略本次拖拽结果。
 	if (sortPreview.value || !rows || rows[from]?._id !== taskId || !rows[to] || from === to) return
 	const ordered = rows.slice()
 	const [moved] = ordered.splice(from, 1)
@@ -277,6 +316,7 @@ async function reorder(groupId, taskId, from, to) {
 	sortPreview.value = { groupId, positions: new Map(ordered.map((row, index) => [row._id, index])) }
 	try {
 		const collection = uniCloud.databaseForJQL().collection('opendb-task')
+		// 将排序值 order 写入任务 task，并在写入成功后同步本地覆盖值。
 		async function write(task, order) {
 			await collection.doc(task._id).update({ order })
 			savedOrders.set(task, order)
@@ -286,12 +326,15 @@ async function reorder(groupId, taskId, from, to) {
 		// 历史任务的整数 order 可能相同。先从尾向前留出间隔，中断也能保住原顺序。
 		if (previous && next && orderOf(next) - orderOf(previous) < 2) {
 			const ranks = []
+			// 按原顺序计算间距至少为 2 的排序值，便于在两条任务之间插入。
 			for (const task of rows) ranks.push(ranks.length ? Math.max(orderOf(task), ranks[ranks.length - 1] + 2) : orderOf(task))
 			for (let i = rows.length - 1; i >= 0; i--) {
+				// 只写间距调整影响到的任务，避免无变化的更新。
 				if (ranks[i] !== orderOf(rows[i])) await write(rows[i], ranks[i])
 			}
 		}
 		let rank
+		// 移到首尾时从唯一的相邻任务外推，移到中间时取相邻任务的整数中点。
 		if (!previous) rank = orderOf(next) - 2
 		else if (!next) rank = orderOf(previous) + 2
 		else rank = Math.floor((orderOf(previous) + orderOf(next)) / 2)
@@ -304,23 +347,31 @@ async function reorder(groupId, taskId, from, to) {
 	}
 }
 
+// 让桌面拖拽实例与当前已渲染的分组列表保持一致。
 async function syncSortables() {
 	const root = listRoot.value?.$el || listRoot.value
 	const lists = mounted && isPC.value && root ? Array.from(root.querySelectorAll('[data-sort-group]')) : []
+	// 释放已经离开桌面列表的拖拽实例，包括切回移动布局时的实例。
 	for (const [list, instance] of sortables) {
 		if (!lists.includes(list)) { instance.destroy(); sortables.delete(list) }
 	}
+	// 有可拖拽列表时才加载 Sortable 模块。
 	if (!lists.length) return
 	if (!Sortable) Sortable = (await import('sortablejs')).default
+	// 为新出现的列表注册拖拽，模块加载后再次确认列表仍有效且未注册。
 	for (const list of lists) {
 		if (!mounted || !isPC.value || !root.contains(list) || sortables.has(list)) continue
 		let originalNext = null
 		const instance = Sortable.create(list, {
 			draggable: '[data-sort-task]', handle: '[data-sort-handle]', animation: 150,
+			// 记录原始 DOM 位置并关闭菜单，event 提供被拖动的任务节点。
 			onStart(event) { originalNext = event.item.nextSibling; closeAllDropdowns() },
+			// 排序预览存在时拒绝进一步移动，避免写入交错。
 			onMove() { return !sortPreview.value },
+			// 处理拖拽结束，event 提供任务节点和变更前后的可拖拽下标。
 			onEnd(event) {
 				const { item, oldDraggableIndex: from, newDraggableIndex: to } = event
+				// 位置未变时无需恢复节点或保存顺序。
 				if (from === to) return
 				// 先归还 Sortable 移动的 DOM，再让 Vue 按业务 key 更新节点。
 				list.insertBefore(item, originalNext?.parentNode === list ? originalNext : null)
@@ -331,11 +382,13 @@ async function syncSortables() {
 	}
 }
 
+// 窗口尺寸变化时重新判断布局，离开桌面布局后关闭桌面菜单。
 function resize() {
 	isPC.value = desktopLayout()
 	if (!isPC.value) closeAllDropdowns()
 }
 watch([sections, isPC], syncSortables, { flush: 'post' })
+// 挂载后开始监听窗口尺寸，并为当前桌面列表注册拖拽。
 onMounted(() => {
 	mounted = true
 	window.addEventListener('resize', resize)
@@ -343,11 +396,14 @@ onMounted(() => {
 })
 // #endif
 
+// 卸载前清理计时器及 Web 资源，避免旧列表继续触发交互。
 onBeforeUnmount(() => {
+	// 取消所有尚未完成的动画或完成事件延时。
 	for (const timer of finishTimers.values()) clearTimeout(timer)
 	// #ifdef WEB
 	mounted = false
 	window.removeEventListener('resize', resize)
+	// 逐个释放仍挂在列表上的拖拽处理器。
 	for (const instance of sortables.values()) instance.destroy()
 	sortables.clear()
 	if (closeDateInput) closeDateInput()

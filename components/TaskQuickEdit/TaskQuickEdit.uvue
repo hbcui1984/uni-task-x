@@ -62,18 +62,24 @@ const editor = ref(null)
 const titles = { priority: '选择优先级', deadline: '设置截止日期', assignee: '选择负责人' }
 let closeDateInput = null
 
+// 关闭快速编辑器，并在存在浏览器日期控件时一同清理它。
 function closeEditor() {
 	if (closeDateInput) closeDateInput()
 	closeDateInput = null
 	editor.value = null
 }
 
+// 仅关闭优先级编辑器，避免影响当前打开的其他编辑器。
 function closePriorityPopup() { if (editor.value?.type === 'priority') closeEditor() }
+// 仅关闭截止日期编辑器，避免影响当前打开的其他编辑器。
 function closeDeadlinePopup() { if (editor.value?.type === 'deadline') closeEditor() }
+// 仅关闭负责人选择器，避免影响当前打开的其他编辑器。
 function closeAssigneePopup() { if (editor.value?.type === 'assignee') closeEditor() }
 
+// 保存当前编辑器对应的任务字段并返回是否成功。value 为新值，title 为成功提示，extra 为更新事件的附加字段。
 async function save(value, title, extra = {}) {
 	const current = editor.value
+	// 编辑器已关闭或该次编辑仍在保存时，不重复写入。
 	if (!current || current.saving) return false
 	const { taskId, type } = current
 	current.saving = true
@@ -93,54 +99,67 @@ async function save(value, title, extra = {}) {
 	}
 }
 
+// 打开优先级选择器，task 为待编辑任务，未设置优先级时使用默认值。
 function openPriorityEditor(task) {
 	closeEditor()
 	editor.value = { type: 'priority', taskId: task._id, priority: task.priority ?? 1, saving: false }
 }
 
+// 保存选中的优先级，value 为所选优先级的数值。
 function selectPriority(value) {
+	// 选中原值时只关闭弹窗，省去无变化的写入。
 	if (value === editor.value.priority) { closePriorityPopup(); return }
 	return save(value, '优先级已更新')
 }
 
+// 将日期字符串 value 转为时间戳并保存，空字符串用于清除截止日期。
 function saveDeadline(value) {
 	const deadline = value ? new Date(value).getTime() : null
 	return save(deadline, deadline ? '截止日期已更新' : '截止日期已清除')
 }
 
+// 清空日期输入并保存清除结果。
 function clearDeadline() {
 	editor.value.date = ''
 	return saveDeadline('')
 }
 
+// 在 Web 桌面布局打开浏览器日期控件，currentDeadline 为现有截止日期，position 为控件的定位坐标。
 function openPCDatePicker(currentDeadline, position) {
 	// #ifdef WEB
+	// 只为当前截止日期编辑器打开控件，替换之前残留的日期控件。
 	if (editor.value?.type !== 'deadline') return
 	if (closeDateInput) closeDateInput()
 	const current = editor.value
 	current.nativeDate = true
 	const value = currentDeadline ? new Date(currentDeadline).toISOString().slice(0, 10) : ''
+	// date 是浏览器返回的日期字符串，只有原编辑器仍在使用时才保存。
 	closeDateInput = openWebDatePicker(value, position, date => {
 		if (editor.value === current) saveDeadline(date)
 	})
 	// #endif
 }
 
+// 为任务 task 初始化截止日期编辑器，position 是 Web 桌面日期控件的定位坐标。
 function openDeadlineEditor(task, position) {
 	closeEditor()
 	editor.value = { type: 'deadline', taskId: task._id, date: formatDate(task.deadline), nativeDate: false, saving: false }
 	// #ifdef WEB
+	// 桌面宽度直接打开浏览器原生控件，窄屏使用组件内的日期选择器。
 	if (uni.getWindowInfo().windowWidth >= BREAKPOINTS.TABLET) openPCDatePicker(task.deadline, position)
 	// #endif
 }
 
+// 打开任务 task 的负责人选择器，优先使用调用方提供的候选成员 members。
 async function openAssigneeEditor(task, members) {
 	closeEditor()
 	const assignee = Array.isArray(task.assignee) ? task.assignee[0]?._id : task.assignee
 	editor.value = { type: 'assignee', taskId: task._id, assignee: assignee || '', members: members || [], loading: false, saving: false }
 	const current = editor.value
+	// 已有候选成员时无需查询云端。
 	if (current.members.length) return
 	const projectId = Array.isArray(task.project_id) ? task.project_id[0]?._id : task.project_id
+	// 任务未关联项目时无法补查成员，收起面板并提示用户。
 	if (!projectId) {
 		closeAssigneePopup()
 		uni.showToast({ title: '无法获取成员列表', icon: 'none' })
@@ -157,8 +176,10 @@ async function openAssigneeEditor(task, members) {
 	}
 }
 
+// 保存负责人变更并上报变更前后的成员信息，value 为所选成员 ID，空值表示不指定。
 function selectAssignee(value) {
 	const { assignee: oldAssignee, members } = editor.value
+	// 负责人未变化时只关闭弹窗，省去重复写入。
 	if (value === oldAssignee) { closeAssigneePopup(); return }
 	const oldMemberInfo = members.find(member => member.value === oldAssignee) || null
 	const memberInfo = members.find(member => member.value === value) || null

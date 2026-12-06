@@ -21,6 +21,7 @@ const props = defineProps({
 
 // #ifdef APP
 const safeArea = ref({ top: 0, left: 0, right: 0 })
+// 初始化或刷新 App 页头的安全区留白，顶部至少避开状态栏。
 function updateInsets() {
 	const info = uni.getWindowInfo()
 	const insets = info.safeAreaInsets
@@ -33,6 +34,7 @@ function updateInsets() {
 updateInsets()
 onResize(updateInsets)
 // #endif
+// App 页头叠加安全区与内容边距，其他平台只应用调用方传入的横向边距。
 const headerPadding = computed(() => {
 	// #ifdef APP
 	const gutter = props.contentGutter || 20

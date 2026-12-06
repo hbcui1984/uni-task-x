@@ -10,9 +10,13 @@
   const emit = defineEmits(['close', 'clickMask'])
   const popup = ref(null)
   defineExpose({
+    // 打开验证码弹窗，沿用基础弹窗的默认位置。
     open: () => popup.value.open(),
+    // 完全关闭基础弹窗，让关闭事件通知外层验证码组件。
     close: () => popup.value.close(),
+    // 暂时隐藏弹窗并保留内部内容。
     hiden: () => popup.value.hiden(),
+    // 恢复已隐藏的弹窗，未打开时交给基础弹窗开启。
     show: () => popup.value.show()
   })
 </script>

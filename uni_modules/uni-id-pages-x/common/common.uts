@@ -1,25 +1,30 @@
 import { state, mutations, restoreSession } from '@/uni_modules/uni-id-pages-x/store.uts';
 import config from '@/uni_modules/uni-id-pages-x/config.uts';
+// 确认云端登录结果 result 与客户端有效会话一致，再刷新资料、广播事件并恢复导航。
 export const loginSuccess = (result : any) => {
 	restoreSession()
+	// 会话未更新或用户不一致时，不能进入登录后的流程。
 	if (!state.isLogin || result?.uid != state.userInfo._id) throw new Error('登录状态未更新，请重新登录')
 	mutations.updateUserInfo(null)
 	uni.$emit('uni-id-pages-x-login-success', '')
 
-	// 登录后重定向设置
+	// 优先返回登录前的目标页面，否则回退到认证流程之前的页面或项目首页。
 	function loginAfterToPage() {
 		const pages = getCurrentPages()
 		const currentPage = pages[pages.length - 1]
 		let url = currentPage?.options?.['uniIdRedirectUrl'] as string | null
+		// 拦截器传入的目标路径可能仍带 URL 编码，解码失败则走默认回退。
 		if (url && /^%2f/i.test(url)) {
 			try { url = decodeURIComponent(url) } catch (_) { url = null }
 		}
 		const home = '/pages/opendb-projects/list'
+		// 仅将应用内页面路径用于重启导航，目标打不开时切换到项目首页。
 		if (url && /^\/(pages|uni_modules)\//.test(url)) {
 			uni.reLaunch({ url, fail: () => uni.switchTab({ url: home }) })
 			return
 		}
 		let index = pages.length - 2
+		// 跳过登录、注册和找回密码页，避免回到已结束的认证流程。
 		while (index >= 0 && /^uni_modules\/uni-id-pages-x\/pages\/(login|register|retrieve)\//.test(pages[index].route)) index--
 		if (index >= 0) uni.navigateBack({ delta: pages.length - 1 - index })
 		else uni.switchTab({ url: home })
@@ -35,8 +40,9 @@ export const loginSuccess = (result : any) => {
 
 }
 
+// 退出当前会话。sessionClosed 表示服务端是否已经撤销会话。
 export const logout = async (sessionClosed : boolean = false) => {
-	// 1. 已经过期就不需要调用服务端的注销接口 2. 即使调用注销接口失败，也不能阻塞客户端退出
+	// 清除新旧客户端的会话缓存和共享状态，并通知依赖登录状态的页面。
 	const clearLocalLoginState = () => {
 		uni.removeStorageSync('uni_id_token')
 		uni.setStorageSync('uni_id_token_expired', 0)
@@ -46,15 +52,18 @@ export const logout = async (sessionClosed : boolean = false) => {
 		state.isLogin = false
 		uni.$emit('uni-id-pages-x-logout', '')
 	}
+	// 重启到登录页，避免用户从页面栈返回退出前的受保护页面。
 	const redirectToLogin = () => {
 		uni.reLaunch({
 			url: "/uni_modules/uni-id-pages-x/pages/login/login"
 		})
 	}
 
+	// 仅撤销仍有效的服务端会话，请求失败也要完成本地退出。
 	if (!sessionClosed && uniCloud.getCurrentUserInfo().tokenExpired > Date.now()) {
 		const uniIdCo = uniCloud.importObject("uni-id-co", { customUI: false })
 		await uniIdCo.logout()
+			// 记录撤销请求的错误 err，后续仍由 finally 完成本地清理。
 			.catch<void>((err : any | null) => {
 				console.warn('uni-id logout failed, continue local logout', err)
 			})
@@ -79,9 +88,11 @@ type CheckPasswordResult = {
 	errMsg : string
 }
 
+// 按配置的强度规则校验待设置的 password，返回通过状态和对应的规则提示。
 export const checkPassword = (password : string) : CheckPasswordResult => {
 	// 根据配置的密码强度校验
 	let passwordStrength : string | null = config.passwordStrength
+	// 未提供强度时应用内置弱密码规则。
 	if (passwordStrength == null) {
 		passwordStrength = "weak"
 	}

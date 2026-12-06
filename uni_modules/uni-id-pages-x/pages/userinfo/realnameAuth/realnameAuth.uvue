@@ -50,6 +50,7 @@
     const uniIdCo = uniCloud.importObject('uni-id-co', { customUI: true })
     const agreementsRef = ref<UniIdPagesXAgreementsComponentPublicInstance | null>(null)
 
+    // 检查输入的身份证号 value 是否符合 15 位或 18 位的基本格式。
     function checkIdCard(value : string) : boolean {
         return /^(\d{15}|\d{17}[\dXx])$/.test(value)
     }
@@ -82,6 +83,7 @@
         return process.env.NODE_ENV == 'development'
     })
 
+    // 用当前认证 ID 查询云端认证结论，展示结果并在成功确认后刷新账号资料。
     async function getFrvAuthResult() : Promise<void> {
         const frvUniIdCo = uniCloud.importObject('uni-id-co', {
             customUI: true
@@ -96,6 +98,7 @@
             })
             requireSuccess(res)
 
+            // 客户端曾报失败时保留诊断信息，界面结果仍依据云端查询。
             if (verifyFailContent.value != '') {
                 console.log(`[frv-debug] 客户端刷脸失败，由实人认证服务查询具体原因，原因：${verifyFailContent.value}`)
             }
@@ -104,6 +107,7 @@
                 content: '实名认证成功',
                 showCancel: false,
                 confirmColor: themeColors.value.primary,
+                // 用户确认成功提示后刷新实名资料，并清除已有失败提示。
                 success: () => {
                     mutations.updateUserInfo(null)
                     verifyFail.value = false
@@ -118,14 +122,17 @@
         uni.hideLoading()
     }
 
+    // 使用云端签发的认证 ID 启动原生刷脸，交由回调处理认证结果。
     function startFacialRecognitionVerify() {
         uni.startFacialRecognitionVerify({
             certifyId: certifyId.value,
             progressBarColor: themeColors.value.primary,
+            // 原生刷脸结束后仍以云端查询结果为准。
             success: () => {
                 verifyFail.value = false
                 getFrvAuthResult()
             },
+            // e 是原生认证失败回执，按错误码决定显示本地原因还是向云端确认结果。
             fail: (e : IFacialRecognitionVerifyError) => {
                 let title = '验证失败'
                 let content = ''
@@ -134,6 +141,7 @@
                     `[frv-debug] certifyId auth error: certifyId -> ${certifyId.value}, error -> ${JSON.stringify(e)}`
                 )
 
+                // 将原生错误码转为可读提示，需要云端判定的分支会提前返回。
                 switch (e.errCode) {
                     case 10001:
                         content = '认证ID为空'
@@ -152,6 +160,7 @@
                     case 10020:
                         content = '设备设置时间异常'
                         break
+                    // 刷脸失败的具体结果由云端查询，此处只记录原生错误信息。
                     case 10013:
                         verifyFailCode.value = e.errCode
                         verifyFailContent.value = e.cause?.message ?? '错误代码: 10013'
@@ -174,7 +183,9 @@
         })
     }
 
+    // 校验姓名与证件号，提交设备认证信息换取认证 ID，并启动刷脸。
     async function getCertifyId() : Promise<void> {
+        // 缺少必要字段或证件格式不符时不向云端申请认证 ID。
         if (!certifyIdNext.value) {
             return
         }
@@ -189,6 +200,7 @@
 
         const reg = /^[\u4e00-\u9fa5]{1,10}(·?[\u4e00-\u9fa5]{1,10}){0,5}$/
 
+        // 姓名须符合认证表单接受的汉字及间隔点格式。
         if (realName.value.length < 2 || !reg.test(realName.value)) {
             uni.showToast({
                 title: '姓名只能是汉字',
@@ -212,11 +224,14 @@
         }
     }
 
+    // 用户确认认证协议后再申请认证 ID。
     function submit() {
         agreementsRef.value?.showPopupAgreements(getCertifyId)
     }
 
+    // 根据上次失败码决定重新发起认证，或先关闭失败提示让用户回到表单。
     function retry() {
+        // 刷脸失败时先清除失败展示，由用户重新检查表单后提交。
         if (verifyFailCode.value != 10013) {
             getCertifyId()
         } else {

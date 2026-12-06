@@ -5,6 +5,7 @@
 
 class LRUCache {
 	/**
+	 * 初始化容量、有效期和存储方式，按配置恢复上次保存的条目。
 	 * @param {Object} options 配置选项
 	 * @param {Number} options.max 最大缓存数量，默认100
 	 * @param {Number} options.ttl 过期时间（毫秒），默认5分钟
@@ -32,6 +33,7 @@ class LRUCache {
 	_loadFromStorage() {
 		try {
 			let data
+			// 只有本地存储模式能跨会话恢复条目。
 			if (this.storage === 'local') {
 				data = uni.getStorageSync(this.storageKey)
 			} else if (this.storage === 'session') {
@@ -39,11 +41,12 @@ class LRUCache {
 				return
 			}
 
+			// 存储中有序列化条目时，才按原顺序恢复未过期项。
 			if (data) {
 				const entries = JSON.parse(data)
 				const now = Date.now()
 
-				// 恢复未过期的数据
+				// 逐项检查缓存键 key 和原记录 entry，避免已过期的值进入内存缓存。
 				entries.forEach(([key, entry]) => {
 					if (now - entry.timestamp < this.ttl) {
 						this.cache.set(key, entry)
@@ -59,6 +62,7 @@ class LRUCache {
 	 * 保存缓存到本地存储
 	 */
 	_saveToStorage() {
+		// 纯内存模式直接跳过序列化。
 		if (this.storage === 'none') {
 			return
 		}
@@ -67,6 +71,7 @@ class LRUCache {
 			const entries = Array.from(this.cache.entries())
 			const data = JSON.stringify(entries)
 
+			// 仅本地存储模式写入持久化数据。
 			if (this.storage === 'local') {
 				uni.setStorageSync(this.storageKey, data)
 			}
@@ -81,6 +86,7 @@ class LRUCache {
 	 * @returns {*} 值，如果不存在或已过期返回undefined
 	 */
 	get(key) {
+		// 缓存未命中时不调整使用顺序，也不写入存储。
 		if (!this.cache.has(key)) {
 			return undefined
 		}
@@ -88,7 +94,7 @@ class LRUCache {
 		const entry = this.cache.get(key)
 		const now = Date.now()
 
-		// 检查是否过期
+		// 命中过期项时同步移除持久化副本，防止下次重新载入。
 		if (now - entry.timestamp > this.ttl) {
 			this.cache.delete(key)
 			this._saveToStorage()
@@ -132,7 +138,7 @@ class LRUCache {
 	}
 
 	/**
-	 * 检查键是否存在且未过期
+	 * 检查键是否能读到非 undefined 的值。读取有效项时更新最近使用顺序和时间戳。
 	 * @param {String} key 键
 	 * @returns {Boolean}
 	 */
@@ -147,6 +153,7 @@ class LRUCache {
 	 */
 	delete(key) {
 		const result = this.cache.delete(key)
+		// 只有实际移除条目时才重写本地数据。
 		if (result) {
 			this._saveToStorage()
 		}
@@ -162,7 +169,7 @@ class LRUCache {
 	}
 
 	/**
-	 * 获取缓存大小
+	 * 获取包含尚未清理的过期项在内的条目数。
 	 * @returns {Number}
 	 */
 	get size() {
@@ -177,6 +184,7 @@ class LRUCache {
 		const now = Date.now()
 		let count = 0
 
+		// 遍历缓存，按有效期逐项删除过期记录并计算清理数量。
 		for (const [key, entry] of this.cache.entries()) {
 			if (now - entry.timestamp > this.ttl) {
 				this.cache.delete(key)
@@ -184,6 +192,7 @@ class LRUCache {
 			}
 		}
 
+		// 有条目被清理时再批量持久化，避免空写。
 		if (count > 0) {
 			this._saveToStorage()
 		}
@@ -192,7 +201,7 @@ class LRUCache {
 	}
 
 	/**
-	 * 获取所有键
+	 * 从最久未使用到最近使用列出所有键，包含尚未清理的过期项。
 	 * @returns {Array}
 	 */
 	keys() {
@@ -200,13 +209,14 @@ class LRUCache {
 	}
 
 	/**
-	 * 获取所有值
+	 * 获取尚在有效期内的缓存值，不刷新使用时间。
 	 * @returns {Array}
 	 */
 	values() {
 		const now = Date.now()
 		const values = []
 
+		// 只收集未过期值，保留缓存记录和排序供其他操作使用。
 		for (const entry of this.cache.values()) {
 			if (now - entry.timestamp <= this.ttl) {
 				values.push(entry.value)
@@ -217,13 +227,14 @@ class LRUCache {
 	}
 
 	/**
-	 * 获取缓存统计信息
+	 * 获取缓存容量和有效、过期条目的数量，不清理记录。
 	 * @returns {Object}
 	 */
 	stats() {
 		const now = Date.now()
 		let expiredCount = 0
 
+		// 单独统计已过期项，以便从总数推算有效项数量。
 		for (const entry of this.cache.values()) {
 			if (now - entry.timestamp > this.ttl) {
 				expiredCount++
@@ -241,7 +252,7 @@ class LRUCache {
 
 /**
  * 创建LRU缓存实例
- * @param {Object} options 配置选项
+	 * @param {Object} options 缓存容量、有效期及持久化配置。
  * @returns {LRUCache}
  */
 export function createLRUCache(options) {

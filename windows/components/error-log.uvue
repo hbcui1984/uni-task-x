@@ -41,6 +41,7 @@
     import { computed } from 'vue'
     import store from '@/store/index.js'
 
+    // 订阅全局错误日志，使已打开的窗口也能显示后续记录。
     const logs = computed(() => store.state.error.logs)
     const engines = [{
         name: '百度',

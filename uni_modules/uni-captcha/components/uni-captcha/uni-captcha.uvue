@@ -25,6 +25,7 @@
 
   watch(() => props.modelValue ?? props.value ?? '', value => { val.value = value }, { immediate: true })
 
+  // 将验证码文本 value 同步给新旧绑定接口，内容未变化时不重复发事件。
   function updateValue(value) {
     if (val.value === value) return
     val.value = value
@@ -32,12 +33,15 @@
     emit('input', value)
   }
 
+  // 用 state 控制验证码输入框是否聚焦。
   function setFocus(state) {
     focusCaptchaInput.value = state
   }
 
+  // 获取当前场景的图形验证码，focus 为 true 时清除旧输入并请求聚焦。
   async function getImageCaptcha(focus = true) {
     const scene = props.scene
+    // 场景决定云端验证码用途，缺失时不发送请求。
     if (!scene) {
       uni.showToast({ title: 'scene不能为空', icon: 'none' })
       return
@@ -46,12 +50,14 @@
       updateValue('')
       setFocus(true)
     }
+    // 同一场景只保留一个在途请求，场景切换时由新请求接管。
     if (pendingRequest.value?.scene === scene) return
     const request = { scene, isUniAppX: true }
     pendingRequest.value = request
     try {
       const captchaCo = uniCloud.importObject('uni-captcha-co', { customUI: true })
       const result = await captchaCo.getImageCaptcha(request)
+      // 只用当前请求更新图片，已失效的响应不应覆盖新场景。
       if (pendingRequest.value === request) captchaBase64.value = result.captchaBase64
     } catch (error) {
       if (pendingRequest.value === request) {
@@ -64,12 +70,14 @@
   }
 
   watch(() => props.focus, setFocus)
+  // scene 和 previous 分别是当前和上次场景。切换时废弃旧请求及图片，首次加载保留外部初值。
   watch(() => props.scene, (scene, previous) => {
     pendingRequest.value = null
     captchaBase64.value = ''
     if (previous !== undefined) updateValue('')
     getImageCaptcha(props.focus)
   }, { immediate: true })
+  // 卸载时使在途请求失效，避免响应回到已销毁的组件。
   onBeforeUnmount(() => { pendingRequest.value = null })
 
   defineExpose({ getImageCaptcha, setFocus })

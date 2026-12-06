@@ -25,8 +25,10 @@ const model = defineModel({ type: [String, Number], default: '' })
 
 // #ifdef APP
 const selectedIndex = computed(() => props.options.findIndex(option => option.value === model.value))
+// 从原生选择器变更事件 event 中读取选项下标，并同步绑定值。
 function selectOption(event) {
 	const option = props.options[event.detail.value]
+	// 只有下标对应有效选项时才覆盖当前值。
 	if (option) model.value = option.value
 }
 // #endif

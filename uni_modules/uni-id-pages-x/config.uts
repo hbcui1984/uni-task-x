@@ -15,6 +15,7 @@ export default {
       "register","login","realNameVerify"
     ]
   },
+  // 页面跳转拦截器用这些规则识别需要先登录的业务页和账号页。
   "needLogin":[
     "^/?pages/", "^/?uni_modules/uni-id-pages-x/pages/userinfo/"
   ],
@@ -48,7 +49,7 @@ export default {
    * strong（强: 密密码必须包含字母、数字和特殊符号，长度范围：8-16位之间）
    * medium (中：密码必须为字母、数字和特殊符号任意两种的组合，长度范围：8-16位之间)
    * weak（弱：密码必须包含字母和数字，长度范围：6-16位之间）
-   * 为空或false则不验证密码强度
+   * 未配置时使用 weak 规则。
    */
   passwordStrength: 'medium'
 }

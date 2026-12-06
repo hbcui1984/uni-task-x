@@ -6,9 +6,10 @@
 import CONFIG from '../uni-starter.config.js';
 
 const CONFIG_OPEN = CONFIG.h5.openApp || {};
-// 仅H5端添加"打开APP"
+/** 按应用配置在 H5 注入悬浮下载栏，并为它预留页面空间。 */
 export default function() {
 	// #ifdef H5
+	// 没有下载链接时不插入悬浮栏，也不调整页面顶部空间。
 	if (!CONFIG_OPEN.openUrl) return;
 
 	let openLogo = CONFIG_OPEN.logo ?
@@ -26,6 +27,7 @@ export default function() {
 	`;
 	document.body.insertBefore(openApp, document.body.firstChild);
 	document.body.style = 'height:calc(100% - 45px); margin-top:45px;';
+	// 从点击事件 e 取出原始目标，只在命中下载按钮时跳转。
 	openApp.addEventListener('click', e => {
 		var target = e.target || e.srcElement;
 		if (target.className.indexOf('openBtn') >= 0) {

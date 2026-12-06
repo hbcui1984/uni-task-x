@@ -8,14 +8,17 @@ export const state = reactive({ pendingAgreements: false, isLogin: false, userIn
 const cacheKey = 'uni-id-pages-x-userInfo'
 const oldCacheKey = 'uni-id-pages-userInfo'
 
+// 返回有效客户端会话的用户 ID，令牌过期或无用户时返回空字符串。
 function sessionUid(): string {
 	const session = uniCloud.getCurrentUserInfo()
 	return session.tokenExpired > Date.now() ? (session.uid ?? '') : ''
 }
 
+// 从会话和同一用户的资料缓存恢复共享登录状态，清理失效或旧版缓存。
 export function restoreSession() {
 	const uid = sessionUid()
 	state.isLogin = uid.length > 0
+	// 无有效会话时不保留上次登录的用户资料。
 	if (!state.isLogin) {
 		state.userInfo = {}
 		uni.removeStorageSync(cacheKey)
@@ -35,6 +38,7 @@ type AccountMutations = {
 }
 
 export const mutations: AccountMutations = {
+	// 同步当前用户资料。param 是待合并的资料字段，传 null 时从云端重新读取。
 	async updateUserInfo(param: Record<string, any> | null): Promise<void> {
 		const uid = sessionUid()
 		if (!uid) return
@@ -42,6 +46,7 @@ export const mutations: AccountMutations = {
 		if (param != null) {
 			// 绑定手机的云对象已完成写入，头像则由这里保存。
 			if (param.mobile == null) await users.doc(uid).update(param as UTSJSONObject)
+			// 等待写入期间可能切换账号，不能把旧账号资料写入当前缓存。
 			if (sessionUid() != uid) return
 			state.userInfo = Object.assign({}, state.userInfo, param, { _id: uid })
 			uni.setStorageSync(cacheKey, state.userInfo)
@@ -49,10 +54,12 @@ export const mutations: AccountMutations = {
 		}
 		try {
 			const result = await users.doc(uid).field('_id,username,nickname,email,mobile,avatar_file').get()
+			// 跳过空结果和已失去对应会话的异步响应。
 			if (sessionUid() != uid || result.data.length == 0) return
 			state.userInfo = Object.assign({}, result.data[0], { _id: uid })
 			uni.setStorageSync(cacheKey, state.userInfo)
 			const realNameInfo = await uniCloud.importObject('uni-id-co', { customUI: true }).getRealNameInfo()
+			// 实名状态单独请求，返回时再次校验当前账号。
 			if (sessionUid() != uid) return
 			state.userInfo.realNameInfo = realNameInfo
 			uni.setStorageSync(cacheKey, state.userInfo)

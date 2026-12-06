@@ -108,16 +108,19 @@
 	const appName = computed(() => store.state.app.appName)
 	const logs = computed(() => store.state.error.logs)
 	const userInfo = computed(() => account.userInfo)
+	// 收起账户菜单，再打开错误日志弹窗。
 	function showErrorLogs() {
 		popupMenuOpened.value = false
 		errorLogsPopup.value?.open()
 	}
 
+	// 收起账户菜单并退出当前账户。
 	function logout() {
 		popupMenuOpened.value = false
 		logoutAccount()
 	}
 
+	// 根据左侧窗口当前是否可见，切换侧栏的展开状态。
 	function toggleSidebar() {
 		if (!props.showLeftWindow) {
 			uni.showLeftWindow()
@@ -126,44 +129,54 @@
 		}
 	}
 
+	// 切换账户菜单的显示状态。
 	function togglePopupMenu() {
 		popupMenuOpened.value = !popupMenuOpened.value
 	}
 
+	// 跳转到修改密码页，并在导航结束后收起账户菜单。
 	function changePassword() {
 		uni.navigateTo({
 			url: '/pages/ucenter/change-password',
+			// 导航成功或失败都收起账户菜单。
 			complete: () => {
 				popupMenuOpened.value = false
 			}
 		})
 	}
 
+	// 重启页面栈并回到应用首页。
 	function linkTo() {
 		uni.reLaunch({ url: '/' })
 	}
 
+	// 从页面栈定位最近的标签页，并按桌面断点同步当前标签页的底栏。
 	function syncNavigation() {
 		const paths = getCurrentPages().map(page => '/' + page.route)
 		const current = paths[paths.length - 1]
 		currentPath.value = paths.reverse().find(path => tabPaths.includes(path)) || ''
 		// 由框架同步底栏及其 50px 占位，窗口跨过顶栏断点时也要更新。
+		// 仅在当前页面本身是标签页时切换底栏，避免影响详情页。
 		if (!tabPaths.includes(current)) return
+		// 桌面端使用顶栏导航，窄屏端使用框架底栏。
 		if (desktop.matches) uni.hideTabBar({ animation: false })
 		else uni.showTabBar({ animation: false })
 	}
 
+	// 收起账户菜单并切换标签页，path 为目标标签页的路由路径。
 	function navTo(path) {
 		popupMenuOpened.value = false
 		uni.switchTab({ url: path })
 	}
 
+	// 监听路由和桌面断点变化，并在顶栏挂载时立即同步一次导航。
 	onMounted(() => {
 		uni.onAppRoute(syncNavigation)
 		desktop.addEventListener('change', syncNavigation)
 		syncNavigation()
 	})
 
+	// 顶栏卸载前移除路由和断点监听，避免重复同步。
 	onBeforeUnmount(() => {
 		uni.offAppRoute(syncNavigation)
 		desktop.removeEventListener('change', syncNavigation)

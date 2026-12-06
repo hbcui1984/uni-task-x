@@ -7,6 +7,7 @@
 
 <script setup>
 	const errMsg = ref('')
+	// query 为路由参数，优先展示 errMsg，其次使用 msg，没有说明时只展示标题。
 	onLoad(query => { errMsg.value = query?.errMsg || query?.msg || '' })
 </script>
 

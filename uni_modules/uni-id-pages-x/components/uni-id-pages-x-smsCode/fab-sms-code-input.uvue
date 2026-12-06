@@ -73,6 +73,7 @@
 		return smsCodeList.value.join("")
 	})
 
+	// 打开短信码弹窗，等界面更新后聚焦第一格。
 	function show() {
 		if (isOpen.value) return
 		isOpen.value = true
@@ -80,6 +81,7 @@
 		nextTick(() => { focusIndex.value = 0 })
 	}
 
+	// 关闭弹窗，清除焦点与附带的图形验证状态。
 	function hide() {
 		if (!isOpen.value) return
 		focusIndex.value = -1
@@ -89,23 +91,28 @@
 		clear()
 	}
 
+	// 重置短信码和图形码，在弹窗仍打开时恢复第一格焦点。
 	function clear() {
 		smsCodeList.value = ["", "", "", "", "", ""]
 		captcha.value = ''
+		// 已进入图形验证步骤时，需要换新图片供用户再次尝试。
 		if (needCaptcha.value) captchaRef.value?.refresh()
 		if (isOpen.value) {
 			focusIndex.value = 0
 		}
 	}
 
+	// 将输入事件 e 的数字写入第 i 格，并根据整码、删除或输入移动焦点。
 	function setSmsCode(i : number, e : InputEvent) {
 		const value = e.detail.value.replace(/\D/g, '')
+		// 粘贴或系统填充完整验证码时，一次性填满六格。
 		if (value.length == 6) {
 			smsCodeList.value = value.split('')
 			focusIndex.value = smsCodeList.value.length - 1
 			return
 		}
 
+		// 删除时向前移，录入时向后移，首尾两格不越界。
 		if (value.length == 0) {
 			smsCodeList.value[i] = ""
 			if (i != 0) {
@@ -119,14 +126,17 @@
 		}
 	}
 
+	// 记录原生输入框报告的当前聚焦格索引 i。
 	function onFocus(i : number) {
 		focusIndex.value = i
 	}
 
+	// 重发倒计时归零后才通知外层发起新的验证码流程。
 	function reGetSmsCode() {
 		if (props.reverseNumber === 0) emit('reGetSmsCode')
 	}
 
+	// 将焦点从短信格移至图形码，按显示状态刷新或首次呈现图形验证。
 	function requestCaptcha() {
 		focusIndex.value = -1
 		if (needCaptcha.value) captchaRef.value?.refresh(true)
@@ -135,12 +145,14 @@
 			nextTick(() => captchaRef.value?.setFocus(true))
 		}
 	}
+	// 弹窗打开且所需验证码均填满时，向外提交短信码和图形码。
 	function complete() {
 		if (isOpen.value && smsCode.value.length === 6 && (!needCaptcha.value || captcha.value.length === 4)) {
 			emit('complete', smsCode.value, captcha.value)
 		}
 	}
 	watch([smsCode, captcha], complete)
+	// 返回键优先收起弹窗，弹窗未打开时由页面处理返回。
 	onBackPress(() => {
 		if (!isOpen.value) return false
 		hide()

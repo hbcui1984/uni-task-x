@@ -35,6 +35,7 @@
 	// common/openApp.js 给 body 设置了横幅占位，只在横幅实际存在时临时收起。
 	onPageShow(() => {
 		const banner = document.getElementById('openApp')
+		// 只记录一次原样式，避免重复显示时覆盖恢复所需的原值。
 		if (!banner || restoreBanner) return
 		const body = document.body.style
 		const { display } = banner.style
@@ -42,6 +43,7 @@
 		banner.style.display = 'none'
 		body.height = ''
 		body.marginTop = ''
+		// 离页时恢复横幅和页面占位，随后释放本次恢复回调。
 		restoreBanner = () => {
 			banner.style.display = display
 			body.height = height
@@ -53,13 +55,16 @@
 	onUnload(() => { restoreBanner?.() })
 	// #endif
 
+	// 按系统选取安装地址，并依运行平台打开下载或提供复制入口。
 	function openDownload() {
 		const url = isIos ? config.download?.ios : config.download?.android
+		// 缺少当前系统的下载地址时提示用户并结束流程。
 		if (!url) {
 			uni.showToast({ title: '尚未配置此平台的下载地址', icon: 'none' })
 			return
 		}
 		// #ifdef WEB
+		// 微信内的非 iOS 访问先提示用户从浏览器打开。
 		if (!isIos && isWeixin) {
 			showMask.value = true
 			return
@@ -69,14 +74,18 @@
 		// #ifndef WEB
 		uni.showModal({
 			title: '在浏览器中下载', content: url, confirmText: '复制链接',
+			// confirm 表示用户选择复制下载地址，取消时保留原剪贴板内容。
 			success: ({ confirm }) => { if (confirm) uni.setClipboardData({ data: url }) }
 		})
 		// #endif
 	}
+	// 发起下载，有邀请码时先尝试写入剪贴板供后续使用。
 	function download() {
+		// 没有邀请码时直接下载，复制操作无论成功或失败都继续下载。
 		if (!code.value) return openDownload()
 		uni.setClipboardData({ data: code.value, showToast: false, complete: openDownload })
 	}
+	// options 为路由参数，code 携带从邀请链接进入时收到的邀请码。
 	onLoad(options => { code.value = options?.code || '' })
 </script>
 

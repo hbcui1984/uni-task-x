@@ -13,13 +13,16 @@
 	const saved = ref(state.userInfo.nickname || '')
 	const nickname = ref(saved.value)
 	const saving = ref(false)
+	// 有上一页时直接返回，独立打开编辑页时跳转至个人资料页。
 	function back() {
 		if (getCurrentPages().length > 1) uni.navigateBack()
 		else uni.redirectTo({ url: '/uni_modules/uni-id-pages-x/pages/userinfo/userinfo' })
 	}
+	// 提交当前账号的非空新昵称，保存后刷新共享资料并返回。
 	async function setNickname() {
 		const value = nickname.value.trim()
 		if (!value) return fieldError(inputRef.value, '昵称不能为空')
+		// 防止重复请求，也不提交与已保存昵称相同的值。
 		if (saving.value || value === saved.value) return
 		const uid = uniCloud.getCurrentUserInfo().uid
 		if (!uid) return showError(null, '请先登录')

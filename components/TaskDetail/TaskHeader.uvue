@@ -29,7 +29,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['status-change', 'edit', 'delete'])
 
+// 上报主任务的新状态，e 为复选框组的变更事件。
 function handleStatusChange(e) {
+	// 有勾选值时标为完成，否则根据原状态在进行中和完成之间切换。
 	const status = e.detail.value.length > 0 ? 2 : (props.task.status === 2 ? 1 : 2)
 	emit('status-change', status)
 }

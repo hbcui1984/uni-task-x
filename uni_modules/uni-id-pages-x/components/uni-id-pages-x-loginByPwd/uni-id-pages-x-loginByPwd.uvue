@@ -25,12 +25,14 @@
 	const busy = ref(false)
 	usePageEnter(loginByPwd)
 
+	// 校验账号、密码及需要时的图形码，取得协议确认后提交密码登录。
 	function loginByPwd() {
 		if (busy.value) return
 		const account = username.value.trim()
 		if (!account) return fieldError(usernameRef.value, '请输入手机号/用户名/邮箱')
 		if (!password.value) return fieldError(passwordRef.value, '请输入密码')
 		if (needCaptcha.value && captcha.value.length !== 4) return fieldError(captchaRef.value, '请输入4位图形验证码')
+		// 用户确认协议后再次检查提交锁，并按账号格式选择云端登录字段。
 		agreementsRef.value?.showPopupAgreements(async () => {
 			if (busy.value) return
 			busy.value = true
@@ -40,6 +42,7 @@
 				finishLogin(await uniIdCo.login({ [key]: account, password: password.value, captcha: captcha.value }))
 			} catch (error) {
 				busy.value = false
+				// 已使用的图形码需刷新，尚未启用时仅在服务端要求后显示。
 				if (needCaptcha.value) captchaRef.value?.refresh(true)
 				else if (needsCaptcha(error)) {
 					needCaptcha.value = true
@@ -50,9 +53,11 @@
 		})
 	}
 
+	// 根据管理员注册配置打开对应的注册入口。
 	function toRegister() {
 		openAuthPage(isAdmin ? 'register/register-admin' : 'register/register')
 	}
+	// 根据已输入的账号选择邮箱或短信找回，并预填有效的联系方式。
 	function toRetrievePwd() {
 		const account = username.value.trim()
 		if (emailPattern.test(account)) openAuthPage('retrieve/retrieve-by-email?email=' + encodeURIComponent(account))

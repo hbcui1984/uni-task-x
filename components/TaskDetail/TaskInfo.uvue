@@ -49,6 +49,7 @@ const props = defineProps({
 	},
 	members: {
 		type: Array,
+		// 未传入成员时为当前实例创建独立的空列表。
 		default: () => []
 	}
 })
@@ -58,9 +59,12 @@ const localDeadline = ref(props.task.deadline || '')
 const priorityOptions = PRIORITY_OPTIONS.map(p => p.text)
 const deadlineOverdue = computed(() => isOverdue(localDeadline.value))
 
+// 任务负责人更新时用最新值 val 同步本地选中项，空值表示未分配。
 watch(() => props.task.assignee, val => { localAssignee.value = val || '' })
+// 任务截止日期更新时用最新值 val 同步日期控件，空值表示未设置。
 watch(() => props.task.deadline, val => { localDeadline.value = val || '' })
 
+// 将优先级选择器事件 e 中的选项下标转为数值，并通知父组件。
 function handlePriorityChange(e) {
 	emit('priority-change', parseInt(e.detail.value))
 }

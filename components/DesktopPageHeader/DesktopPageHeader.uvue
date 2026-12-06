@@ -27,10 +27,12 @@
 		subtitle: { type: String, default: '' }
 	})
 
+	// 处理桌面页头的返回操作，优先使用页面历史。
 	function goBack() {
 		if (getCurrentPages().length > 1) {
 			uni.navigateBack({ delta: 1 })
 		} else {
+			// 直接进入当前页而没有上一页时，返回项目列表。
 			uni.reLaunch({ url: '/pages/opendb-projects/list' })
 		}
 	}

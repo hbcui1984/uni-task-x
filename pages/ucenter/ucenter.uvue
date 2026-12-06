@@ -72,10 +72,13 @@
 	const activeTheme = computed(() => store.state.app.theme)
 	const profileName = computed(() => account.isLogin ? (userInfo.value.nickname || userInfo.value.username || userInfo.value.mobile || '个人资料') : '未登录')
 	const avatarUrl = ref('')
+	// 根据账号和头像变化刷新预览。src 为新地址，previous 为旧地址（不用于预览）。
+	// onCleanup 注册清理动作，避免切换头像或账号后旧请求覆盖新预览。
 	watch(() => account.isLogin ? userInfo.value.avatar_file?.url : '', async (src, previous, onCleanup) => {
 		let current = true
 		onCleanup(() => { current = false })
 		avatarUrl.value = ''
+		// 缺少头像时保留空预览。普通地址可直接显示，只有云文件需要解析。
 		if (!src) return
 		if (!src.startsWith('cloud://')) {
 			avatarUrl.value = src
@@ -83,18 +86,32 @@
 		}
 		try {
 			const result = await uniCloud.getTempFileURL({ fileList: [src] })
+			// 仅当本次监听仍有效时使用解析结果。
 			if (current) avatarUrl.value = result.fileList[0]?.tempFileURL || ''
 		} catch (err) {
 			console.warn('获取头像失败', err)
 		}
 	}, { immediate: true })
 
+	/**
+	 * 从图标字体映射中取出图标字符，缺失时返回空字符串。
+	 * @param name 图标的字体类名，用于匹配 font_class。
+	 */
 	function icon(name) { return fontData.find(item => item.font_class === name)?.unicode || '' }
+	/**
+	 * 保存用户选中的主题并同步标签栏样式。
+	 * @param id 用户选中的主题标识。
+	 */
 	function chooseTheme(id) {
+		// 重选当前主题无需写入存储或刷新标签栏。
 		if (id === activeTheme.value) return
 		store.commit('app/SET_THEME', id)
 		syncThemeTabBar()
 	}
+	/**
+	 * 打开用户中心的子页面，跳转失败时提示用户。
+	 * @param url 待打开的站内页面路由。
+	 */
 	function navigate(url) {
 		uni.navigateTo({ url, fail: () => uni.showToast({ title: '页面暂时无法打开', icon: 'none' }) })
 	}
@@ -107,18 +124,26 @@
 	let versionRequest = null
 	let openingUpdate = false
 
+	/**
+	 * 检查应用更新，共用进行中的版本请求，并按触发方式展示结果。
+	 * @param interactive 是否由用户主动触发。自动检查只更新提示状态。
+	 */
 	async function checkVersion(interactive) {
+		// 主动检查过程中忽略重复点击，避免打开多个升级弹窗。
 		if (interactive && openingUpdate) return
 		if (interactive) openingUpdate = true
 		try {
+			// 自动检查与主动检查共用同一个请求，结束后释放以供下次检查。
 			if (!versionRequest) versionRequest = callCheckVersion().finally(() => { versionRequest = null })
 			const info = await versionRequest
 			hasUpdate.value = info.code > 0
+			// 自动检查只更新版本入口状态，主动检查才进一步反馈。
 			if (!interactive) return
 			if (!hasUpdate.value) {
 				uni.showToast({ title: info.message || '当前已是最新版本', icon: 'none' })
 				return
 			}
+			// 包地址为云文件时先取得可供下载或复制的临时链接。
 			if (info.url?.startsWith('cloud://')) {
 				const result = await uniCloud.getTempFileURL({ fileList: [info.url] })
 				info.url = result.fileList[0].tempFileURL
@@ -129,16 +154,19 @@
 			uni.openDialogPage({
 				url: '/uni_modules/uni-upgrade-center-app/pages/uni-app-x/upgrade-popup?local_storage_key=' + key,
 				disableEscBack: true,
+				// 升级页打不开时清理临时包信息，改用普通弹窗提供下载链接。
 				fail: () => {
 					uni.removeStorageSync(key)
 					uni.showModal({
 						title: '发现新版本 ' + info.version, content: info.contents || info.title,
 						showCancel: !info.is_mandatory, confirmText: '复制链接',
+						// res 为弹窗操作结果，确认复制时才写入下载地址。
 						success: res => { if (res.confirm) uni.setClipboardData({ data: info.url }) }
 					})
 				}
 			})
 		} catch (err) {
+			// 错误返回中 code 为 0 时也表示无更新，只有主动检查才提示结果。
 			if (err?.code === 0) hasUpdate.value = false
 			if (interactive) uni.showToast({ title: err?.message || err?.errMsg || (typeof err === 'string' ? err : '检查更新失败'), icon: 'none' })
 		} finally {
@@ -146,11 +174,13 @@
 		}
 	}
 
+	// 读取当前账号的个人邀请码，生成邀请地址并发起分享。
 	async function shareInvite() {
 		try {
 			const result = await uniCloud.databaseForJQL().collection('uni-id-users')
 				.where('_id == $cloudEnv_uid').field('my_invite_code').limit(1).get()
 			const code = result.data[0]?.my_invite_code
+			// 未生成个人邀请码时不拼接链接，提示用户当前状态。
 			if (!code) return uni.showToast({ title: '尚未生成个人邀请码', icon: 'none' })
 			const base = config.h5.url.replace(/\/+$/, '')
 			const link = `${base}/pages/ucenter/invite/invite?code=${encodeURIComponent('uniInvitationCode:' + code)}`
@@ -160,6 +190,7 @@
 		}
 	}
 	// #endif
+	// 页面显示时同步标签栏和路由，App 端同时静默检查更新。
 	onPageShow(() => {
 		syncThemeTabBar()
 		uni.$emit('routeChange')

@@ -117,6 +117,7 @@
 		return props.confirmType
 	})
 
+	// 优先使用显式占位文案，未提供时从字段标题生成提示。
 	const placeholderText = computed(() : string => {
 		if (props.placeholder.length > 0) {
 			return props.placeholder
@@ -131,28 +132,34 @@
 		return props.title.length > 0 && props.modelValue.length > 0
 	})
 
+	// 将原生输入事件 event 中的文本同步到父组件的绑定值。
 	function updateValue(event : InputEvent) {
 		emit('update:modelValue', event.detail.value)
 	}
 
+	// 清除父级绑定值并将输入焦点交还给用户。
 	function clearValue() {
 		emit('update:modelValue', '')
 		setFocus(true)
 	}
 
+	// 结束焦点状态、清除内部聚焦请求，并向外通知失焦。
 	function onBlur() {
 		focused.value = false
 		focusState.value = false
 		emit('blur')
 	}
 
+	// 记录输入框已聚焦，并向外通知焦点变化。
 	function onFocus() {
 		focused.value = true
 		emit('focus')
 	}
 
+	// 按 state 请求聚焦或取消内部聚焦状态，禁用字段不处理焦点请求。
 	function setFocus(state : boolean) {
 		if (props.disabled) return
+		// 聚焦时先复位绑定值，下一轮更新再触发原生聚焦。
 		if (state) {
 			focusState.value = false
 			nextTick(() => {
@@ -163,14 +170,17 @@
 		}
 	}
 
+	// 将原生键盘确认事件 event 转发给表单处理提交。
 	function confirm(event : InputConfirmEvent) {
 		emit('confirm', event)
 	}
 
+	// 根据事件名 eventName 和密码查看模式更新明文显示状态。
 	function setVisiblePwd(eventName : string) {
 		if (eventName == "click" && props.visiblePwdOption == 'click') {
 			visiblePwd.value = !visiblePwd.value
 		} else if (props.visiblePwdOption == "touch") {
+			// 按住时显示明文，抬手或触摸被取消时重新掩码。
 			switch (eventName) {
 				case "touchstart":
 					visiblePwd.value = true

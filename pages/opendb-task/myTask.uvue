@@ -129,24 +129,28 @@ let requestId = 0
 let refreshOnShow = true
 const totalCount = computed(() => projectList.value.reduce((sum, project) => sum + project.count, 0))
 
-// 同一父任务可能出现在多个子任务前，父行按对应子任务区分。
+// 将项目、分组和任务展开成可渲染的行。同一父任务可能出现在多个子任务前，父行按对应子任务区分。
 const rows = computed(() => {
 	const result: TaskRow[] = []
 	if (loading.value) return result
+	// 折叠的项目只保留项目标题和任务数，展开后再生成内部行。
 	for (const project of projectList.value) {
 		const projectId = project._id
 		result.push({ kind: 'project', type: 1, key: `project-${projectId}`, projectId, name: project.name, count: project.count })
 		if (collapsed[projectId]) continue
+		// 真实分组才显示分组标题，未分组的任务直接跟在项目下。
 		for (const group of project.groups) {
 			const grouped = !!group._id
 			if (grouped) {
 				const count = group.tasks.reduce((sum, task) => sum + 1 + (task.children?.length || 0), 0)
 				result.push({ kind: 'group', type: 2, key: `group-${group._id}`, name: group.name, count })
 			}
+			// 逐条输出任务，独立子任务前先补父任务上下文，已有子任务则排在所属任务后。
 			for (const task of group.tasks) {
 				if (task.parentTask) result.push({ kind: 'parent', type: 3, key: `parent-of-${task._id}`, projectId, task: task.parentTask, grouped })
 				const child = !!task.parent_id
 				result.push({ kind: 'task', type: child ? 5 : 4, key: `task-${task._id}`, projectId, task, child, grouped })
+				// 将归在当前任务下的子任务逐行展开，用子任务行样式显示层级。
 				for (const subtask of task.children || []) {
 					result.push({ kind: 'task', type: 5, key: `task-${subtask._id}`, projectId, task: subtask, child: true, grouped })
 				}
@@ -161,12 +165,14 @@ const rows = computed(() => {
 const rowBatchSize = 48
 const rowLimit = ref(rowBatchSize)
 const visibleRows = computed(() => rows.value.slice(0, rowLimit.value))
+// 滚动接近底部时放开下一批渲染行，全部显示后停止增加上限。
 function showMoreRows() {
 	if (rowLimit.value < rows.value.length) rowLimit.value += rowBatchSize
 }
 // #endif
 
 // #ifdef APP
+// 用窗口安全区设置列表左右内边距，避免内容贴到设备边缘。
 function updateBodyInsets() {
 	const insets = uni.getWindowInfo().safeAreaInsets
 	bodyStyle.value = { paddingLeft: `${insets?.left || 0}px`, paddingRight: `${insets?.right || 0}px` }
@@ -175,18 +181,22 @@ onLoad(updateBodyInsets)
 onResize(updateBodyInsets)
 // #endif
 
+// 整理待办的项目、分组与父子层级。tasks 为指派给自己的任务，projects、parents、groups 分别按 ID 索引项目、父任务和分组。
 function organizeTasks(
 	tasks: AssignedTask[],
 	projects: Map<string, Pick<TaskProject, '_id' | 'name'>>,
 	parents: Map<string, ParentTask>,
 	groups: Map<string, TaskGroup>
 ) {
+	// 无法匹配可展示项目的任务不进入列表。
 	const valid = tasks.filter(task => projects.has(task.project_id))
 	const ownParents = new Map<string, GroupedTask & { children: AssignedTask[] }>()
 	const standaloneChildren: GroupedTask[] = []
+	// 先建立当前用户待办中的根任务索引，供后续归入子任务。
 	for (const task of valid) {
 		if (!task.parent_id) ownParents.set(task._id, { ...task, children: [] })
 	}
+	// 父任务不在自己的根任务索引时，子任务单独显示并补充可查到的父任务信息。
 	for (const task of valid) {
 		if (!task.parent_id) continue
 		const ownParent = ownParents.get(task.parent_id)
@@ -194,11 +204,13 @@ function organizeTasks(
 		else standaloneChildren.push({ ...task, parentTask: parents.get(task.parent_id) })
 	}
 	const byProject = new Map<string, Omit<TaskProject, 'groups'> & { groups: Map<string, TaskSection> }>()
+	// 按项目和分组归入展示区段，项目计数包含父行下实际指派给自己的子任务。
 	for (const task of [...ownParents.values(), ...standaloneChildren]) {
 		const id = task.project_id
 		if (!byProject.has(id)) byProject.set(id, { _id: id, name: projects.get(id)!.name, count: 0, groups: new Map() })
 		const project = byProject.get(id)!
 		project.count += 1 + (task.children?.length || 0)
+		// 有父任务上下文时沿用父任务分组，无法匹配分组时收进“未分组”。
 		const groupId = task.parentTask ? task.parentTask.group_id : task.group_id
 		const group = groupId ? groups.get(groupId) : undefined
 		const key = group?._id || ''
@@ -207,6 +219,7 @@ function organizeTasks(
 	}
 	return [...byProject.values()].map(project => ({
 		...project,
+		// a、b 为同一项目的两个分组，未分组排在最前，真实分组按配置排序。
 		groups: [...project.groups.values()].sort((a, b) => {
 			if (!a._id) return -1
 			if (!b._id) return 1
@@ -215,11 +228,14 @@ function organizeTasks(
 	})).sort((a, b) => b.count - a.count)
 }
 
+// 读取当前用户的未完成任务及其项目、父任务和分组，生成页面列表。
 async function loadMyTasks() {
 	const request = ++requestId
 	const uid = getCurrentUserId()
+	// 切换账号时清空旧账号列表和折叠状态，未登录时无需查待办。
 	if (uid !== currentUserId) {
 		projectList.value = []
+		// 清除旧账号的每个折叠记录，避免同一项目沿用另一个账号的展开状态。
 		for (const id of Object.keys(collapsed)) delete collapsed[id]
 		currentUserId = uid
 	}
@@ -232,19 +248,23 @@ async function loadMyTasks() {
 		const { data: tasks } = await taskRead.queryTasks<AssignedTasksResponse>({
 			mine: true, openOnly: true, sort: 'deadline', limit: 500
 		})
+		// 新请求或页面卸载后，旧查询不能继续组织和回填列表。
 		if (request !== requestId) return
 		const projectIds = [...new Set(tasks.map(t => t.project_id).filter(Boolean))]
+		// 没有可归属的项目时直接清空，不再发起关联查询。
 		if (!projectIds.length) {
 			projectList.value = []
 			return
 		}
 		const parentIds = [...new Set(tasks.map(t => t.parent_id).filter((id): id is string => !!id))]
 		const parents = new Map<string, ParentTask>()
+		// 仅在待办包含子任务时查询父任务，为独立子任务补齐展示上下文。
 		if (parentIds.length) {
 			const { data } = await taskRead.queryTasks<ParentTasksResponse>({
 				ids: parentIds, limit: parentIds.length, joinUsers: true
 			})
 			if (request !== requestId) return
+			// 建立父任务索引，同时提取联表负责人昵称供父行展示。
 			for (const task of data) {
 				parents.set(task._id, { ...task, assigneeName: task.assignee?.[0]?.nickname })
 			}
@@ -254,6 +274,7 @@ async function loadMyTasks() {
 			db.collection('opendb-projects').where({ _id: db.command.in(projectIds) }).field('_id,name').limit(projectIds.length).get(),
 			groupIds.length ? taskRead.queryGroups<TaskGroupsResponse>({ ids: groupIds, limit: groupIds.length }) : { data: [] }
 		])
+		// 确认项目和分组结果仍对应当前请求后，再提交整套列表数据。
 		if (request === requestId) {
 			projectList.value = organizeTasks(
 				tasks,
@@ -270,18 +291,22 @@ async function loadMyTasks() {
 	}
 }
 
+// 切换项目的折叠状态，projectId 为点击的项目 ID。
 function toggleProject(projectId: string) {
 	collapsed[projectId] = !collapsed[projectId]
 }
 
+// 打开项目任务列表，id 定位项目，name 用于列表页标题。
 function goToProject(id: string, name: string) {
 	uni.navigateTo({ url: `/pages/opendb-task/list?id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}` })
 }
 
+// 标记待办页下次显示时重读列表，供页面隐藏和详情更新事件复用。
 function markForRefresh() {
 	refreshOnShow = true
 }
 
+// 打开待办任务详情，id 为任务 ID，projectId 为其所属项目 ID。
 function goToTaskDetail(id: string, projectId: string) {
 	uni.navigateTo({
 		url: `/pages/opendb-task/detail?id=${encodeURIComponent(id)}&pid=${encodeURIComponent(projectId)}`,
@@ -291,7 +316,9 @@ function goToTaskDetail(id: string, projectId: string) {
 	})
 }
 
+// 将待办标记为完成并刷新列表，taskId 为待完成任务的 ID。
 async function finishTask(taskId: string) {
+	// 同一个任务的完成请求只允许在途一笔，避免重复提交。
 	if (finishing.has(taskId)) return
 	finishing.add(taskId)
 	try {
@@ -306,12 +333,15 @@ async function finishTask(taskId: string) {
 	}
 }
 
+// 修改待办的截止日期，taskId 为目标任务 ID，value 为日期字符串，空字符串表示清除。
 async function saveDeadline(taskId: string, value: string) {
 	const deadline = value ? new Date(value.replace(/\//g, '-')).getTime() : null
 	try {
 		await db.collection('opendb-task').doc(taskId).update({ deadline })
+		// 在项目和分组层级内找到目标任务，本地同步截止日期，无需重载整页。
 		for (const project of projectList.value) {
 			for (const group of project.groups) {
+				// 目标既可能是直接列出的待办，也可能挂在另一条待办的子任务列表中。
 				for (const task of group.tasks) {
 					const match = task._id === taskId ? task : task.children?.find(child => child._id === taskId)
 					if (match) match.deadline = deadline
@@ -325,6 +355,7 @@ async function saveDeadline(taskId: string, value: string) {
 	}
 }
 
+// 执行下拉刷新，防止重入并在结束后复位对应平台的刷新指示。
 async function pullToRefresh() {
 	if (refreshing.value) return
 	refreshing.value = true
@@ -339,6 +370,7 @@ async function pullToRefresh() {
 }
 
 onPageHide(markForRefresh)
+// 页面显示时同步主题，首次进入或标记过待刷新时再查询任务。
 onPageShow(() => {
 	syncThemeTabBar()
 	if (refreshOnShow) {
@@ -349,6 +381,7 @@ onPageShow(() => {
 // #ifndef APP
 onPullDownRefresh(pullToRefresh)
 // #endif
+// 页面卸载后使未完成查询失效，避免回填已离开的页面。
 onUnload(() => { requestId++ })
 </script>
 

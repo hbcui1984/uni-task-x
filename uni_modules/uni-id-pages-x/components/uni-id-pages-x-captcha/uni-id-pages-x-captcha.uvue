@@ -17,8 +17,11 @@
 	const inputRef = ref(null)
 	const src = ref('')
 	const loading = ref(false)
+	// 将聚焦开关 value 转交给内部验证码输入框。
 	function setFocus(value) { inputRef.value?.setFocus(value) }
+	// 按当前场景换一张图形码，清空旧输入，focus 为 true 时聚焦输入框。
 	async function refresh(focus = false) {
+		// 请求正在进行时忽略重复刷新，避免多次重置验证码。
 		if (loading.value) return
 		loading.value = true
 		src.value = ''
@@ -27,6 +30,7 @@
 		try {
 			const co = uniCloud.importObject('uni-captcha-co', { customUI: true })
 			const result = await co.getImageCaptcha({ scene: props.scene, isUniAppX: true })
+			// 缺图或云端报错时保留重试入口，不展示无效图片。
 			if (!result?.captchaBase64 || result.errCode) throw result
 			src.value = result.captchaBase64
 		} catch (error) {

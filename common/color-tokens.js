@@ -50,18 +50,37 @@ export const themes = {
 	}
 }
 
+/**
+ * 将十六进制色值转换成逗号分隔的 RGB 通道，供 CSS 使用。
+ * @param {string} color 带 # 的六位十六进制色值。
+ */
 function colorChannels(color) {
 	return [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16)).join(', ')
 }
 
+/**
+ * 为十六进制色值添加透明度，返回 CSS rgba 色值。
+ * @param {string} color 带 # 的六位十六进制色值。
+ * @param {number} opacity 透明度通道，0 为全透明、1 为不透明。
+ */
 export function getColorWithOpacity(color, opacity) {
 	return `rgba(${colorChannels(color)}, ${opacity})`
 }
 
+/**
+ * 由起止颜色生成 CSS 线性渐变。
+ * @param {string} first 起始颜色。
+ * @param {string} last 结束颜色。
+ * @param {string} direction CSS 渐变方向，默认从左到右。
+ */
 export function getGradient(first, last, direction = 'to right') {
 	return `linear-gradient(${direction}, ${first}, ${last})`
 }
 
+/**
+ * 将主题色板映射为可应用到界面的 CSS 变量，派生渐变和阴影。
+ * @param {Object} color 单个主题的完整色板。
+ */
 export function themeVariables(color) {
 	return {
 		'--color-primary': color.primary,
@@ -96,6 +115,7 @@ export function themeVariables(color) {
 }
 
 export const fixedColorVariables = {
+	// 将通用色板的驼峰键名 name 转为短横线命名，保留原色值 value。
 	...Object.fromEntries(Object.entries(uiColors).map(([name, value]) => [
 		'--color-' + name.replace(/[A-Z]/g, char => '-' + char.toLowerCase()), value
 	])),

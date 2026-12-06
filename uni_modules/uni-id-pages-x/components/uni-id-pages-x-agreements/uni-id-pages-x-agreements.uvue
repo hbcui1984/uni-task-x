@@ -45,6 +45,7 @@
 		title : string
 	}
 
+	// 保存本次协议确认后的操作，尚未登记操作时默认为空回调。
 	let confirmCallBack = () : void => {}
 
 	const props = defineProps({
@@ -61,6 +62,7 @@
 
 	const agreements = computed(() : Agreement[] => {
 		const agreements = config.agreements
+		// 未配置协议时不显示协议入口，也不要求勾选。
 		if (agreements == null) {
 			return []
 		}
@@ -74,29 +76,36 @@
 		}] as Agreement[]
 	})
 
+	// 判断索引 index 对应的协议后是否还有一项，以免在末尾显示连接词。
 	function hasAnd(index : number) : boolean {
 		return agreements.value.length - 1 > index
 	}
 
+	// 取索引 index 对应的协议标题和链接，交由通用网页容器展示。
 	function navigateTo(index : number) {
 		const title = agreements.value[index].title
 		const url = agreements.value[index].url
 		uni.navigateTo({
 			"url": "/uni_modules/uni-id-pages-x/pages/common/webview/webview?url=" + encodeURIComponent(url) + "&title=" + encodeURIComponent(title),
+			// e 是协议页跳转错误，记录失败原因供排查。
 			fail: (e) => {
 				console.error(e)
 			}
 		})
 	}
 
+	// 从复选框事件 event 读取用户是否勾选同意，并同步共享的待确认状态。
 	function setAgree(event : CheckboxGroupChangeEvent) {
 		accepted.value = event.detail.value.includes('agreement')
 		state.pendingAgreements = !accepted.value
 	}
 
+	// 当前场景需要同意且未勾选时展示协议，callback 是允许继续后执行的认证操作。
 	function showPopupAgreements(callback : () => void) {
+		// 保留已打开弹窗对应的操作，避免重复点击替换待执行回调。
 		if (popupShow.value) return
 		state.pendingAgreements = !!needAgreements.value && !accepted.value
+		// 无须再次确认时立即继续，不创建弹窗。
 		if (!state.pendingAgreements) {
 			callback()
 			return
@@ -106,16 +115,19 @@
 		popup.value?.open()
 	}
 
+	// 隐藏协议弹窗并结束本次确认界面。
 	function closePopup() {
 		popupShow.value = false
 		popup.value?.close()
 	}
 
+	// 关闭协议弹窗并保留未同意状态，等待用户下次发起操作。
 	function cancel() {
 		state.pendingAgreements = true
 		closePopup()
 	}
 
+	// 记录用户已同意协议，关闭弹窗后继续此前登记的操作。
 	function confirm() {
 		if (!popupShow.value) return
 		accepted.value = true
@@ -127,6 +139,7 @@
 	onMounted(() => {
 		state.pendingAgreements = !!needAgreements.value
 	})
+	// 返回键优先关闭当前协议弹窗，弹窗已关闭时交给页面正常处理。
 	onBackPress(() => {
 		if (!popupShow.value) return false
 		cancel()

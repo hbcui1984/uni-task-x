@@ -5,17 +5,25 @@ export { getColorWithOpacity, getGradient } from './color-tokens.js'
 export const themeOptions = Object.entries(themes).map(([id, colors]) => ({ id, label: colors.label }))
 export const successColor = uiColors.success
 const themeId = ref('default')
+/** 根据当前主题键名读取响应式主题色板。 */
 export const themeColors = computed(() => themes[themeId.value])
 let tabBarTheme = 'default'
 
+/** 将正在使用的色板投影为响应式 CSS 变量集合。 */
 export const themeStyle = computed(() => themeVariables(themeColors.value))
 
+/**
+ * 应用主题并返回实际生效的键名，供调用方持久化。
+ * @param {string} id 请求应用的主题键名。
+ */
 export function applyTheme(id) {
-	// Existing installations may have the old "green" theme key.
+	// 旧安装可能存有 green 等无效键名，统一回退到默认主题。
 	const nextId = themeOptions.some(option => option.id === id) ? id : 'default'
 	themeId.value = nextId
 	// #ifdef WEB
+	// 仅在浏览器 DOM 可用时设置全局主题样式。
 	if (typeof document !== 'undefined') {
+		// 替换根元素上的每个主题变量，让现有视图立即刷新颜色。
 		for (const [name, value] of Object.entries(themeStyle.value)) {
 			document.documentElement.style.setProperty(name, value)
 		}
@@ -25,13 +33,17 @@ export function applyTheme(id) {
 	return nextId
 }
 
+/** 将当前主题的选中色和图标同步到标签栏。 */
 export function syncThemeTabBar() {
 	const id = themeId.value
+	// 标签栏已经应用当前主题时跳过重复更新。
 	if (tabBarTheme === id) return
 	tabBarTheme = id
+	// 更新失败时仅清除仍指向本次主题的标记，允许下次显示标签栏时重试。
 	const retryOnNextShow = () => { if (tabBarTheme === id) tabBarTheme = '' }
 	uni.setTabBarStyle({ selectedColor: themeColors.value.primary, fail: retryOnNextShow })
 	const suffix = id === 'default' ? '' : `_${id}`
+	// 按标签栏的固定顺序逐项替换所选主题的激活图标。
 	for (const [index, icon] of ['me', 'grid', 'notify', 'settings'].entries()) {
 		uni.setTabBarItem({ index, selectedIconPath: `/static/tabbar/${icon}_active${suffix}.png`, fail: retryOnNextShow })
 	}

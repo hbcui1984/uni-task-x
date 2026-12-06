@@ -66,6 +66,7 @@
 	import { unicloudDbDefaults } from '@/utils/unicloudDbDefaults.js'
 	// #endif
 
+	// 保存列表数据组件引用，其 loadData 方法用于重新请求项目。
 	const udb = ref<{ loadData(): void } | null>(null)
 	const pullRefreshing = ref(false)
 	const windowWidth = ref(getLayoutMetrics().windowWidth)
@@ -73,15 +74,19 @@
 	const isWideLayout = computed(() => windowWidth.value >= BREAKPOINTS.DESKTOP)
 	const contentGutter = computed(() => getWorkspaceListGutter(windowWidth.value))
 
+	// 读取当前窗口宽度，驱动项目列表的断点和边距计算。
 	function updateLayout() {
 		windowWidth.value = getLayoutMetrics().windowWidth
 	}
 
+	// 收到项目变更通知时重新请求列表，不依赖事件携带的单个项目数据。
 	function reloadProjects() {
 		udb.value?.loadData()
 	}
 
+	// 数据加载结束时复位下拉刷新状态，并收起非 App 端的系统刷新指示。
 	function finishPullRefresh() {
+		// 普通加载完成时没有下拉刷新需要结束。
 		if (!pullRefreshing.value) return
 		pullRefreshing.value = false
 		// #ifndef APP
@@ -89,14 +94,18 @@
 		// #endif
 	}
 
+	// 首次进入时测量布局，并监听项目变更以保持列表同步。
 	onLoad(() => {
 		updateLayout()
 		uni.$on('refresh-projects', reloadProjects)
 	})
 	onResize(updateLayout)
 	onPageShow(syncThemeTabBar)
+	// 列表卸载时解绑项目变更监听，避免重复进入后重复刷新。
 	onUnload(() => uni.$off('refresh-projects', reloadProjects))
+	// 响应下拉手势，刷新项目数据，或在数据组件尚未就绪时立即结束刷新。
 	function refreshProjects() {
+		// 一次下拉尚未完成时忽略后续手势。
 		if (pullRefreshing.value) return
 		pullRefreshing.value = true
 		if (udb.value) reloadProjects()
@@ -106,10 +115,12 @@
 	onPullDownRefresh(refreshProjects)
 	// #endif
 
+	// 打开新建项目页。
 	function addProject() {
 		uni.navigateTo({ url: '/pages/opendb-projects/add' })
 	}
 
+	// 打开归档项目列表。
 	function gotoArchivedProjects() {
 		uni.navigateTo({ url: '/pages/opendb-projects/list-archived' })
 	}

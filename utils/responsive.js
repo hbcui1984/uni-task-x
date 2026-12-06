@@ -11,7 +11,12 @@ export const BREAKPOINTS = {
 	DESKTOP: 1200       // 宽屏PC
 }
 
+/**
+ * 按窗口宽度为工作区列表选择水平留白。
+ * @param {number} width 当前窗口宽度，单位为像素。
+ */
 export function getWorkspaceListGutter(width) {
+	// 宽屏桌面使用最大留白，其余窗口按平板断点在两档间切换。
 	if (width >= BREAKPOINTS.DESKTOP) return 32
 	return width >= BREAKPOINTS.TABLET ? 24 : 16
 }
@@ -65,15 +70,19 @@ export function isDesktop() {
  */
 export const responsiveMixin = {
 	computed: {
+		/** 供组件读取当前窗口是否达到宽屏断点。 */
 		isWideScreen() {
 			return isWideScreen()
 		},
+		/** 供组件判断是否启用小屏手机的紧凑布局。 */
 		isSmallMobile() {
 			return isSmallMobile()
 		},
+		/** 供组件读取当前窗口是否处于移动端断点。 */
 		isMobile() {
 			return isMobile()
 		},
+		/** 供组件判断当前窗口是否达到桌面断点。 */
 		isDesktop() {
 			return isDesktop()
 		}

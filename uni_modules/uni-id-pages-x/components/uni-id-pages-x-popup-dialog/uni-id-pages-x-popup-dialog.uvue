@@ -16,6 +16,7 @@
 <script setup lang="ts">
 	import { themeStyle } from '@/common/theme.js'
 
+	// 保存本次打开时登记的确认处理，默认回调不消费输入值 _。
 	let confirmCallBack = (_ : string) : void => {}
 
 	const emit = defineEmits(['confirm', 'cancel'])
@@ -25,6 +26,7 @@
 	const title = ref("默认标题")
 	const value = ref("")
 
+	// 用 param 中的标题与初值打开弹窗，callback 在确认时接收用户提交的文本。
 	function open(param : Record<string, any>, callback : (value : string) => void) : void {
 		title.value = param.title as string
 		value.value = param.value ?? ''
@@ -33,16 +35,19 @@
 		nextTick(() => inputRef.value?.setFocus(true))
 	}
 
+	// 收起输入弹窗，不提交其中的文本。
 	function closePopup() {
 		popupShow.value = false
 	}
 
+	// 关闭弹窗，清空未提交文本并通知取消。
 	function cancel() {
 		closePopup()
 		value.value = ""
 		emit('cancel')
 	}
 
+	// 将非空文本交给事件监听者与已登记回调，空文本则保留弹窗并提示。
 	function confirm() {
 		if (value.value.length > 0) {
 			emit('confirm', value.value)

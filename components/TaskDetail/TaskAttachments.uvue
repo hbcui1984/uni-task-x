@@ -44,6 +44,7 @@
 defineProps({
 	attachments: {
 		type: Array,
+		// 未传入附件时为当前实例创建独立的空列表。
 		default: () => []
 	}
 })
@@ -51,6 +52,7 @@ const emit = defineEmits(['download', 'delete', 'upload-success', 'file-select',
 const files = ref([])
 
 // #ifdef WEB
+// 在浏览器中触发下载并通知父组件，item 提供附件地址和文件名。
 function downloadFile(item) {
 	const link = document.createElement('a')
 	link.href = item.url
@@ -59,10 +61,12 @@ function downloadFile(item) {
 	emit('download', item)
 }
 
+// 请求确认删除附件，item 为目标附件，index 为它在列表中的下标。
 function deleteFile(item, index) {
 	uni.showModal({
 		title: '确认删除',
 		content: `确定要删除附件"${item.name}"吗？`,
+		// 根据 res 中的确认标记决定是否向父组件上报目标附件及其下标。
 		success: (res) => {
 			if (res.confirm) emit('delete', { item, index })
 		}

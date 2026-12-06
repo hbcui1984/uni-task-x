@@ -24,6 +24,7 @@
 		}
 	})
 
+	// 将组件传入的图标类型映射到认证字体的字形，类型未登记时不渲染字形。
 	const iconCode = computed(() : string => {
 		const iconCodeMap : Record<string, string> = {
 			"clear": "\ue622",

@@ -62,6 +62,7 @@ import { themeColors } from '@/common/theme.js'
 defineProps({
 	subTasks: {
 		type: Array,
+		// 未传入列表时为当前实例创建独立的空数组。
 		default: () => []
 	},
 	taskId: {
@@ -72,22 +73,28 @@ defineProps({
 const emit = defineEmits(['add', 'status-change', 'delete'])
 const newSubTaskTitle = ref('')
 
+// 提交去掉首尾空白的子任务标题，并清空输入框。
 function handleAddSubTask() {
 	const title = newSubTaskTitle.value.trim()
+	// 拒绝空标题，避免父组件创建无名称的子任务。
 	if (!title) return
 	emit('add', title)
 	newSubTaskTitle.value = ''
 }
 
+// 根据勾选结果上报新状态，e 为复选框组变更事件，task 为当前子任务。
 function handleSubTaskStatusChange(e, task) {
+	// 有勾选值时标为完成，否则根据原状态在未开始和完成之间切换。
 	const status = e.detail.value.length > 0 ? 2 : (task.status === 2 ? 0 : 2)
 	emit('status-change', { task, status })
 }
 
+// 请求确认删除，item 为待删除的子任务。
 function handleDeleteSubTask(item) {
 	uni.showModal({
 		title: '确认删除',
 		content: `确定要删除子任务"${item.title}"吗？`,
+		// 根据 res 中的确认标记决定是否向父组件发送删除事件。
 		success: (res) => {
 			if (res.confirm) emit('delete', item)
 		}

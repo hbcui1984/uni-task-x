@@ -28,13 +28,18 @@
 		'4. 注销本应用帐号前，需尽快处理帐号下的资金问题。',
 		'5. 视具体帐号情况而定，注销最多需要7天。'
 	]
+	// 返回上一页，退出账号注销流程。
 	function cancel() { uni.navigateBack() }
+	// 获取用户明确确认后发起注销，成功后退出当前账号。
 	function nextStep() {
+		// 确认或注销请求尚未结束时忽略重复操作。
 		if (busy.value) return
 		busy.value = true
 		uni.showModal({
 			content: '已经仔细阅读注销提示，知晓可能带来的后果，并确认要注销',
+			// confirm 表示用户已确认注销后果，为 true 才提交注销请求。
 			success: async ({ confirm }) => {
+				// 主动取消时解锁并退出该流程。
 				if (!confirm) {
 					busy.value = false
 					cancel()
@@ -43,6 +48,7 @@
 				try {
 					const account = uniCloud.importObject('uni-id-co', { customUI: true })
 					const result = await account.closeAccount()
+					// 云端确认注销成功后才退出账号，服务端错误统一提示。
 					if (result.errCode) throw new Error(result.errMsg || '注销失败')
 					uni.showToast({ title: '注销成功' })
 					await logout()
@@ -52,6 +58,7 @@
 					busy.value = false
 				}
 			},
+			// 弹窗未能打开时解除防重复锁，允许重新发起确认。
 			fail: () => { busy.value = false }
 		})
 	}

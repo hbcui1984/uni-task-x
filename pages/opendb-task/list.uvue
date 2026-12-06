@@ -318,12 +318,14 @@
 	const assigneePopup = ref<PopupHandle | null>(null)
 	const addGroupPopup = ref<PopupHandle | null>(null)
 	const editGroupPopup = ref<PopupHandle | null>(null)
+	// 快速编辑器接收待设置截止日期的 task，其中包含任务 ID 和当前日期。
 	const quickEdit = ref<{ openDeadlineEditor(task: { _id: string; deadline?: number | null }): void } | null>(null)
 	const windowWidth = ref(getWindowWidth())
 	const contentGutter = computed(() => getWorkspaceListGutter(windowWidth.value))
 	const isNarrowScreen = computed(() => windowWidth.value < BREAKPOINTS.MOBILE)
 	const isWideScreen = computed(() => windowWidth.value >= BREAKPOINTS.TABLET)
 
+	// 在项目成员前加入“全部”，供负责人筛选恢复到不限制成员的状态。
 	const assigneeOptions = computed(() => {
 		return [
 			{ value: '', text: '全部' },
@@ -336,7 +338,7 @@
 		return !!(state.filterAssignee || state.filterPriority !== '')
 	})
 
-	// 获取任务的分组ID（兼容联表查询数组和字符串两种格式）
+	// 获取任务的分组 ID，task 为列表任务，兼容联表数组和直接存储的字符串。
 	function getTaskGroupId(task: { group_id?: string | TaskGroup[] | null }) {
 		if (!task.group_id) return null
 		// 联表查询结果是数组
@@ -350,7 +352,7 @@
 		return null
 	}
 
-	// 加载任务列表及关联的负责人、分组
+	// 按当前筛选加载项目的未完成根任务，并补全负责人、分组和子任务进度。
 	async function loadTaskList() {
 		if (!state.project_id) return
 
@@ -370,22 +372,26 @@
 				limit: 1000,
 				joinUsers: true
 			})
+			// 筛选或刷新发起新一轮查询后，旧任务结果不得继续回填。
 			if (request !== taskRequestId) return
 
 			const groupIds = [...new Set(tasksWithAssignee.map(t => t.group_id).filter((id): id is string => !!id))]
 			const groupMap = new Map<string, TaskGroup>()
+			// 只有任务关联了分组才加载名称与排序，避免对空 ID 集合发请求。
 			if (groupIds.length > 0) {
 				// 保留归档分组的关联，避免其中的任务被显示为未分组。
 				const { data: groups } = await taskRead.queryGroups<TaskGroupsResponse>({ projectId, ids: groupIds, limit: groupIds.length })
 				if (request !== taskRequestId) return
+				// 按 ID 建索引，供任务列表转换分组关联时直接查找。
 				for (const group of groups) groupMap.set(group._id, group)
 			}
+			// 从查询结果拆出每个任务的标识、展示字段及关联，分组 ID 转成列表组件使用的数组。
 			const tasks: TaskListItem[] = tasksWithAssignee.map(({ _id, title, content, assignee, group_id, deadline, order, priority }) => {
 				const group = group_id ? groupMap.get(group_id) : undefined
 				return { _id, title, content, assignee, group_id: group ? [group] : [], deadline, order, priority }
 			})
 
-			// 按分组排序
+			// 比较任务 a 和 b，优先按分组顺序，未分组使用靠后占位值，同组再按任务顺序。
 			tasks.sort((a, b) => {
 				const aGroupOrder = a.group_id?.[0]?.order ?? 999999
 				const bGroupOrder = b.group_id?.[0]?.order ?? 999999
@@ -400,6 +406,7 @@
 			// 加载分组和子任务统计
 			await Promise.all([loadGroups(), loadSubtaskCounts(projectId, request)])
 		} catch (e) {
+			// 只有当前查询可以显示错误或取消加载指示，避免旧请求干扰新列表。
 			if (request !== taskRequestId) return
 			console.error('加载任务列表失败:', e)
 			const error = e as TaskPageError
@@ -409,7 +416,7 @@
 		}
 	}
 
-	// 加载子任务统计
+	// 为列表加载子任务进度，projectId 为项目 ID，request 为所属任务列表请求编号。
 	async function loadSubtaskCounts(projectId: string, request: number) {
 		if (!state.taskList.length) return
 
@@ -418,8 +425,9 @@
 			const { data: counts } = await taskRead.countTaskChildren<ChildCountsResponse>({ projectId, parentIds })
 			if (request !== taskRequestId) return
 
-			// 按父任务ID分组统计
+			// 按父任务 ID 汇总每种状态的计数，状态为 2 的计入已完成数。
 			const subtaskMap = new Map<string, SubtaskCount>()
+			// 同一父任务可能有多行状态统计，需要累加后再回填。
 			for (const row of counts) {
 				const count = subtaskMap.get(row.parent_id) ?? { total: 0, completed: 0 }
 				count.total += row.total
@@ -437,7 +445,7 @@
 		}
 	}
 
-	// 加载分组数据
+	// 加载当前项目的未归档分组，供分组列表和管理操作使用。
 	async function loadGroups() {
 		const projectId = state.project_id
 		if (!projectId) return
@@ -449,7 +457,7 @@
 		}
 	}
 
-	// 筛选变化处理
+	// 等筛选状态更新后，按新条件重读任务列表。
 	function handleFilterChange() {
 		nextTick(() => {
 			loadTaskList()
@@ -466,13 +474,13 @@
 		filterPopup.value!.close()
 	}
 
-	// 应用筛选
+	// 关闭筛选弹层并以当前选择刷新任务列表。
 	function applyFilter() {
 		closeFilterPopup()
 		handleFilterChange()
 	}
 
-	// 清除筛选
+	// 恢复全部负责人和优先级，收起弹层并刷新列表。
 	function clearFilters() {
 		state.filterAssignee = ''
 		state.filterPriority = ''
@@ -480,7 +488,7 @@
 		handleFilterChange()
 	}
 
-	// 加载项目成员
+	// 将当前项目成员转换为负责人选择和筛选所用的选项。
 	async function loadProjectMembers() {
 		try {
 			const res = await projectObj.getMembersList(state.project_id) as unknown as TaskUser[]
@@ -493,20 +501,20 @@
 		}
 	}
 
-	// 任务点击处理
+	// 打开任务详情，taskId 为用户点击的任务 ID，路由同时带上当前项目。
 	function handleTaskClick(taskId: string) {
 		uni.navigateTo({
 			url: `/pages/opendb-task/detail?id=${taskId}&pid=${state.project_id}`
 		})
 	}
 
-	// 完成任务
+	// 将任务标记为完成，taskId 为目标任务 ID，成功后从未完成列表移除。
 	async function finishTask(taskId: string) {
 		try {
 			const taskObj = uniCloud.importObject('task-co')
 			const res = await taskObj.changeState(taskId, 2)
 
-			// 检查返回结果
+			// 云对象可能返回业务错误而不抛出，此时不要移除本地任务。
 			if (res.errCode && res.errCode !== 0) {
 				throw new Error(res.errMsg || '操作失败')
 			}
@@ -527,7 +535,7 @@
 		}
 	}
 
-	// 删除任务
+	// 显示带任务名称的删除确认，taskId 为待删除任务的 ID。
 	function deleteTask(taskId: string) {
 		// 先找到任务信息
 		const task = state.taskList.find(t => t._id === taskId)
@@ -538,6 +546,7 @@
 			content: `确定要删除任务"${taskName}"吗？此操作不可恢复。`,
 			confirmText: '删除',
 			confirmColor: uiColors.danger,
+			// res 为弹窗结果，用户明确确认后才调用删除逻辑。
 			success: (res) => {
 				if (res.confirm) {
 					doDeleteTask(taskId, taskName)
@@ -546,7 +555,7 @@
 		})
 	}
 
-	// 执行删除任务（分离 async 逻辑确保错误正确捕获）
+	// 通过云对象删除任务并同步列表，taskId 和 taskName 为传给服务端的任务 ID 与名称，异步错误在此统一处理。
 	async function doDeleteTask(taskId: string, taskName: string) {
 		try {
 			const taskObj = uniCloud.importObject('task-co', { customUI: true })
@@ -588,22 +597,23 @@
 		}
 	}
 
-	// 编辑任务
+	// 打开项目中的任务编辑页，taskId 为待编辑任务 ID。
 	function editTask(taskId: string) {
 		uni.navigateTo({
 			url: `/pages/opendb-task/edit?id=${taskId}&project_id=${state.project_id}`
 		})
 	}
 
-	// 处理设置负责人（内联下拉选择）- 乐观更新
+	// 内联选择负责人时乐观更新列表，taskId 为目标任务，memberId 为负责人 ID，null 表示取消分配。
 	function handleSetAssignee({ taskId, memberId }: { taskId: string; memberId: string | null }) {
 		const taskIndex = state.taskList.findIndex(task => task._id === taskId)
+		// 筛选或刷新后目标可能已不在列表，无法对该行做乐观更新。
 		if (taskIndex === -1) return
 
 		// 保存旧值用于回滚
 		const oldAssignee = state.taskList[taskIndex].assignee
 
-		// 乐观更新 UI
+		// 有负责人时填入用户 ID 和昵称，移除负责人时清空联表展示数组。
 		if (memberId) {
 			const member = state.members.find(m => m.value === memberId)
 			state.taskList[taskIndex].assignee = [{
@@ -623,7 +633,7 @@
 		db.collection('opendb-task').doc(taskId).update({
 			assignee: memberId || ''
 		}).catch(error => {
-			// 失败时回滚
+			// error 为后端同步失败原因，恢复改动前的负责人并提示用户。
 			state.taskList[taskIndex].assignee = oldAssignee
 			uni.showToast({
 				title: '更新失败，已恢复',
@@ -633,20 +643,21 @@
 		})
 	}
 
-	// 打开负责人设置弹窗（保留作为备用）
+	// 打开备用负责人设置弹窗，taskId 为本次指派的任务 ID。
 	function openAssigneePopup(taskId: string) {
 		state.currentTaskId = taskId
 		state.currentTaskAssignee = ''
 		assigneePopup.value!.open()
 	}
 
-	// 打开移动端日期选择器
+	// 打开移动端日期选择器，taskId 为目标任务 ID，currentDeadline 为要回显的现有截止时间。
 	function openDeadlinePopup(taskId: string, currentDeadline?: number | null) {
 		quickEdit.value?.openDeadlineEditor({ _id: taskId, deadline: currentDeadline })
 	}
 
-	// 设置负责人
+	// 保存弹窗选中的负责人，成功后就地更新任务行并关闭弹窗。
 	async function setAssignee() {
+		// 此弹窗只负责指派，未选择成员时保持弹窗打开。
 		if (!state.currentTaskAssignee) {
 			uni.showToast({
 				title: '请选择负责人',
@@ -684,7 +695,7 @@
 		assigneePopup.value!.close()
 	}
 
-	// 保存截止日期
+	// 为当前记录的任务保存截止日期，value 为日期字符串或时间戳，空值表示清除。
 	async function saveDeadline(value?: string | number | null) {
 		try {
 			const deadline = value ? new Date(value).getTime() : null
@@ -708,33 +719,34 @@
 		}
 	}
 
-	// PC端日期设置处理
+	// 保存选择器返回的截止日期，taskId 指定任务，value 为日期字符串、时间戳或表示清除的空值。
 	async function setDeadline(taskId: string, value?: string | number | null) {
 		state.currentTaskId = taskId
 		await saveDeadline(value)
 	}
 
-	// 添加任务
+	// 打开新增任务页，groupId 为预选分组 ID，null 表示从未分组入口新增。
 	function addTask(groupId: string | null = null) {
 		uni.navigateTo({
 			url: `/pages/opendb-task/add?project_id=${state.project_id}&group_id=${groupId || ''}`,
 			events: {
+				// 新增页保存后通知当前页面重读列表，显示刚创建的任务。
 				refreshData: () => {
-					// 刷新任务列表
 					loadTaskList()
 				}
 			}
 		})
 	}
 
-	// 添加分组
+	// 重置新增分组表单并打开弹窗。
 	function addGroup() {
 		state.newGroup = { name: '', order: 0 }
 		addGroupPopup.value!.open()
 	}
 
-	// 确认添加分组
+	// 校验表单并为当前项目创建分组，成功后刷新分组列表。
 	async function confirmAddGroup() {
+		// 空白名称不能创建分组，保留弹窗供用户补填。
 		if (!state.newGroup.name.trim()) {
 			uni.showToast({
 				title: '请输入分组名称',
@@ -768,7 +780,7 @@
 		addGroupPopup.value!.close()
 	}
 
-	// 打开编辑分组弹窗
+	// 打开分组编辑弹窗，group 提供待编辑分组的 ID、名称和排序值。
 	function openEditGroupPopup(group: TaskGroup) {
 		state.editGroup = {
 			_id: group._id,
@@ -778,8 +790,9 @@
 		editGroupPopup.value!.open()
 	}
 
-	// 确认编辑分组
+	// 保存分组名称与排序值，成功后刷新分组列表并关闭弹窗。
 	async function confirmEditGroup() {
+		// 不允许把分组改为空白名称，保留弹窗供用户修正。
 		if (!state.editGroup.name.trim()) {
 			uni.showToast({
 				title: '请输入分组名称',
@@ -810,13 +823,14 @@
 		editGroupPopup.value!.close()
 	}
 
-	// 归档分组
+	// 确认后归档分组，group 提供目标分组的名称和 ID。
 	function archiveGroup(group: TaskGroup) {
 		uni.showModal({
 			title: '归档确认',
 			content: `确定要归档分组「${group.name}」吗？归档后分组将从列表中隐藏。`,
 			confirmText: '归档',
 			confirmColor: '#f0ad4e',
+			// res 为确认结果，用户同意后写入归档状态和时间，再刷新分组。
 			success: async (res) => {
 				if (res.confirm) {
 					try {
@@ -837,7 +851,7 @@
 		})
 	}
 
-	// 删除分组
+	// 确认后删除分组，group 为待删除的分组，并用于统计当前列表里的关联任务。
 	function deleteGroup(group: TaskGroup) {
 		const taskCount = state.taskList.filter(t => getTaskGroupId(t) === group._id).length
 		const content = taskCount > 0
@@ -849,6 +863,7 @@
 			content: content,
 			confirmText: '删除',
 			confirmColor: uiColors.danger,
+			// res 为确认结果，用户同意后按当前任务计数处理分组关联，再删除并刷新列表。
 			success: async (res) => {
 				if (res.confirm) {
 					try {
@@ -879,15 +894,17 @@
 		})
 	}
 
-	// 打开项目菜单
+	// 打开项目操作菜单，提供进入项目设置或新建分组的入口。
 	function openProjectMenu() {
 		uni.showActionSheet({
 			itemList: ['项目设置', '新建分组'],
+			// res.tapIndex 表示项目菜单的选中位置，按操作项分派导航或弹窗。
 			success: (res) => {
 				if (res.tapIndex === 0) {
 					uni.navigateTo({
 						url: `/pages/opendb-projects/edit?id=${state.project_id}`,
 						events: {
+							// 设置页保存后重读项目名称，使列表标题保持同步。
 							refreshData: () => {
 								loadProjectInfo()
 							}
@@ -900,13 +917,14 @@
 		})
 	}
 
+	// 打开当前项目的历史页，page 指定已完成任务或已归档分组列表。
 	function openTaskHistory(page: 'list-done' | 'list-archived') {
 		uni.navigateTo({
 			url: `/pages/opendb-task/${page}?id=${state.project_id}&name=${encodeURIComponent(state.project_name)}`
 		})
 	}
 
-	// 加载项目信息
+	// 读取当前项目名，并用它更新应用导航栏标题。
 	async function loadProjectInfo() {
 		try {
 			const { data } = await db.collection('opendb-projects')
@@ -914,6 +932,7 @@
 				.field('name')
 				.get()
 
+			// 查询未返回项目时保留现有标题，避免使用缺失的项目名。
 			if (data.length > 0) {
 				state.project_name = data[0].name
 				uni.setNavigationBarTitle({
@@ -925,7 +944,7 @@
 		}
 	}
 
-	// 生成随机颜色
+	// 根据 text 的首字符从固定色板选择颜色，使同一首字符的颜色一致。
 	function getRandomColor(text: string) {
 		const colors = [
 			'#f56a00', '#7265e6', '#ffbf00', '#00a2ae',
@@ -935,9 +954,10 @@
 		return colors[index]
 	}
 
-	// 处理优先级变更（乐观更新）
+	// 乐观更新任务优先级，taskId 为目标任务 ID，priority 为新的数字档位。
 	function handlePriorityChange({ taskId, priority }: { taskId: string; priority: number }) {
 		const taskIndex = state.taskList.findIndex(t => t._id === taskId)
+		// 目标已被筛掉或移除时，跳过依赖当前列表行的乐观更新。
 		if (taskIndex === -1) return
 
 		// 保存旧值用于回滚
@@ -956,8 +976,8 @@
 		db.collection('opendb-task').doc(taskId).update({
 			priority: priority
 		}).catch(error => {
+			// error 为后端写入失败原因，回滚本地优先级并提示用户。
 			console.error('更新优先级失败:', error)
-			// 回滚
 			state.taskList[taskIndex].priority = oldPriority
 			uni.showToast({
 				title: '更新失败，已恢复',
@@ -966,11 +986,12 @@
 		})
 	}
 
-	// 快速编辑更新回调
+	// 接收快速编辑通知，data 中的 taskId 定位任务，type 和 value 表示字段与新值。
 	function onQuickEditUpdate(data: QuickEditUpdate) {
 		const { type, taskId, value } = data
 		const taskIndex = state.taskList.findIndex(task => task._id === taskId)
 		if (taskIndex !== -1) {
+			// 此回调只同步优先级和截止日期，负责人不在此处回填。
 			if (type === 'priority') {
 				state.taskList[taskIndex].priority = value
 			} else if (type === 'deadline') {
@@ -979,10 +1000,11 @@
 		}
 	}
 
-	// 移动端添加菜单
+	// 打开移动端的新增菜单，集中提供任务和分组的创建入口。
 	function showMobileAddMenu() {
 		uni.showActionSheet({
 			itemList: ['添加任务', '添加分组'],
+			// res.tapIndex 为移动端菜单选项索引，依次对应任务和分组创建。
 			success: (res) => {
 				switch (res.tapIndex) {
 					case 0:
@@ -1000,6 +1022,7 @@
 		windowWidth.value = getWindowWidth()
 	})
 
+	// 初始化项目列表，event.id 为项目 ID，event.name 为入口提供的可选项目名。
 	onLoad((event: ProjectPageOptions) => {
 		state.project_id = event.id
 		state.project_name = event.name || ''
@@ -1016,7 +1039,7 @@
 		// 加载项目成员
 		loadProjectMembers()
 
-		// 加载任务数据
+		// 等项目参数就绪后查询任务列表，缺少 ID 时不发起请求。
 		nextTick(() => {
 			if (state.project_id) {
 				loadTaskList()
@@ -1037,6 +1060,7 @@
 		state.needRefresh = true
 	})
 
+	// 下拉时重新查询任务列表，结束后关闭系统刷新指示。
 	onPullDownRefresh(() => {
 		loadTaskList().then(() => {
 			uni.stopPullDownRefresh()

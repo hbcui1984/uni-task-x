@@ -25,10 +25,12 @@
 		fontFamily: { type: String, default: '' }
 	})
 	const emit = defineEmits(['click'])
+	// 按类型查找内置字形，自定义前缀交由外部图标样式渲染。
 	const unicode = computed(() => {
 		if (props.customPrefix) return ''
 		return fontData.find(icon => icon.font_class === props.type)?.unicode ?? ''
 	})
+	// 为数值尺寸补齐像素单位，保留调用方指定的单位和字体族。
 	const styleObj = computed(() => {
 		const size = props.size
 		const fontSize = typeof size === 'number' || /^\d+(\.\d+)?$/.test(size) ? `${size}px` : size

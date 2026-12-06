@@ -1,10 +1,13 @@
 const UID = 'project-co-invite-test-user'
 const PROJECT_ID = 'project-co-invite-test-project'
 const CODE = 'AB12CD'
+/** 获取项目集合的测试替身，用于设置项目及名册读写结果。 */
 const projects = () => uniCloudTest.db.collection('opendb-projects')
+/** 获取邀请码额度集合的测试替身，用于模拟计数窗口和扣减。 */
 const limits = () => uniCloudTest.db.collection('project-invite-rate-limits')
 const clientInfo = { appId: '__UNI__7E10DA8', uniPlatform: 'web', platform: 'web', locale: 'zh-Hans' }
 
+/** 在测试运行时调用认证方法 method，params 是业务入参，token 是可选的测试令牌。 */
 function authMethod(method, params, token) {
 	return uniCloudTest.triggerHttp('uni-id-co', {
 		path: `/${method}`, method: 'POST', headers: { 'content-type': 'application/json' },
@@ -12,6 +15,7 @@ function authMethod(method, params, token) {
 	})
 }
 
+/** 通过离线注册流程签发测试令牌，并模拟账号持有该令牌。 */
 async function issueToken() {
 	const users = uniCloudTest.db.collection('uni-id-users')
 	users.get.mockImplementation(query => ({ data: query.doc === UID ? [{ _id: UID, role: ['admin'] }] : [] }))
@@ -27,10 +31,12 @@ async function issueToken() {
 	return token
 }
 
+/** 创建持有新签发测试令牌的项目云对象客户端。 */
 async function authenticatedClient() {
 	return uniCloudTest.importObject('project-co', { token: await issueToken() })
 }
 
+/** 构造默认可用的受邀项目，fields 可覆盖角色名册、有效期等字段。 */
 function project(fields = {}) {
 	return {
 		_id: PROJECT_ID, name: '测试项目', description: '测试描述',
@@ -41,6 +47,7 @@ function project(fields = {}) {
 
 test('缺少 token 时拒绝预览和加入', async () => {
 	const client = uniCloudTest.importObject('project-co')
+	// 两个入口都必须在查项目或扣减额度前拒绝匿名请求。
 	for (const method of ['getInviteProject', 'joinByInviteCode']) {
 		const result = await client[method](CODE).catch(error => error)
 		expect(result).toMatchObject({ errCode: 'TOKEN_INVALID' })
@@ -68,9 +75,11 @@ test('新建项目先校验名称，事务不可用时不得单独写入项目',
 	expect(projects().add).not.toHaveBeenCalled()
 })
 
+// 注册注销和会话撤销用例，复用每个用例中新签发的凭据。
 describe('账号注销', () => {
 	let token
 	let users
+	// 签发合法令牌后清空签发引起的写入记录，以便断言注销副作用。
 	beforeEach(async () => {
 		token = await issueToken()
 		users = uniCloudTest.db.collection('uni-id-users')
@@ -119,6 +128,7 @@ describe('账号注销', () => {
 
 	test('签名仍有效的令牌因账号关闭、清空令牌或撤销时间而在云对象鉴权处失效', async () => {
 		const projectApi = uniCloudTest.importObject('project-co', { token })
+		// 保持同一枚签名有效的令牌，分别模拟三种服务端撤销状态。
 		for (const user of [
 			{ status: 4, token: [token] },
 			{ status: 0, token: [] },
@@ -132,9 +142,11 @@ describe('账号注销', () => {
 	})
 })
 
+// 注册邀请码格式、查找、幂等与共享额度的用例。
 describe('project-co 邀请码', () => {
 	let client
 
+	// 默认令牌有效且额度可扣减，涉及限流的用例再覆盖替身。
 	beforeEach(async () => {
 		client = await authenticatedClient()
 		limits().update.mockResolvedValue({ updated: 1 })
@@ -159,6 +171,7 @@ describe('project-co 邀请码', () => {
 	})
 
 	test('拒绝非字符串、非法字符和超长邀请码，不扣额度', async () => {
+		// 分别覆盖类型、字符集和长度错误，确认这些输入不会消耗额度。
 		for (const code of [{ $ne: null }, ['AB12CD'], 123456, 'AB-2CD', 'ＡB12CD', 'A'.repeat(65)]) {
 			expect(await client.joinByInviteCode(code)).toMatchObject({ errCode: 'PARAM_ERROR' })
 		}
@@ -171,6 +184,7 @@ describe('project-co 邀请码', () => {
 			.mockResolvedValueOnce({ data: [project({ archived: true })] })
 			.mockResolvedValueOnce({ data: [project({ invite_code_expires: Date.now() - 1 })] })
 			.mockResolvedValueOnce({ data: [project(), project({ _id: 'other-project' })] })
+		// 依次消耗上面四个查询结果，断言对外错误完全一致。
 		for (let i = 0; i < 4; i++) {
 			expect(await client.getInviteProject(CODE)).toEqual({ errCode: 'INVITE_INVALID', errMsg: '邀请码无效或已过期' })
 		}
@@ -184,6 +198,7 @@ describe('project-co 邀请码', () => {
 	})
 
 	test('邀请码命中后，事务不可用时普通或旧空名单均不得单独写入', async () => {
+		// 现有数组和历史空名册都必须走事务，覆盖这两条写入路径。
 		for (const members of [['another-member'], null]) {
 			projects().get.mockResolvedValueOnce({ data: [project({ members })] })
 			expect(await client.joinByInviteCode(CODE)).toMatchObject({ errCode: 'INVITE_UNAVAILABLE' })
@@ -194,17 +209,21 @@ describe('project-co 邀请码', () => {
 	test('首次写入与后续扣减在两个接口之间共享 8 次额度', async () => {
 		let bucket
 		limits().get.mockImplementation(() => ({ data: bucket ? [bucket] : [] }))
+		// data 是首次写入的额度窗口，复制到内存供后续请求读取。
 		limits().add.mockImplementation(({ data }) => {
 			bucket = { ...data }
 			return { id: data._id }
 		})
+		// where 是条件更新的过滤器，模拟每次只给正确的账号原子扣减一次。
 		limits().update.mockImplementation(({ where }) => {
 			expect(where._id).toBe(UID)
+			// 窗口缺失或已用尽时保持计数不变，模拟条件未命中。
 			if (!bucket || bucket.attempts >= 8) return { updated: 0 }
 			bucket.attempts++
 			return { updated: 1 }
 		})
 		projects().get.mockResolvedValue({ data: [] })
+		// 交替调用四轮，两个入口合计消耗同一窗口的八次额度。
 		for (let i = 0; i < 4; i++) {
 			expect(await client.getInviteProject(CODE)).toMatchObject({ errCode: 'INVITE_INVALID' })
 			expect(await client.joinByInviteCode(CODE)).toMatchObject({ errCode: 'INVITE_INVALID' })
