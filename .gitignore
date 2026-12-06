@@ -32,3 +32,7 @@ coverage/
 # 临时文件
 *.tmp
 *.temp
+
+# 本地投稿稿件和配图
+/docs/今日头条/
+/docs/zhihu-article.md
