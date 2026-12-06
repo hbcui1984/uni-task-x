@@ -218,7 +218,10 @@
 		margin: 4px 0 4px 6px;
 		padding: 0 8px;
 		height: 36px;
-		/* #ifndef APP-HARMONY */
+		/* #ifdef APP */
+		line-height: 36px;
+		/* #endif */
+		/* #ifndef APP */
 		line-height: 34px;
 		/* #endif */
 		font-size: 13px;

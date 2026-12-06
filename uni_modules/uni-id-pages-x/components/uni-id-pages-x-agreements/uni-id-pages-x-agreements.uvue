@@ -25,9 +25,13 @@
 						<text class="popup-text and" v-if="hasAnd(index)"> 和 </text>
 					</view>
 				</view>
-				<view class="btn-group popup-btn-group">
-					<text class="btn popup-btn" @click="cancel">取消</text>
-					<text class="btn confirm popup-btn popup-btn-confirm" @click="confirm">同意</text>
+				<view class="popup-btn-group">
+					<view class="popup-btn" @click="cancel">
+						<text class="popup-btn-text">取消</text>
+					</view>
+					<view class="popup-btn popup-btn-confirm" @click="confirm">
+						<text class="popup-btn-text popup-btn-confirm-text">同意</text>
+					</view>
 				</view>
 			</view>
 		</AuthPopup>
@@ -217,6 +221,7 @@
 	}
 
 	.popup-btn-group {
+		display: flex;
 		border-top: 1px solid #eee;
 		flex-direction: row;
 		justify-content: space-around;
@@ -224,16 +229,28 @@
 	}
 
 	.popup-btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
 		flex: 1;
-		text-align: center;
-		color: #666;
 		height: 45px;
-		line-height: 45px;
+		/* #ifdef WEB */
+		cursor: pointer;
+		/* #endif */
+	}
+
+	.popup-btn-text {
+		color: #666;
 		font-size: 14px;
+		font-weight: var(--font-weight-medium);
 	}
 
 	.popup-btn-confirm {
-		color: var(--color-accent-text);
 		border-left: solid 1px #eee;
+	}
+
+	.popup-btn-confirm-text {
+		color: var(--color-accent-text);
 	}
 </style>
